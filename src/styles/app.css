@@ -796,3 +796,8 @@ html { scrollbar-gutter: stable; }
 .su-try { display: grid; justify-items: center; gap: 6px; }
 .push-time { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-inline-start: 12px; }
 .push-time .field { flex: 1 1 220px; }
+
+/* الجوال: الآيفون يكبّر الصفحة عند الضغط على أي حقل كتابة خطه أقل من 16px ثم تبقى مكبّرة ومقطوعة. لا تُنقص هذا الحجم */
+@media (pointer: coarse) {
+  input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not([type=range]), select, textarea { font-size: 16px !important; }
+}

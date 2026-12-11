@@ -12,3 +12,4 @@ Accounting + POS product of PrimeView (برايم فيو). Sold to many business
 - Colors only from `src/styles/tokens.css`, both themes. Lucide icons, no emoji. PrimeView credit (`<Credit/>`) on every screen.
 - Check every screen at 320–1920 (doc width = viewport) in both themes before shipping; `npm run build` must pass (tsc strict).
 - Deploy = push to main (GitHub Actions → Pages). Commit only explicit files.
+- Inputs/selects/textareas must be ≥16px on touch (see the `pointer: coarse` block at the end of app.css): iPhone zooms the page on focus otherwise. Test mobile fit with Puppeteer `isMobile: true`.
