@@ -40,11 +40,11 @@ export const TOOLS: Tool[] = [
   { id: 'loyalty', group: 'sell', icon: Ticket, label: () => 'بطاقة الولاء', module: 'loyalty', roles: STAFF, classic: 'loyalty.html' },
   { id: 'promo', group: 'sell', icon: BadgePercent, label: () => 'العروض والفعاليات', module: 'menu', roles: STAFF, classic: 'promo.html' },
 
-  { id: 'cash', group: 'money', icon: Wallet, label: () => 'الصندوق والورديات', module: 'accounting', roles: STAFF, classic: 'cash.html' },
-  { id: 'reports', group: 'money', icon: ChartColumn, label: () => 'التقارير', module: 'accounting', roles: BOSS, classic: 'reports.html' },
-  { id: 'items', group: 'money', icon: Trophy, label: () => 'تقرير الأصناف', module: 'accounting', roles: BOSS, classic: 'items.html' },
-  { id: 'payroll', group: 'money', icon: BriefcaseBusiness, label: () => 'الرواتب', module: 'accounting', roles: STAFF, classic: 'payroll.html' },
-  { id: 'fx', group: 'money', icon: DollarSign, label: () => 'سعر الدولار', module: 'menu', roles: ['owner'], classic: 'fx.html' },
+  { id: 'cash', group: 'money', icon: Wallet, label: () => 'الصندوق والورديات', module: 'accounting', roles: STAFF, path: '/cash' },
+  { id: 'reports', group: 'money', icon: ChartColumn, label: () => 'التقارير', module: 'accounting', roles: BOSS, path: '/reports' },
+  { id: 'items', group: 'money', icon: Trophy, label: () => 'تقرير الأصناف', module: 'accounting', roles: BOSS, path: '/items' },
+  { id: 'payroll', group: 'money', icon: BriefcaseBusiness, label: () => 'الرواتب', module: 'accounting', roles: STAFF, path: '/payroll' },
+  { id: 'fx', group: 'money', icon: DollarSign, label: () => 'سعر الدولار', module: 'menu', roles: ['owner'], path: '/fx' },
 
   { id: 'catalog', group: 'stock', icon: BookOpen, label: (p) => `إدارة ${p.catalog}`, module: 'menu', roles: ALL, classic: 'menu.html' },
   { id: 'inventory', group: 'stock', icon: Package, label: () => 'المخزون والجرد', module: 'inventory', roles: ALL, classic: 'inventory.html' },

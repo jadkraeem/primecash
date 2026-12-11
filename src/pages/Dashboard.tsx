@@ -3,6 +3,7 @@
 // المبيعات مقارنة بأمس حتى الساعة نفسها، والوردية، وآخر العمليات، والأكثر مبيعاً، والمواد القليلة.
 // الأرقام كلها من القاعدة (الدالة dashboard)، وتتحدث وحدها عند كل عملية جديدة.
 // =========================================================
+import { Link } from 'react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BellRing, CircleAlert, ReceiptText, Share2, Trophy, Wallet, Plus } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
@@ -118,9 +119,9 @@ export default function Dashboard() {
       <div className="quick">
         <a className="quick-item is-main" href={`${PRIMEVIEW_APP}orders.html?new=1`}><Plus size={20} />{profile.sale} جديد</a>
         <a className="quick-item" href={`${PRIMEVIEW_APP}orders.html`}><ReceiptText size={20} />{profile.sales} الجارية ({fmtNum(d.live)})</a>
-        <a className="quick-item" href={`${PRIMEVIEW_APP}cash.html`}><Wallet size={20} />{s ? 'الوردية والصندوق' : 'فتح وردية'}</a>
+        <Link className="quick-item" to="/cash"><Wallet size={20} />{s ? 'الوردية والصندوق' : 'فتح وردية'}</Link>
         {d.approvals > 0 && <a className="quick-item is-warn" href={`${PRIMEVIEW_APP}approvals.html`}><BellRing size={20} />طلبات موافقة ({fmtNum(d.approvals)})</a>}
-        <a className="quick-item" href={`${PRIMEVIEW_APP}items.html`}><Trophy size={20} />تقرير الأصناف</a>
+        <Link className="quick-item" to="/items"><Trophy size={20} />تقرير الأصناف</Link>
       </div>
 
       {d.unpaid > 0 && (

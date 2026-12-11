@@ -27,15 +27,15 @@ export function ColChart({ points, label }: { points: ColPoint[]; label: string 
 
 export interface BarItem { label: string; value: number; text?: string }
 
-export function Bars({ items }: { items: BarItem[] }) {
+export function Bars({ items, tone }: { items: BarItem[]; tone?: 'bad' }) {
   const max = Math.max(...items.map((x) => x.value), 1);
   return (
     <ul className="bars">
       {items.map((x) => (
         <li key={x.label} tabIndex={0}>
           <span className="bars-label">{x.label}</span>
-          <span className="bars-track"><span className="bars-fill" style={{ width: `${Math.max((x.value / max) * 100, x.value ? 2 : 0)}%` }} /></span>
-          <span className="bars-value num">{x.text ?? fmtNum(x.value)}</span>
+          <span className="bars-track"><span className={`bars-fill${tone ? ` is-${tone}` : ''}`} style={{ width: `${Math.max((x.value / max) * 100, x.value ? 2 : 0)}%` }} /></span>
+          <span className="bars-value money">{x.text ?? fmtNum(x.value)}</span>
         </li>
       ))}
     </ul>

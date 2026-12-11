@@ -11,6 +11,13 @@ import { Credit, Logo } from './ui/brand';
 import Shell from './ui/Shell';
 import Login from './pages/Login';
 import Home from './pages/Home';
+import { DialogProvider } from './ui/dialog';
+import { ToolGate } from './ui/kit';
+import Cash from './pages/Cash';
+import Reports from './pages/Reports';
+import Items from './pages/Items';
+import Payroll from './pages/Payroll';
+import Fx from './pages/Fx';
 import { PRIMEVIEW_APP, PRIMEVIEW_SITE } from './lib/config';
 import { sb } from './lib/supabase';
 import './styles/tokens.css';
@@ -67,6 +74,11 @@ const router = createBrowserRouter([
     element: <Gate />,
     children: [
       { index: true, element: <Home /> },
+      { path: 'cash', element: <ToolGate id="cash"><Cash /></ToolGate> },
+      { path: 'reports', element: <ToolGate id="reports"><Reports /></ToolGate> },
+      { path: 'items', element: <ToolGate id="items"><Items /></ToolGate> },
+      { path: 'payroll', element: <ToolGate id="payroll"><Payroll /></ToolGate> },
+      { path: 'fx', element: <ToolGate id="fx"><Fx /></ToolGate> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },
@@ -76,7 +88,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <SessionProvider>
       <ToastProvider>
-        <RouterProvider router={router} />
+        <DialogProvider>
+          <RouterProvider router={router} />
+        </DialogProvider>
       </ToastProvider>
     </SessionProvider>
   </StrictMode>,
