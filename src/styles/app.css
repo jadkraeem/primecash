@@ -618,3 +618,21 @@ table.data td.wrap { min-width: 140px; }
 .pick-group .check { margin: 4px 0; }
 .pick-group .check:not(.pick-head) { padding-inline-start: 22px; }
 .pick-head { grid-column: 1 / -1; position: sticky; top: -6px; z-index: 1; background: var(--card); padding-block: 4px; }
+
+/* ---------- الواي فاي، NFC، النسخة الاحتياطية ---------- */
+.card.panel.form h3, .section.card h3 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.card.panel.form p { margin: 0; }
+.wifi-net { display: inline-flex; align-items: center; gap: 6px; padding-inline-end: 4px; }
+.wifi-add .input { flex: 1 1 160px; min-width: 0; max-width: 260px; }
+.nfc-list { display: grid; gap: 10px; }
+.nfc-row { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 2fr) auto; align-items: center; gap: 12px; padding: 12px 16px; }
+.nfc-list + p { margin-top: 12px; }
+.nfc-row .input { font-size: 13px; min-width: 0; }
+@media (max-width: 700px) { .nfc-row { grid-template-columns: 1fr; } }
+.nfc-write { display: grid; justify-items: center; gap: 8px; text-align: center; padding-block: 10px; color: var(--brand); }
+.nfc-write h3 { color: var(--text); margin: 0; }
+.bk-counts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 16px; }
+.bk-counts li, .bk-log li { display: flex; justify-content: space-between; gap: 10px; padding-block: 4px; border-bottom: 1px dashed var(--line); }
+.bk-log { list-style: none; margin: 0; padding: 0; display: grid; }
+.bk-log li { flex-wrap: wrap; }
+.bk-when .input { width: auto; }

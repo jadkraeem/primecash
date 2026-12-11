@@ -28,6 +28,10 @@ import Orders from './pages/orders/Orders';
 import Kitchen from './pages/orders/Kitchen';
 import Printer from './pages/Printer';
 import Loyalty from './pages/Loyalty';
+import Backup from './pages/Backup';
+import Nfc from './pages/Nfc';
+import Wifi from './pages/Wifi';
+import Branches from './pages/Branches';
 import Promo from './pages/Promo';
 import PrintLog from './pages/PrintLog';
 import Signup from './pages/Signup';
@@ -110,6 +114,10 @@ const router = createBrowserRouter([
       { path: 'printlog', element: <ToolGate id="printlog"><PrintLog /></ToolGate> },
       { path: 'loyalty', element: <ToolGate id="loyalty"><Loyalty /></ToolGate> },
       { path: 'promo', element: <ToolGate id="promo"><Promo /></ToolGate> },
+      { path: 'backup', element: <ToolGate id="backup"><Backup /></ToolGate> },
+      { path: 'nfc', element: <ToolGate id="nfc"><Nfc /></ToolGate> },
+      { path: 'wifi', element: <ToolGate id="wifi"><Wifi /></ToolGate> },
+      { path: 'branches', element: <ToolGate id="branches"><Branches /></ToolGate> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

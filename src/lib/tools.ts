@@ -57,12 +57,12 @@ export const TOOLS: Tool[] = [
   { id: 'approvals', group: 'admin', icon: BellRing, label: () => 'الموافقات', module: null, roles: STAFF, path: '/approvals' },
   { id: 'audit', group: 'admin', icon: ScanEye, label: () => 'سجل التتبع', module: null, roles: BOSS, path: '/audit' },
   { id: 'staff', group: 'admin', icon: Users, label: () => 'الموظفون', module: null, roles: ['owner'], path: '/staff' },
-  { id: 'branches', group: 'admin', icon: Store, label: () => 'الفروع', module: 'branch', roles: ['owner'], classic: 'branches.html' },
+  { id: 'branches', group: 'admin', icon: Store, label: () => 'الفروع', module: 'branch', roles: ['owner'], path: '/branches' },
   { id: 'printer', group: 'admin', icon: Printer, label: () => 'إعدادات الطباعة', module: 'orders', roles: ALL, path: '/printer' },
   { id: 'printlog', group: 'admin', icon: History, label: () => 'سجل الطباعة', module: 'orders', roles: STAFF, path: '/printlog' },
-  { id: 'wifi', group: 'admin', icon: Wifi, label: () => 'شبكة الواي فاي', module: 'orders', roles: STAFF, dineIn: true, classic: 'wifi.html' },
-  { id: 'nfc', group: 'admin', icon: Nfc, label: () => 'ملصقات NFC', module: 'nfc', roles: BOSS, dineIn: true, classic: 'nfc.html' },
-  { id: 'backup', group: 'admin', icon: DatabaseBackup, label: () => 'النسخة الاحتياطية', module: null, roles: ['owner'], classic: 'backup.html' },
+  { id: 'wifi', group: 'admin', icon: Wifi, label: () => 'شبكة الواي فاي', module: 'orders', roles: STAFF, dineIn: true, path: '/wifi' },
+  { id: 'nfc', group: 'admin', icon: Nfc, label: () => 'ملصقات NFC', module: 'nfc', roles: BOSS, dineIn: true, path: '/nfc' },
+  { id: 'backup', group: 'admin', icon: DatabaseBackup, label: () => 'النسخة الاحتياطية', module: null, roles: ['owner'], path: '/backup' },
 ];
 
 /** الأدوات المفتوحة لهذا الحساب ولدوره ولنوع نشاطه */

@@ -13,6 +13,8 @@ import { useTheme } from './theme';
 import { SubBanner } from './SubBanner';
 import { useProductSettings } from '../lib/settings';
 import { Megaphone } from 'lucide-react';
+import { runDueBackup } from '../lib/backup';
+import { useToast } from './toast';
 
 const mediaUrl = (path: string) => `${SUPABASE_URL}/storage/v1/object/public/cafe-media/${path.split('/').map(encodeURIComponent).join('/')}`;
 const branchLabel = (b: Business) => (b.parent_id ? `فرع ${b.branch_label || b.name}` : `${b.name} (الرئيسي)`);
@@ -50,6 +52,13 @@ export default function Shell() {
   const groups = [...new Set(tools.map((t) => t.group))] as Group[];
 
   useEffect(() => { setOpen(false); }, [loc.pathname]);
+  // النسخة الاحتياطية التلقائية على جهاز المالك: عند الفتح، ثم كل 10 دقائق
+  const toast = useToast();
+  useEffect(() => {
+    const run = () => runDueBackup(business, (m) => toast(m));
+    const t0 = setTimeout(run, 5000), t = setInterval(run, 600000);
+    return () => { clearTimeout(t0); clearInterval(t); };
+  }, [business, toast]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('keydown', onKey);
