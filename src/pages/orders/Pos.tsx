@@ -62,7 +62,7 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
   const avail = useMemo(() => (menu?.items || []).filter((i) => i.available), [menu]);
   const shown = useMemo(() => (q.trim() ? searchSorted(avail, q, (i) => [i.name, i.barcode || ''], (i) => i.name) : avail.filter((i) => cat === 'all' || i.category_id === cat)), [avail, q, cat]);
   const byCode = useMemo(() => new Map((menu?.items || []).filter((i) => i.barcode).map((i) => [String(i.barcode), i])), [menu]);
-  const hasBarcode = !!business.modules?.barcode;
+  const hasBarcode = business.kind !== 'school';   // الباركود ميزة أساسية مجانية لكل الأنشطة عدا المدرسة
   const addRef = useRef<(it: MenuItem) => void>(() => undefined);
   /** يضيف الصنف صاحب الباركود. يعيد false إذا لم يكن الرمز باركوداً معروفاً */
   const scan = useRef<(raw: string) => boolean>(() => false);

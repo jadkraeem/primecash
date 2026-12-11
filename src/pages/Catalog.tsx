@@ -55,7 +55,7 @@ function ItemForm({ item, cats, defCat, onClose, onSaved }: { item: Item | null;
   const [desc, setDesc] = useState(item?.description ?? '');
   const [avail, setAvail] = useState(item?.available ?? true);
   const toast = useToast();
-  const hasBarcode = !!business.modules?.barcode;
+  const hasBarcode = business.kind !== 'school';   // الباركود ميزة أساسية مجانية لكل الأنشطة عدا المدرسة
   const [code, setCode] = useState(item?.barcode ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [dropImg, setDropImg] = useState(false);
