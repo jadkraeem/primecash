@@ -3,7 +3,7 @@
 // =========================================================
 import { lazy, StrictMode, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
+import { createBrowserRouter, Link, Navigate, RouterProvider } from 'react-router';
 import { SessionProvider, useSession } from './session/session';
 import { ToastProvider } from './ui/toast';
 import { Spinner, StateBox } from './ui/states';
@@ -14,7 +14,7 @@ import Home from './pages/Home';
 import { DialogProvider } from './ui/dialog';
 import { ToolGate } from './ui/kit';
 import { RouteError } from './ui/RouteError';
-import { PRIMEVIEW_APP, PRIMEVIEW_SITE } from './lib/config';
+import { PRIMEVIEW_ADMIN } from './lib/config';
 import { sb } from './lib/supabase';
 import './styles/tokens.css';
 import './styles/base.css';
@@ -47,26 +47,34 @@ const Branches = lz(() => import('./pages/Branches'));
 const Promo = lz(() => import('./pages/Promo'));
 const PrintLog = lz(() => import('./pages/PrintLog'));
 const Signup = lz(() => import('./pages/Signup'));
+const Activate = lz(() => import('./pages/Activate'));
+const Forgot = lz(() => import('./pages/Password').then((m) => ({ default: m.Forgot })));
+const Reset = lz(() => import('./pages/Password').then((m) => ({ default: m.Reset })));
+const Pin = lz(() => import('./pages/Pin'));
+const Hall = lz(() => import('./pages/Hall'));
 const Approvals = lz(() => import('./pages/Approvals'));
 const Audit = lz(() => import('./pages/Audit'));
 const warm = () => loaders.forEach((f) => { f().catch(() => undefined); });
 if ('requestIdleCallback' in window) window.requestIdleCallback(() => setTimeout(warm, 1500)); else setTimeout(warm, 3000);
 
 
-/** حساب مدير PrimeView ليس له نشاط: نرشده إلى صفحة إعدادات برايم كاش */
-function useIsPvAdmin(userId?: string) {
-  const [admin, setAdmin] = useState(false);
+/** حساب دون نشاط: مدير PrimeView، أو عامل صالة دخل برمز (له شاشته)، أو حساب ينتظر التفعيل */
+function useWho(userId?: string) {
+  const [who, setWho] = useState<'wait' | 'admin' | 'hall' | 'none'>('wait');
   useEffect(() => {
     if (!userId) return;
-    sb.from('pv_admins').select('user_id').eq('user_id', userId).maybeSingle().then(({ data }) => setAdmin(!!data));
+    let alive = true;
+    Promise.all([sb.from('pv_admins').select('user_id').eq('user_id', userId).maybeSingle(), sb.rpc('hall_me')])
+      .then(([a, h]) => { if (alive) setWho(a.data ? 'admin' : h.data ? 'hall' : 'none'); });
+    return () => { alive = false; };
   }, [userId]);
-  return admin;
+  return who;
 }
 
 /** البوابة: تحميل ← دخول ← حساب ← الهيكل */
 function Gate() {
   const { status, error, reload, signOut, session } = useSession();
-  const isAdmin = useIsPvAdmin(status === 'no-business' ? session?.user.id : undefined);
+  const who = useWho(status === 'no-business' ? session?.user.id : undefined);
   if (status === 'loading') return <div className="boot"><Logo size="lg" /><Spinner /></div>;
   if (status === 'signed-out') return <Login />;
   if (status === 'error') {
@@ -77,17 +85,18 @@ function Gate() {
     );
   }
   if (status === 'no-business') {
+    if (who === 'hall') return <Navigate to="/hall" replace />;
     return (
       <div className="boot"><Logo size="lg" />
-        {isAdmin ? (
+        {who === 'wait' ? <Spinner /> : who === 'admin' ? (
           <StateBox title="أهلاً بك، هذا حساب إدارة PrimeView">
-            <p>إعدادات برايم كاش (الوصف، والرسالة لكل المستخدمين، وأنواع النشاط، ونوع نشاط كل عميل) في صفحة الإعدادات، قسم «برايم كاش».</p>
-            <div className="row"><a className="btn btn-primary" href={`${PRIMEVIEW_SITE}admin.html#sec-primecash`}>فتح إعدادات برايم كاش</a><button className="btn btn-ghost" type="button" onClick={signOut}>خروج</button></div>
+            <p>العملاء والطلبات والأسعار وإعدادات برايم كاش في لوحة إدارة الشركة.</p>
+            <div className="row"><a className="btn btn-primary" href={`${PRIMEVIEW_ADMIN}#/primecash`}>فتح لوحة برايم كاش</a><button className="btn btn-ghost" type="button" onClick={signOut}>خروج</button></div>
           </StateBox>
         ) : (
           <StateBox title="لا يوجد نشاط مرتبط بحسابك بعد">
-            <p>فعّل اشتراكك برمز التفعيل من تطبيق PrimeView، ثم عد إلى هنا.</p>
-            <div className="row"><a className="btn btn-primary" href={PRIMEVIEW_APP}>لديّ رمز تفعيل</a><button className="btn btn-ghost" type="button" onClick={signOut}>خروج</button></div>
+            <p>أدخل رمز التفعيل الذي وصلك، أو رمز الموظف الذي أعطاك إياه صاحب العمل.</p>
+            <div className="row"><Link className="btn btn-primary" to="/activate">لديّ رمز</Link><button className="btn btn-ghost" type="button" onClick={signOut}>خروج</button></div>
           </StateBox>
         )}
         <Credit />
@@ -98,7 +107,10 @@ function Gate() {
 }
 
 const router = createBrowserRouter([
-  { path: '/signup', element: <Suspense fallback={<Spinner />}><Signup /></Suspense>, errorElement: <RouteError /> },
+  // شاشات خارج الهيكل: الطلب، التفعيل، كلمة المرور، والدخول برمز مع شاشة الصالة
+  ...([['signup', Signup], ['activate', Activate], ['forgot', Forgot], ['reset', Reset], ['pin', Pin], ['hall', Hall]] as const).map(([path, Page]) => (
+    { path: `/${path}`, element: <Suspense fallback={<div className="boot"><Spinner /></div>}><Page /></Suspense>, errorElement: <RouteError /> }
+  )),
   {
     path: '/',
     element: <Gate />,

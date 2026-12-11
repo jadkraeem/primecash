@@ -14,7 +14,7 @@ export function SubBanner() {
     return <div className="banner is-warn">انتهى الاشتراك{b.state === 'grace' ? ' وسيُقفل قريباً' : ' وأُقفلت الأدوات'}. أخبر صاحب العمل ليجدّده.</div>;
   }
   if (b.state === 'active') {
-    return <div className="banner is-warn">ينتهي اشتراكك في <b>{end && fmtDay(end)}</b>، بقي {daysLeft} {daysLeft === 1 ? 'يوم' : 'أيام'}. جدّده من تطبيق PrimeView أو تواصل معنا.</div>;
+    return <div className="banner is-warn">ينتهي اشتراكك في <b>{end && fmtDay(end)}</b>، بقي {daysLeft} {daysLeft === 1 ? 'يوم' : 'أيام'}. تواصل معنا لتجديده.</div>;
   }
   if (b.state === 'grace') {
     return <div className="banner is-warn">انتهى اشتراكك في <b>{end && fmtDay(end)}</b>. تبقى أدواتك مفتوحة {graceLeft} {graceLeft === 1 ? 'يوماً' : 'أيام'} أخرى، فجدّد قبل أن تُقفل.</div>;

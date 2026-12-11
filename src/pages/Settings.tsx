@@ -162,7 +162,7 @@ function Subscription() {
       <h3 id="set-sub"><ShieldCheck size={18} /> الاشتراك <span className={`badge ${state.cls}`}>{state.t}</span></h3>
       {end ? <p>{b.state === 'active' ? 'ينتهي في' : 'انتهى في'} <b>{fmtDay(end)}</b>{b.state === 'active' && days > 0 && <span className="muted"> · بقي {days} {days === 1 ? 'يوم' : days <= 10 ? 'أيام' : 'يوماً'}</span>}</p> : <p className="muted">لا يوجد تاريخ انتهاء.</p>}
       {open.length > 0 && <div className="chips">{open.map((n) => <span key={n} className="chip set-chip">{n}</span>)}</div>}
-      <p className="muted small">للتجديد أو لإضافة أداة جديدة تواصل مع PrimeView.</p>
+      <p className="muted small">للتجديد أو لإضافة أداة جديدة تواصل معنا.</p>
     </section>
   );
 }

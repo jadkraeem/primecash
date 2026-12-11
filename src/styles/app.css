@@ -313,7 +313,7 @@ table.data td.wrap { min-width: 140px; }
 
 /* حقل نص متعدد الأسطر */
 .textarea { min-height: 0; padding-block: 10px; resize: vertical; line-height: 1.6; }
-.login-new { font-size: 14px; }
+.login-new { font-size: 14px; white-space: normal; padding-block: 8px; line-height: 1.4; }
 
 /* =========================================================
    صفحة الطلب (التسجيل)
@@ -726,3 +726,35 @@ html { scrollbar-gutter: stable; }
 .set-card { margin-bottom: 0; }
 .set-card .set-id, .set-card .form, .set-card .chips, .set-card .set-me, .set-card .seg { width: 100%; }
 .set-card h3 { width: 100%; }
+
+/* شاشات الحساب: التفعيل، كلمة المرور، الدخول برمز */
+.login-title { font-size: 22px; text-align: center; }
+.login-spin { justify-self: center; margin: 12px 0; }
+.code-input { text-align: center; letter-spacing: 2px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.code-input::placeholder { opacity: .45; }
+.login-links .link-btn { font-size: 14px; color: var(--brand); text-decoration: underline; }
+.pin-biz { display: grid; justify-items: center; gap: 8px; font-family: var(--head); font-size: 18px; }
+.pin-biz .biz-mark { width: 64px; height: 64px; border-radius: 18px; font-size: 28px; }
+.pin-dots { display: flex; justify-content: center; gap: 12px; direction: ltr; min-height: 16px; }
+.pin-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); transition: background .15s var(--ease), border-color .15s var(--ease); }
+.pin-dots i.is-on { background: var(--brand); border-color: var(--brand); }
+.pin-dots.is-bad { animation: shake .35s var(--ease); }
+.pin-dots.is-bad i { border-color: var(--bad); }
+@keyframes shake { 25% { transform: translateX(-7px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-4px); } }
+.pin-pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pin-pad .btn { min-height: 58px; border-radius: var(--r-sm); font-size: 20px; padding: 0; }
+.pin-pad .btn-ghost { font-size: 15px; }
+
+/* شاشة الصالة */
+.hall { min-height: 100dvh; display: flex; flex-direction: column; }
+.hall .page { flex: 1; max-width: 900px; }
+.hall-calls { display: grid; gap: 12px; }
+.call-card.is-big { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 14px; padding: 16px; border-radius: var(--r); }
+.call-card.is-big > svg { color: var(--gold); }
+.call-card.is-big.is-late > svg { color: var(--bad); }
+.call-card.is-big b { font-size: 18px; }
+.call-card.is-big .btn { min-height: 52px; padding-inline: 24px; }
+.call-card.is-fresh { animation: rise .3s var(--ease); border-color: var(--brand); }
+@media (max-width: 480px) { .call-card.is-big { grid-template-columns: auto minmax(0, 1fr) auto; } .call-card.is-big .btn { grid-column: 1 / -1; } }
+.hall-done-title { margin: 24px 0 8px; font-size: 15px; color: var(--muted); }
+.hall-done { list-style: none; padding: 0; display: grid; gap: 6px; font-size: 14px; }

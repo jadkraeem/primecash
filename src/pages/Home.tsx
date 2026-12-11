@@ -1,10 +1,9 @@
 // =========================================================
 // الصفحة الأولى: لوحة اليوم لمن يملك صلاحيتها، وإلا بطاقات الأدوات المتاحة للموظف.
 // =========================================================
-import { ArrowUpLeft } from 'lucide-react';
 import { Link } from 'react-router';
 import { useBusiness } from '../session/session';
-import { classicUrl, toolsFor } from '../lib/tools';
+import { toolsFor } from '../lib/tools';
 import { StateBox } from '../ui/states';
 import Dashboard from './Dashboard';
 
@@ -25,10 +24,7 @@ export default function Home() {
       <div className="tiles">
         {tools.map((t) => {
           const Icon = t.icon;
-          const body = <><span className="tile-ico"><Icon size={22} /></span><b>{t.label(profile)}</b>{!t.path && <ArrowUpLeft className="tile-ext" size={14} aria-hidden />}</>;
-          return t.path
-            ? <Link key={t.id} className="tile" to={t.path}>{body}</Link>
-            : <a key={t.id} className="tile" href={classicUrl(t)}>{body}</a>;
+          return <Link key={t.id} className="tile" to={t.path}><span className="tile-ico"><Icon size={22} /></span><b>{t.label(profile)}</b></Link>;
         })}
       </div>
     </div>

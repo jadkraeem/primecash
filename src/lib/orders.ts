@@ -136,16 +136,17 @@ export const CALL: Record<Call['kind'], { label: string; short: string }> = {
   bill: { label: 'طلب الحساب', short: 'الحساب' },
 };
 export const CALL_LATE = 3;
-export function useCalls(cafeId: string, enabled: boolean, onFresh?: (d: CallsData, ids: number[]) => void) {
+export function useCalls(cafeId: string, enabled: boolean, onFresh?: (d: CallsData, ids: number[]) => void, onError?: (e: unknown) => void) {
   const [data, setData] = useState<CallsData>({ settings: { waiter: true, charcoal: false, bill: true }, calls: [] });
   // ready: الإعدادات الحقيقية وصلت (قبلها القيم افتراضية فلا تُحفظ فوقها)
   const [ready, setReady] = useState(!enabled);
   const known = useRef<Set<number> | null>(null);
   const cb = useRef(onFresh); cb.current = onFresh;
+  const fail = useRef(onError); fail.current = onError;
   const load = useCallback(async () => {
     if (!enabled) return;
     const { data: d, error } = await sb.rpc('calls_list', { p_cafe: cafeId });
-    if (error) { setReady(true); return; }   // النداءات اختيارية: لا نزعج الكاشير بخطئها
+    if (error) { setReady(true); fail.current?.(error); return; }   // النداءات اختيارية: لا نزعج الكاشير بخطئها
     const cd = d as CallsData;
     const open = cd.calls.filter((c) => !c.done_at);
     const fresh = known.current ? open.filter((c) => !known.current!.has(c.id)).map((c) => c.id) : [];

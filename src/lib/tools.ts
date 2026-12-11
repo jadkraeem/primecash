@@ -1,6 +1,5 @@
 // =========================================================
 // أدوات برايم كاش: من يراها (الدور)، وأي وحدة في الاشتراك تفتحها، ولأي نوع نشاط.
-// path = شاشة مبنية في برايم كاش. classic = شاشة ما زالت في تطبيق PrimeView وتُنقل مرحلة بعد مرحلة.
 // القفل الحقيقي في القاعدة (has_module + RLS)؛ هذه القائمة للعرض فقط.
 // =========================================================
 import type { LucideIcon } from 'lucide-react';
@@ -11,7 +10,6 @@ import {
 } from 'lucide-react';
 import type { BusinessProfile } from '../business/profiles';
 import type { Business, Role } from '../session/types';
-import { PRIMEVIEW_APP } from './config';
 
 export type Group = 'sell' | 'money' | 'stock' | 'admin';
 export const GROUP_LABEL: Record<Group, string> = { sell: 'البيع', money: 'المحاسبة', stock: 'المخزون والأصناف', admin: 'الإدارة' };
@@ -26,8 +24,7 @@ export interface Tool {
   roles: Role[];
   /** للأنشطة ذات الطاولات والمطبخ فقط */
   dineIn?: boolean;
-  path?: string;
-  classic?: string;
+  path: string;
 }
 
 const ALL: Role[] = ['owner', 'manager', 'cashier', 'kitchen'];
@@ -69,5 +66,3 @@ export const TOOLS: Tool[] = [
 /** الأدوات المفتوحة لهذا الحساب ولدوره ولنوع نشاطه */
 export const toolsFor = (b: Business, p: BusinessProfile) =>
   TOOLS.filter((t) => (!t.module || b.modules?.[t.module]) && t.roles.includes(b.role) && (!t.dineIn || p.dineIn));
-
-export const classicUrl = (t: Tool) => `${PRIMEVIEW_APP}${t.classic}`;

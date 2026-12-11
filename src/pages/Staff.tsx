@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Copy, Pencil, Send, UserPlus, UserX } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
-import { PRIMEVIEW_APP } from '../lib/config';
+import { APP_URL } from '../lib/config';
 import { dayOf, fmtD } from '../lib/dates';
 import { useBusiness } from '../session/session';
 import { ROLE_LABEL, type Role } from '../session/types';
@@ -57,7 +57,7 @@ function InviteForm({ onClose, onDone }: { onClose: () => void; onDone: () => vo
     setInv(data as { name: string; role: Role; code: string }); onDone();
   }
   if (inv) {
-    const msg = `أهلاً ${inv.name}، هذا رمز حسابك في «${business.name}» (${ROLE_LABEL[inv.role]}):\n${inv.code}\n\nافتح الرابط: ${PRIMEVIEW_APP}?staff=1\nأدخل الرمز وأنشئ حسابك ببريدك الإلكتروني وكلمة مرور. الرمز صالح 7 أيام ولمرة واحدة.`;
+    const msg = `أهلاً ${inv.name}، هذا رمز حسابك في «${business.name}» (${ROLE_LABEL[inv.role]}):\n${inv.code}\n\nافتح الرابط: ${APP_URL}activate?staff=1\nأدخل الرمز وأنشئ حسابك ببريدك الإلكتروني وكلمة مرور. الرمز صالح 7 أيام ولمرة واحدة.`;
     return (
       <Modal title="رمز الموظف" onClose={onClose}>
         <div className="form">

@@ -1,0 +1,153 @@
+// =========================================================
+// «شاشة الصالة» للكرسون وعامل الأراكيل (الدخول برمز من «الرواتب»): نداءات الطاولات التي تخصّه فقط،
+// مع صوت وزر «تم» كبير. عامل الصالة ليس عضواً في الفريق، فلا يصل إلى الطلبات ولا الحسابات (القفل في القاعدة).
+// =========================================================
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useNavigate } from 'react-router';
+import { Check, Coffee, Flame, Hand, LogOut, Moon, ReceiptText, Sun, type LucideIcon } from 'lucide-react';
+import { errText, sb } from '../lib/supabase';
+import { savedSlug } from '../lib/pin';
+import { mediaUrl } from '../lib/media';
+import { fmtNum } from '../lib/format';
+import { CALL, CALL_LATE, minutesSince, useCalls, useNow, type Call } from '../lib/orders';
+import type { Conn } from '../lib/live';
+import { useSession } from '../session/session';
+import { Credit } from '../ui/brand';
+import { ConnDot } from '../ui/kit';
+import { Spinner, StateBox } from '../ui/states';
+import { useTheme } from '../ui/theme';
+import { useToast } from '../ui/toast';
+import { SoundBtn, Timer } from './orders/Orders';
+
+interface Me { id: string; slug: string; name: string; logo_url: string | null; brand_color: string; member_name: string; kind: 'waiter' | 'charcoal' | 'hall' }
+const JOB: Record<Me['kind'], string> = { waiter: 'كرسون', charcoal: 'أراكيل', hall: 'كرسون وأراكيل' };
+const ICON: Record<Call['kind'], LucideIcon> = { waiter: Hand, charcoal: Flame, bill: ReceiptText };
+
+export default function Hall() {
+  const { status } = useSession();
+  const nav = useNavigate();
+  const [me, setMe] = useState<Me | null>(null);
+  const [err, setErr] = useState('');
+  const toPin = useCallback(() => {
+    const s = savedSlug();
+    nav(`/pin${s ? `?c=${encodeURIComponent(s)}` : ''}`, { replace: true });
+  }, [nav]);
+
+  const load = useCallback(async () => {
+    setErr('');
+    const { data, error } = await sb.rpc('hall_me');
+    if (error) { setErr(errText(error)); return; }
+    if (data) { setMe(data as Me); return; }
+    nav('/', { replace: true });   // حساب آخر (مالك أو كاشير): إلى برنامجه
+  }, [nav]);
+  useEffect(() => {
+    if (status === 'signed-out') toPin();
+    else if (status !== 'loading' && !me) load();
+  }, [status, me, load, toPin]);
+
+  if (err) return <div className="boot"><StateBox title="تعذّر فتح شاشة الصالة"><p>{err}</p><button className="btn" type="button" onClick={load}>إعادة المحاولة</button></StateBox></div>;
+  if (!me || status === 'signed-out') return <div className="boot"><Spinner /></div>;
+  return <HallBoard me={me} onOut={() => { sb.auth.signOut(); }} />;
+}
+
+/** الشاشة تبقى مضاءة ما دامت مفتوحة (إن سمح الجهاز) */
+function useKeepAwake() {
+  useEffect(() => {
+    let lock: WakeLockSentinel | null = null, alive = true;
+    const get = async () => {
+      if (document.hidden || (lock && !lock.released)) return;
+      try { const l = await navigator.wakeLock?.request('screen'); if (alive) lock = l; else l?.release(); } catch { /* غير مدعوم */ }
+    };
+    get();
+    document.addEventListener('visibilitychange', get);
+    return () => { alive = false; document.removeEventListener('visibilitychange', get); lock?.release().catch(() => undefined); };
+  }, []);
+}
+
+const place = (c: Call) => `طاولة ${fmtNum(c.table)}${c.table_label ? ` — ${c.table_label}` : ''}`;
+
+function HallBoard({ me, onOut }: { me: Me; onOut: () => void }) {
+  const toast = useToast();
+  const { theme, toggle } = useTheme();
+  const [conn, setConn] = useState<Conn>('');
+  const [fresh, setFresh] = useState<Set<number>>(new Set());
+  const [busy, setBusy] = useState<number | null>(null);
+  useKeepAwake();
+  useNow(15000);   // لون التأخير
+  const out = useRef(onOut); out.current = onOut;
+  const { calls, setCalls, reloadCalls, callsReady } = useCalls(me.id, true, (d, ids) => {
+    setFresh((s) => new Set([...s, ...ids]));
+    setTimeout(() => setFresh((s) => { const n = new Set(s); ids.forEach((i) => n.delete(i)); return n; }), 6000);
+    const c = d.calls.find((x) => x.id === ids[0])!;
+    toast(ids.length > 1 ? `${fmtNum(ids.length)} نداءات جديدة` : `${place(c)}: ${CALL[c.kind].label}`);
+    navigator.vibrate?.([200, 100, 200]);
+  }, (e) => {
+    // أُلغي الرمز أو أوقف الموظف: نعود إلى صفحة الرمز
+    if (/صلاحية/.test((e as { message?: string })?.message || '')) out.current();
+  });
+
+  useEffect(() => {
+    const ch = sb.channel(`orders:${me.id}`).on('broadcast', { event: 'call' }, () => reloadCalls()).subscribe((s) => {
+      setConn(s === 'SUBSCRIBED' ? 'on' : s === 'CLOSED' || s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' ? 'off' : '');
+      if (s === 'SUBSCRIBED') reloadCalls();
+    });
+    const vis = () => { if (!document.hidden) reloadCalls(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { document.removeEventListener('visibilitychange', vis); sb.removeChannel(ch); };
+  }, [me.id, reloadCalls]);
+
+  const open = calls.calls.filter((c) => !c.done_at);
+  const done = calls.calls.filter((c) => c.done_at).slice(-6).reverse();
+  useEffect(() => {
+    document.title = open.length ? `(${open.length}) شاشة الصالة` : 'شاشة الصالة — برايم كاش';
+    return () => { document.title = 'PrimeCash — برايم كاش'; };
+  }, [open.length]);
+
+  async function finish(c: Call) {
+    setBusy(c.id);
+    const { error } = await sb.rpc('call_done', { p_cafe: me.id, p_id: c.id });
+    setBusy(null);
+    if (error) { toast(errText(error), true); return; }
+    setCalls((d) => ({ ...d, calls: d.calls.map((x) => (x.id === c.id ? { ...x, done_at: new Date().toISOString(), by: me.member_name } : x)) }));
+  }
+
+  return (
+    <div className="hall">
+      <header className="top">
+        <span className="biz-mark" style={{ '--biz': me.brand_color } as CSSProperties}>{me.logo_url ? <img src={mediaUrl(me.logo_url)} alt="" /> : [...me.name.trim()][0]}</span>
+        <h1 className="top-title">{me.name}</h1>
+        <span className="spacer" />
+        <button className="icon-btn" type="button" onClick={toggle} aria-label="تبديل الوضع الليلي والنهاري">{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
+        <button className="icon-btn" type="button" onClick={onOut} aria-label="خروج"><LogOut size={18} /></button>
+      </header>
+      <main className="page">
+        <div className="page-head">
+          <div><h2>نداءات الطاولات</h2><p className="muted"><ConnDot conn={conn} /> {me.member_name} · {JOB[me.kind]}</p></div>
+          <SoundBtn />
+        </div>
+        {!callsReady ? <Spinner /> : !open.length ? (
+          <div className="state"><span className="state-ico"><Coffee size={26} /></span><h3>لا توجد نداءات الآن</h3><p>اترك الشاشة مفتوحة، وسيصلك كل نداء جديد بصوت تنبيه.</p></div>
+        ) : (
+          <div className="hall-calls" aria-live="polite">
+            {open.map((c) => {
+              const Icon = ICON[c.kind];
+              return (
+                <article key={c.id} className={`call-card is-big${minutesSince(c.at) >= CALL_LATE ? ' is-late' : ''}${fresh.has(c.id) ? ' is-fresh' : ''}`}>
+                  <Icon size={28} aria-hidden />
+                  <div><b>{place(c)}</b><small className="muted">{CALL[c.kind].label}</small></div>
+                  <Timer since={c.at} />
+                  <button className="btn btn-primary" type="button" disabled={busy === c.id} onClick={() => finish(c)}><Check size={18} /> تم</button>
+                </article>
+              );
+            })}
+          </div>
+        )}
+        {done.length > 0 && <>
+          <h3 className="hall-done-title">أُنجز مؤخراً</h3>
+          <ul className="hall-done">{done.map((c) => <li key={c.id}><b>{place(c)}</b> <span className="muted">{CALL[c.kind].label} · {c.by || 'تم'}</span></li>)}</ul>
+        </>}
+      </main>
+      <Credit />
+    </div>
+  );
+}

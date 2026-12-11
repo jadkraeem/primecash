@@ -7,7 +7,6 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, Check, Coffee, Flower2, GraduationCap, Lock, Moon, Send, ShoppingBag, Sun, UtensilsCrossed, Warehouse, type LucideIcon } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
-import { PRIMEVIEW_APP } from '../lib/config';
 import { useProductSettings, type Addon } from '../lib/settings';
 import { PROFILES, type BusinessKind } from '../business/profiles';
 import { Credit, Logo } from '../ui/brand';
@@ -93,10 +92,10 @@ export default function Signup() {
         <section className="card su-done">
           <span className="state-ico"><Check size={26} /></span>
           <h1>وصل طلبك ✓</h1>
-          <p>رقم طلبك <b className="num">{done.ref}</b>. سيتواصل معك فريق PrimeView على الرقم الذي كتبته لترتيب التجهيز.</p>
+          <p>رقم طلبك <b className="num">{done.ref}</b>. سيتواصل معك فريقنا على الرقم الذي كتبته لترتيب التجهيز.</p>
           <p className="muted">التكلفة: تجهيز لمرة واحدة <b className="money">{money(done.setup)}</b>، ثم <b className="money">{money(done.monthly)}</b> شهرياً.</p>
           <p className="muted small">بعد التفعيل يصلك «رمز تفعيل»: أنشئ به حسابك، ويُجهَّز برايم كاش لنوع نشاطك تلقائياً.</p>
-          <div className="row"><a className="btn btn-primary" href={PRIMEVIEW_APP}>لديّ رمز تفعيل</a><Link className="btn btn-ghost" to="/">صفحة الدخول</Link></div>
+          <div className="row"><Link className="btn btn-primary" to="/activate">لديّ رمز تفعيل</Link><Link className="btn btn-ghost" to="/">صفحة الدخول</Link></div>
         </section>
         <Credit />
       </div>
@@ -124,7 +123,7 @@ export default function Signup() {
               );
             })}
           </div>
-          <p className="su-have muted">لديك حساب؟ <Link to="/">ادخل من هنا</Link> · لديك رمز تفعيل؟ <a href={PRIMEVIEW_APP}>فعّله</a></p>
+          <p className="su-have muted">لديك حساب؟ <Link to="/">ادخل من هنا</Link> · لديك رمز تفعيل؟ <Link to="/activate">فعّله</Link></p>
         </>
       ) : (
         <form className="su-grid" onSubmit={submit} noValidate>

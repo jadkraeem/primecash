@@ -12,14 +12,22 @@ export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_NRLTHP1jIdH_DYL7-jtOCw_X
 // مؤجّلة إلى نهاية المشروع بطلب المالك (2026-12-11). لإعادتها: ضع '0x4AAAAAAGp_uMWXvumnvIGe' بدل ''.
 export const TURNSTILE_SITEKEY: string = import.meta.env.VITE_TURNSTILE_SITEKEY ?? '';
 
-// الشركة الأم: موقعها، وتطبيقها (التفعيل، استعادة كلمة المرور، والأدوات التي لم تُنقل بعد)
+// الشركة الأم PrimeView: موقعها، ولوحة إدارتها (فيها قسم برايم كاش)
 export const PRIMEVIEW_SITE = 'https://jadkraeem.github.io/primeview/';
-export const PRIMEVIEW_APP = 'https://jadkraeem.github.io/primeview/app/';
+export const PRIMEVIEW_ADMIN = `${PRIMEVIEW_SITE}admin/`;
 
-// مفتاح الجلسة نفسه الذي يستعمله تطبيق PrimeView: الدخول مرة واحدة يكفي للتطبيقين (نفس النطاق)
+// برايم كاش نفسه: للروابط التي تُرسل إلى الموظفين (التفعيل، الدخول برمز)
+export const APP_URL = 'https://jadkraeem.github.io/primecash/';
+// رابط استعادة كلمة المرور في البريد. هذا العنوان مسموح به في Supabase (Authentication ← URL Configuration)،
+// وهو يحوّل فوراً إلى ‎/primecash/reset مع الرمز. لاستعمال الرابط المباشر: أضفه هناك أولاً ثم غيّره هنا.
+export const RESET_REDIRECT = `${PRIMEVIEW_SITE}app/`;
+
+// مفتاح الجلسة (كان مشتركاً مع تطبيق PrimeView القديم، ونبقيه كي لا يخرج أحد من حسابه)
 export const AUTH_STORAGE_KEY = 'pv-app-auth';
-// الفرع النشط، مشترك مع تطبيق PrimeView
+// الفرع النشط
 export const ACTIVE_CAFE_KEY = 'pv-cafe';
 export const THEME_KEY = 'pv-theme';
+// رابط النشاط الذي دخل منه عامل المطبخ أو الصالة برمز على هذا الجهاز
+export const PIN_SLUG_KEY = 'pv-pin';
 
 export const TZ = 'Asia/Damascus';

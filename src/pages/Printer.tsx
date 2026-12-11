@@ -7,7 +7,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Printer as PrinterIcon, RotateCcw, Save } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
-import { PRIMEVIEW_APP } from '../lib/config';
 import {
   LIMITS, PAPER_DEFAULT, RECEIPT_DEFAULT, RECEIPT_MAX, RECEIPT_STYLES, autoPrintOn, cleanPaper, getPaper, kitchenTpl, loadPrintSettings,
   measureThermal, previewThermal, printThermal, receiptDesign, receiptTpl, sampleOrder, setAutoPrint, setPaper,
@@ -146,12 +145,12 @@ export default function Printer() {
         <p className="muted small">تجعل الفواتير وأوراق المطبخ تُطبع مباشرة دون ظهور نافذة الطباعة. تُضبط مرة واحدة على الحاسوب الموصول بالطابعة، وتعمل مع التطبيق المثبّت.</p>
         <ol className="steps">
           <li>ثبّت التطبيق على الحاسوب (زر التثبيت في شريط عنوان Chrome أو Edge).</li>
-          <li>نزّل الأداة: <a className="btn btn-sm" href={`${PRIMEVIEW_APP}downloads/primeview-print.bat`} download><Download size={14} /> أداة الطباعة المباشرة</a></li>
+          <li>نزّل الأداة: <a className="btn btn-sm" href={`${import.meta.env.BASE_URL}downloads/primecash-print.bat`} download><Download size={14} /> أداة الطباعة المباشرة</a></li>
           <li>افتح الملف الذي نزّلته (نقر مزدوج). إذا ظهر تحذير أزرق من ويندوز فاضغط «More info» ثم «Run anyway».</li>
           <li>أغلق كل نوافذ Chrome وEdge، واجعل طابعة الفواتير الطابعة الافتراضية في ويندوز.</li>
           <li>افتح التطبيق من أيقونته واطبع «تجربة» من هنا: يجب أن تُطبع دون نافذة.</li>
         </ol>
-        <p className="muted small">تريد استعادة النافذة؟ <a href={`${PRIMEVIEW_APP}downloads/primeview-print-undo.bat`} download>نزّل أداة الاستعادة</a> وشغّلها بالطريقة نفسها.</p>
+        <p className="muted small">تريد استعادة النافذة؟ <a href={`${import.meta.env.BASE_URL}downloads/primecash-print-undo.bat`} download>نزّل أداة الاستعادة</a> وشغّلها بالطريقة نفسها.</p>
       </section>
     </div>
   );

@@ -3,10 +3,10 @@
 // =========================================================
 import { Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { ArrowUpLeft, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
+import { LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { useSession, useBusiness } from '../session/session';
 import { ROLE_LABEL, type Business } from '../session/types';
-import { GROUP_LABEL, classicUrl, toolsFor, type Group } from '../lib/tools';
+import { GROUP_LABEL, toolsFor, type Group } from '../lib/tools';
 import { SUPABASE_URL } from '../lib/config';
 import { Credit, Logo } from './brand';
 import { useTheme } from './theme';
@@ -91,15 +91,10 @@ export default function Shell() {
               <div className="side-title">{GROUP_LABEL[g]}</div>
               {tools.filter((t) => t.group === g).map((t) => {
                 const Icon = t.icon;
-                return t.path ? (
+                return (
                   <NavLink key={t.id} to={t.path} end className={({ isActive }) => `side-link${isActive ? ' is-on' : ''}`}>
                     <Icon size={18} aria-hidden /> <span>{t.label(profile)}</span>
                   </NavLink>
-                ) : (
-                  <a key={t.id} className="side-link" href={classicUrl(t)} title="تُفتح في الواجهة الحالية حتى تُنقل إلى برايم كاش">
-                    <Icon size={18} aria-hidden /> <span>{t.label(profile)}</span>
-                    <ArrowUpLeft className="side-ext" size={14} aria-hidden />
-                  </a>
                 );
               })}
             </div>

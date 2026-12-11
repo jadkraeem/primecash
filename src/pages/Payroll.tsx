@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Copy, Download, KeyRound, Pencil, Plus, Send, Shuffle, Trash2, Wallet } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
-import { PRIMEVIEW_APP, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../lib/config';
+import { APP_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../lib/config';
 import { fmtNum, fmtPrice, parseNumber } from '../lib/format';
 import { addDays, dayOf, daysBetween, downloadCSV, fmtD } from '../lib/dates';
 import { useLatest } from '../lib/live';
@@ -184,7 +184,7 @@ function PinForm({ emp, has, onClose, onDone }: { emp: Emp; has: PinKind | undef
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
-  const link = `${PRIMEVIEW_APP}pin.html?c=${encodeURIComponent(business.slug)}`;
+  const link = `${APP_URL}pin?c=${encodeURIComponent(business.slug)}`;
 
   async function save(e: FormEvent) {
     e.preventDefault();
