@@ -8,6 +8,7 @@ import { CircleAlert, Lock, Pencil, Play, Plus, Printer, Trash2, Hourglass } fro
 import { sb, errText } from '../lib/supabase';
 import { Link } from 'react-router';
 import { fmtNum, fmtPrice, fmtTime, parseNumber } from '../lib/format';
+import { outbox } from '../lib/offline';
 import { dayOf, fmtWhen } from '../lib/dates';
 import { useCafeChanges } from '../lib/live';
 import { printShift, type ShiftDoc } from '../lib/print';
@@ -93,6 +94,7 @@ function CloseShift({ s, unpaid, onDone, onClose }: { s: OpenShift; unpaid: numb
   const [print, setPrint] = useState(true);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const waiting = outbox(business.id).length;
   const v = parseNumber(count);
   const d = v === null ? null : v - s.expected_cash;
   async function submit(e: FormEvent) {
@@ -115,6 +117,7 @@ function CloseShift({ s, unpaid, onDone, onClose }: { s: OpenShift; unpaid: numb
           <li><b>المتوقع في الدرج</b><b className="money tone-brand">{fmtPrice(s.expected_cash)}</b></li>
         </ul>
         {unpaid > 0 && <p className="banner is-warn"><CircleAlert size={16} /> يوجد {fmtNum(unpaid)} طلب لم يُدفع بعد. إذا قبضت ثمنها فسجّل الدفع قبل الإغلاق.</p>}
+        {waiting > 0 && <p className="banner is-warn"><CircleAlert size={16} /> يوجد {fmtNum(waiting)} طلب محفوظ على هذا الجهاز لم يصل بعد. انتظر وصوله وسجّل دفعه قبل الإغلاق.</p>}
         <label className="field"><span>عُدّ النقد في الدرج واكتب المبلغ</span><input className="input num" inputMode="numeric" dir="ltr" value={count} onChange={(e) => setCount(e.target.value)} /></label>
         {d !== null && <p className={`diff-box ${d === 0 ? 'is-ok' : 'is-bad'}`}>{d === 0 ? 'الدرج مطابق ✓' : `${d > 0 ? 'زيادة' : 'نقص'} ${fmtPrice(Math.abs(d))}`}</p>}
         <label className="field"><span>ملاحظة (اختياري)</span><input className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً: سُحب 50,000 للبنك" /></label>
@@ -135,7 +138,7 @@ export default function Cash() {
   const [past, setPast] = useState<Past[] | null>(null);
   const [pending, setPending] = useState<Map<number, Pending>>(new Map());
   const [error, setError] = useState('');
-  const [opening, setOpening] = useState('');
+  const [typed, setTyped] = useState<string | null>(null);   // null = لم يكتب المستخدم شيئاً
   const [openErr, setOpenErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [modal, setModal] = useState<null | { kind: 'add' } | { kind: 'edit'; exp: Expense } | { kind: 'close' }>(null);
@@ -156,7 +159,7 @@ export default function Cash() {
   useEffect(() => { setCur(null); load(); }, [load]);
   const conn = useCafeChanges(business.id, load);
   // رصيد البداية المقترح = آخر ما عُدّ في الدرج
-  useEffect(() => { if (past?.[0]) setOpening((o) => o || fmtNum(past[0].counted_cash)); }, [past]);
+  const opening = typed ?? (past?.[0] ? fmtNum(past[0].counted_cash) : '');
 
   async function openShift() {
     const v = parseNumber(opening || '0');
@@ -165,7 +168,7 @@ export default function Cash() {
     const { error: e } = await sb.rpc('shift_open', { p_cafe: business.id, p_opening: v });
     setBusy(false);
     if (e) { setOpenErr(errText(e)); return; }
-    setOpenErr(''); toast('فُتحت الوردية ✓'); load();
+    setOpenErr(''); setTyped(null); toast('فُتحت الوردية ✓'); load();
   }
 
   async function delExpense(e: Expense) {
@@ -195,7 +198,7 @@ export default function Cash() {
       {!s ? (
         <section className="card panel">
           <label className="field"><span>النقد الموجود في الدرج الآن (رصيد البداية)</span>
-            <input className="input num" inputMode="numeric" dir="ltr" placeholder="0" value={opening} onChange={(e) => setOpening(e.target.value)} /></label>
+            <input className="input num" inputMode="numeric" dir="ltr" placeholder="0" value={opening} onChange={(e) => setTyped(e.target.value)} /></label>
           <p className="muted">افتح وردية لتتمكن من قبض الطلبات وتسجيل مصاريف من الدرج.{past?.[0] && <> أُغلقت آخر وردية وفي الدرج <b className="money">{fmtPrice(past[0].counted_cash)}</b>.</>}</p>
           {openErr && <p className="form-error" role="alert">{openErr}</p>}
           <button className="btn btn-primary" type="button" onClick={openShift} disabled={busy}><Play size={16} /> {busy ? 'جارٍ الفتح…' : 'فتح الوردية'}</button>

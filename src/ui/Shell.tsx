@@ -16,6 +16,7 @@ import { Megaphone } from 'lucide-react';
 import { runDueBackup } from '../lib/backup';
 import { useToast } from './toast';
 import { Spinner } from './states';
+import { useOutbox } from '../lib/offline';
 
 const mediaUrl = (path: string) => `${SUPABASE_URL}/storage/v1/object/public/cafe-media/${path.split('/').map(encodeURIComponent).join('/')}`;
 const branchLabel = (b: Business) => (b.parent_id ? `فرع ${b.branch_label || b.name}` : `${b.name} (الرئيسي)`);
@@ -40,6 +41,16 @@ function BusinessCard() {
       )}
     </div>
   );
+}
+
+/** يرسل الطلبات المحفوظة على الجهاز من أي صفحة (شاشة الطلبات ترسلها بنفسها) */
+function OutboxSync({ cafeId }: { cafeId: string }) {
+  const toast = useToast();
+  useOutbox<{ no: number | string }>(cafeId, {
+    onSent: (o) => toast(`وصل الطلب المحفوظ: #${o.no}`),
+    onFailed: (_it, msg) => toast(`لم يُقبل طلب محفوظ: ${msg}. راجعه في شاشة الطلبات.`, true),
+  });
+  return null;
 }
 
 export default function Shell() {
@@ -113,8 +124,9 @@ export default function Shell() {
         <main className="page">
           {settings?.notice && <div className="banner is-info" role="status"><Megaphone size={18} /> {settings.notice}</div>}
           <SubBanner />
-          {/* المفتاح = المسار: كل أداة تدخل بحركة ناعمة، وتُحمَّل داخل Suspense */}
-          <div key={loc.pathname} className="page-in">
+          {loc.pathname !== '/orders' && <OutboxSync key={business.id} cafeId={business.id} />}
+          {/* المفتاح = الفرع والمسار: تبديل الفرع يبدأ الصفحة من جديد فلا تبقى بيانات الفرع السابق */}
+          <div key={`${business.id}:${loc.pathname}`} className="page-in">
             <Suspense fallback={<Spinner />}><Outlet /></Suspense>
           </div>
         </main>

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Copy, Pencil, Send, UserPlus, UserX } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { PRIMEVIEW_APP } from '../lib/config';
-import { fmtD } from '../lib/dates';
+import { dayOf, fmtD } from '../lib/dates';
 import { useBusiness } from '../session/session';
 import { ROLE_LABEL, type Role } from '../session/types';
 import { profileOf } from '../business/profiles';
@@ -19,7 +19,7 @@ interface Member { user_id: string; name: string; email: string; role: Role; sin
 interface Invite { id: number; name: string; role: Role; expires_at: string }
 type StaffRole = 'manager' | 'cashier' | 'kitchen';
 const BADGE: Record<Role, string> = { owner: 'is-gold', manager: 'is-ok', cashier: 'is-warn', kitchen: '' };
-const day = (d: string) => fmtD(d.slice(0, 10), { day: 'numeric', month: 'long', year: 'numeric' });
+const day = (d: string) => fmtD(dayOf(d), { day: 'numeric', month: 'long', year: 'numeric' });
 
 function RolePick({ value, onChange, dineIn }: { value: StaffRole; onChange: (r: StaffRole) => void; dineIn: boolean }) {
   const roles: Array<[StaffRole, string, string]> = [

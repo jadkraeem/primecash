@@ -7,6 +7,7 @@ import { Download, Search } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { fmtNum, fmtPrice } from '../lib/format';
 import { downloadCSV, rangeDates, type RangeKey } from '../lib/dates';
+import { useLatest } from '../lib/live';
 import { useBusiness } from '../session/session';
 import { ROLE_LABEL, type Role } from '../session/types';
 import { PageHead, RangeBar } from '../ui/kit';
@@ -28,12 +29,15 @@ export default function Audit() {
   const [what, setWhat] = useState('');
   const [q, setQ] = useState('');
 
+  const begin = useLatest();
   const load = useCallback(async () => {
+    const fresh = begin();
     setRows(null);
     const { data, error: e } = await sb.rpc('audit_list', { p_cafe: business.id, p_from: range.from, p_to: range.to });
+    if (!fresh()) return;
     if (e) { setError(errText(e)); setRows([]); return; }
     setError(''); setRows((data as { rows: Row[] }).rows);
-  }, [business.id, range.from, range.to]);
+  }, [business.id, range.from, range.to, begin]);
   useEffect(() => { load(); }, [load]);
 
   const opts = (vals: Array<string | null>) => [...new Set(vals.filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, 'ar'));

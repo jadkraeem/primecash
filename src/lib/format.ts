@@ -26,11 +26,25 @@ export function change(now: number, prev: number): { text: string; tone: 'ok' | 
   return { text: `${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${fmtNum(Math.abs(p))}٪`, tone: p > 0 ? 'ok' : p < 0 ? 'bad' : '' };
 }
 
+const latin = (v: unknown) => String(v ?? '')
+  .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+  .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+
 /** يقبل الأرقام العربية الهندية والفواصل، ويعيد عدداً صحيحاً أو null */
 export function parseNumber(v: unknown): number | null {
-  const s = String(v ?? '')
-    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+  const s = latin(v)
     .replace(/[,،٬\s]/g, '');
   return /^\d{1,10}$/.test(s) ? Number(s) : null;
+}
+
+/**
+ * عدد عشري: «13,000» ثلاثة عشر ألفاً (فاصلة الآلاف)، و«2,5» اثنان ونصف، و«٢٫٥» كذلك.
+ * يعيد null إن كان فارغاً، وNaN إن لم يكن رقماً.
+ */
+export function parseDecimal(v: unknown): number | null {
+  let s = latin(v).replace(/[\s٬]/g, '').replace(/٫/g, '.').replace(/،/g, ',');
+  if (!s) return null;
+  if (/^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
+  else if (/^\d+,\d+$/.test(s)) s = s.replace(',', '.');
+  return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
 }

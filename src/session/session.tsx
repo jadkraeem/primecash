@@ -2,10 +2,11 @@
 // الجلسة: المستخدم، حساباته (المقهى وفروعه)، الحساب النشط، ونوع نشاطه.
 // نفس جلسة تطبيق PrimeView: من دخل هناك يدخل هنا مباشرة.
 // =========================================================
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { sb, errText } from '../lib/supabase';
 import { ACTIVE_CAFE_KEY } from '../lib/config';
+import { cacheGet, cacheSet, isNetError } from '../lib/offline';
 import { profileOf, type BusinessProfile } from '../business/profiles';
 import type { Business } from './types';
 
@@ -37,10 +38,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [activeId, setActiveId] = useState(readActive);
 
-  const load = useCallback(async () => {
+  // المستخدم الذي حُمّلت بياناته: العودة إلى الصفحة تُطلق SIGNED_IN من جديد، ولا يجوز أن تعيد تحميل البرنامج (يضيع الطلب الجاري)
+  const loadedFor = useRef('');
+
+  const load = useCallback(async (quiet = false) => {
+    const { data: a } = await sb.auth.getSession();
+    const uid = a.session?.user.id || '';
     const { data, error: e } = await sb.rpc('my_cafes');
-    if (e) { setError(errText(e)); setStatus('error'); return; }
-    const list = (data || []) as Business[];
+    let list = (data || []) as Business[];
+    if (e) {
+      if (quiet) return;   // تحديث هادئ فشل: تبقى الشاشة كما هي
+      // دون إنترنت: آخر نسخة محفوظة لهذا المستخدم، كي تعمل نقطة البيع بعد إعادة فتح الصفحة
+      const saved = uid && isNetError(e) ? cacheGet<Business[]>(`cafes-${uid}`) : null;
+      if (!saved?.length) { setError(errText(e)); setStatus('error'); return; }
+      list = saved;
+    } else if (uid) cacheSet(`cafes-${uid}`, list);
+    loadedFor.current = list.length ? uid : '';
     setBusinesses(list);
     setStatus(list.length ? 'ready' : 'no-business');
   }, []);
@@ -54,10 +67,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
     const { data: sub } = sb.auth.onAuthStateChange((event, s) => {
       setSession(s);
-      if (event === 'SIGNED_OUT' || !s) { setBusinesses([]); setStatus('signed-out'); }
-      else if (event === 'SIGNED_IN') { setStatus('loading'); load(); }
+      if (event === 'SIGNED_OUT' || !s) { loadedFor.current = ''; setBusinesses([]); setStatus('signed-out'); }
+      // setTimeout: لا يجوز استدعاء Supabase من داخل هذا المستمع مباشرة (قفل الجلسة)
+      else if (event === 'SIGNED_IN') {
+        const same = s.user.id === loadedFor.current;
+        if (!same) setStatus('loading');
+        setTimeout(() => load(same), 0);
+      }
     });
-    return () => { alive = false; sub.subscription.unsubscribe(); };
+    const back = () => { if (loadedFor.current) load(true); };   // عاد الاتصال: تحديث هادئ
+    window.addEventListener('online', back);
+    return () => { alive = false; sub.subscription.unsubscribe(); window.removeEventListener('online', back); };
   }, [load]);
 
   const business = useMemo(
@@ -70,7 +90,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     profile: profileOf(business?.kind),
     switchTo: (id) => { saveActive(id); setActiveId(id); },
     reload: async () => { setStatus('loading'); await load(); },
-    refresh: load,
+    refresh: () => load(true),
     signOut: async () => { await sb.auth.signOut(); },
   }), [status, error, session, businesses, business, load]);
 

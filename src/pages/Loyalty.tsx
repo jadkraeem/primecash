@@ -8,7 +8,7 @@ import { Check, Copy, Gift, Pencil, Plus, QrCode, Search, Send, SlidersHorizonta
 import { sb, errText } from '../lib/supabase';
 import { PRIMEVIEW_SITE } from '../lib/config';
 import { fmtNum, fmtPrice, parseNumber } from '../lib/format';
-import { fmtD, fmtWhen } from '../lib/dates';
+import { dayOf, fmtD, fmtWhen } from '../lib/dates';
 import { qrMatrix, drawQr } from '../lib/qr';
 import { useCafeChanges } from '../lib/live';
 import { useBusiness } from '../session/session';
@@ -253,7 +253,7 @@ export default function Loyalty() {
               <div className="loy-reward"><Gift size={18} /> <span>لديه مكافأة جاهزة: <b>{found.reward}</b></span>
                 <button className="btn btn-primary btn-sm" type="button" onClick={redeem}>تسليم المكافأة</button></div>
             ) : <p><b className="num">{fmtNum(found.stamps)}</b> من <b className="num">{fmtNum(found.needed)}</b> · يحتاج إلى <b className="num">{fmtNum(left)}</b> {stampWord(left)} للحصول على {found.reward}</p>}
-            <p className="muted small">حصل على {fmtNum(found.rewards)} {found.rewards === 1 ? 'مكافأة' : 'مكافآت'} · مجموع أختامه {fmtNum(found.earned)} · آخر حركة {fmtD(found.last_at.slice(0, 10))}</p>
+            <p className="muted small">حصل على {fmtNum(found.rewards)} {found.rewards === 1 ? 'مكافأة' : 'مكافآت'} · مجموع أختامه {fmtNum(found.earned)} · آخر حركة {fmtD(dayOf(found.last_at))}</p>
             <div className="row row-start">
               <a className="btn btn-sm btn-primary" href={waLink(business.name, business.slug, found)} target="_blank" rel="noopener"><Send size={14} /> إرسال البطاقة عبر واتساب</a>
               <button className="btn btn-sm" type="button" onClick={() => setModal({ k: 'qr' })}><QrCode size={14} /> رمز QR للزبون</button>
@@ -286,7 +286,7 @@ export default function Loyalty() {
                   <td className="cell-title"><b>{c.name || 'زبون'}</b><br /><small className="muted num" dir="ltr">{c.phone}</small></td>
                   <td data-l="الأختام"><span className="row row-start loy-row"><Stamps c={c} small /><span className="num">{fmtNum(c.stamps)}/{fmtNum(c.needed)}</span>{c.ready && <span className="badge is-ok">جاهز</span>}</span></td>
                   <td className="num" data-l="مكافآت">{fmtNum(c.rewards)}</td>
-                  <td className="num muted" data-l="آخر حركة">{fmtD(c.last_at.slice(0, 10))}</td>
+                  <td className="num muted" data-l="آخر حركة">{fmtD(dayOf(c.last_at))}</td>
                   <td className="actions"><button className="btn btn-sm" type="button" onClick={() => show(c)}>فتح</button></td>
                 </tr>
               ))}</tbody>

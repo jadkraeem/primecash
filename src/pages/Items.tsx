@@ -7,6 +7,7 @@ import { Download, Search } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { change, fmtNum, fmtPrice, fmtTime } from '../lib/format';
 import { dayOf, downloadCSV, fmtD, rangeDates, rangeTitle, type RangeKey } from '../lib/dates';
+import { useLatest } from '../lib/live';
 import { useBusiness } from '../session/session';
 import { Kpi, PageHead, RangeBar } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
@@ -35,11 +36,14 @@ export default function Items() {
   const [q, setQ] = useState('');
   const [onlyUnsold, setOnlyUnsold] = useState(false);
 
+  const begin = useLatest();
   const load = useCallback(async () => {
+    const fresh = begin();
     setData(null); setError('');
     const { data: d, error: e } = await sb.rpc('report_items', { p_cafe: business.id, p_from: from, p_to: to });
+    if (!fresh()) return;
     if (e) setError(errText(e)); else setData(d as Data);
-  }, [business.id, from, to]);
+  }, [business.id, from, to, begin]);
   useEffect(() => { load(); }, [load]);
 
   const share = useCallback((i: Item) => (data?.total_revenue ? (i.revenue / data.total_revenue) * 100 : 0), [data]);

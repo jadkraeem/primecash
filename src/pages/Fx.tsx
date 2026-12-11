@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Save, Search } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
-import { fmtNum, fmtPrice } from '../lib/format';
+import { fmtNum, fmtPrice, parseDecimal } from '../lib/format';
 import { useBusiness } from '../session/session';
 import { PageHead } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
@@ -16,11 +16,7 @@ interface Data { rate: number | null; updated_at: string | null; items: Item[] }
 
 /** نفس حساب الخادم (الخادم هو المعتمد) */
 const sypPrice = (usd: number, rate: number) => Math.ceil(Number((usd * rate / 5).toFixed(6))) * 5;
-/** رقم عشري يقبل الأرقام العربية والفاصلة العربية. فارغ = null، خطأ = NaN */
-function parseMoney(v: string): number | null {
-  const s = v.trim().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[٫,]/g, '.').replace(/[\s٬]/g, '');
-  return s === '' ? null : /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
-}
+const parseMoney = parseDecimal;
 const fmtDT = (ts: string) => new Intl.DateTimeFormat('ar-SY-u-nu-latn', { timeZone: 'Asia/Damascus', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
 const ok = (n: number | null): n is number => n != null && !Number.isNaN(n) && n > 0;
 
@@ -90,6 +86,7 @@ export default function Fx() {
       <section className="card panel fx-rate">
         <label className="field"><span>سعر صرف الدولار (ليرة لكل 1$)</span>
           <input className="input num" inputMode="decimal" dir="ltr" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="13000" /></label>
+        {ok(r) && <small>1$ = <b className="money">{fmtPrice(r)}</b></small>}
         <small className="muted">{data.updated_at && data.rate != null ? `آخر تغيير: ${fmtDT(data.updated_at)}` : 'لم يُحدَّد سعر الصرف بعد.'}</small>
       </section>
       {!data.items.length ? (

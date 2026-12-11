@@ -7,6 +7,7 @@ import { CircleAlert } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { fmtNum, fmtPrice, short } from '../lib/format';
 import { fmtD, rangeDates, rangeTitle, type RangeKey } from '../lib/dates';
+import { useLatest } from '../lib/live';
 import { useBusiness } from '../session/session';
 import { Bars, ColChart } from '../ui/charts';
 import { Kpi, PageHead, RangeBar } from '../ui/kit';
@@ -33,11 +34,14 @@ export default function Reports() {
   const [r, setR] = useState<Report | null>(null);
   const [error, setError] = useState('');
 
+  const begin = useLatest();
   const load = useCallback(async () => {
+    const fresh = begin();
     setR(null); setError('');
     const { data, error: e } = await sb.rpc('report', { p_cafe: business.id, p_from: from, p_to: to });
+    if (!fresh()) return;
     if (e) setError(errText(e)); else setR(data as Report);
-  }, [business.id, from, to]);
+  }, [business.id, from, to, begin]);
   useEffect(() => { load(); }, [load]);
 
   return (

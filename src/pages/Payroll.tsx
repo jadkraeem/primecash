@@ -8,7 +8,8 @@ import { Copy, Download, KeyRound, Pencil, Plus, Send, Shuffle, Trash2, Wallet }
 import { sb, errText } from '../lib/supabase';
 import { PRIMEVIEW_APP, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../lib/config';
 import { fmtNum, fmtPrice, parseNumber } from '../lib/format';
-import { addDays, daysBetween, downloadCSV, fmtD } from '../lib/dates';
+import { addDays, dayOf, daysBetween, downloadCSV, fmtD } from '../lib/dates';
+import { useLatest } from '../lib/live';
 import { useBusiness } from '../session/session';
 import { ROLE_LABEL, type Role } from '../session/types';
 import { Modal, useDialogs } from '../ui/dialog';
@@ -268,8 +269,11 @@ export default function Payroll() {
   const [modal, setModal] = useState<null | { kind: 'emp'; emp: Emp | null } | { kind: 'pay'; emp: Emp } | { kind: 'pin'; emp: Emp }>(null);
   const hasPins = !!(business.modules.orders || business.modules.kitchen);
 
+  const begin = useLatest();
   const load = useCallback(async () => {
+    const fresh = begin();
     const { data: d, error: e } = await sb.rpc('payroll', { p_cafe: business.id, p_month: month || null });
+    if (!fresh()) return;
     if (e) { setError(errText(e)); return; }
     const dd = d as Data;
     setError(''); setData(dd);
@@ -325,7 +329,7 @@ export default function Payroll() {
     ]);
   }
   const done = (m: string) => { setModal(null); toast(m); load(); };
-  const fmtPaidAt = (t: string) => `${fmtD(t.slice(0, 10))} · ${new Intl.DateTimeFormat('ar-SY-u-nu-latn', { timeZone: 'Asia/Damascus', hour: '2-digit', minute: '2-digit' }).format(new Date(t))}`;
+  const fmtPaidAt = (t: string) => `${fmtD(dayOf(t))} · ${new Intl.DateTimeFormat('ar-SY-u-nu-latn', { timeZone: 'Asia/Damascus', hour: '2-digit', minute: '2-digit' }).format(new Date(t))}`;
 
   return (
     <div>

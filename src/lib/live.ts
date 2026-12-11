@@ -2,10 +2,16 @@
 // التحديث اللحظي: إشارة «تغيّر شيء» من القاعدة (نفس قناة شاشة الطلبات)،
 // مع تحديث احتياطي دوري، وعند العودة إلى الصفحة.
 // =========================================================
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { sb } from './supabase';
 
 export type Conn = 'on' | 'off' | '';
+
+/** عند تغيير الفترة بسرعة: يُقبل جواب آخر طلب فقط. const fresh = begin(); … if (!fresh()) return; */
+export function useLatest() {
+  const n = useRef(0);
+  return useCallback(() => { const id = ++n.current; return () => id === n.current; }, []);
+}
 
 export function useCafeChanges(cafeId: string, load: () => void, every = 30000): Conn {
   const [conn, setConn] = useState<Conn>('');

@@ -5,12 +5,17 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
+/** النوافذ المفتوحة بترتيب فتحها: Esc يغلق العليا فقط، والصفحة تبقى مقفلة حتى تُغلق كلها */
+const stack: symbol[] = [];
+
 export function Modal({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   // الإغلاق من المستخدم (X أو Esc أو الخلفية) ينتظر حركة الخروج القصيرة ثم يُغلق
   const [closing, setClosing] = useState(false);
   const closeRef = useRef(onClose);
   const leaving = useRef(false);
+  // ما كان عليه التركيز قبل فتح النافذة (يُقرأ عند أول رسم، قبل autoFocus)
+  const prev = useRef(document.activeElement as HTMLElement | null);
   useEffect(() => { closeRef.current = onClose; }, [onClose]);
   const dismiss = useCallback(() => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { closeRef.current(); return; }
@@ -20,17 +25,19 @@ export function Modal({ title, onClose, children, wide = false }: { title: strin
     setTimeout(() => closeRef.current(), 180);
   }, []);
   useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') dismiss(); };
+    const id = Symbol('modal'), back = prev.current;
+    stack.push(id);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && stack[stack.length - 1] === id) dismiss(); };
     document.addEventListener('keydown', onKey);
     document.body.classList.add('modal-open');
-    // أول حقل يأخذ التركيز
+    // أول حقل يأخذ التركيز (إلا إن كان عنصر داخل النافذة قد أخذه بـ autoFocus)
     const first = box.current?.querySelector<HTMLElement>('input:not([disabled]), select, textarea, button[type=submit]');
-    (first || box.current)?.focus();
+    if (!box.current?.contains(document.activeElement)) (first || box.current)?.focus();
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.classList.remove('modal-open');
-      prev?.focus?.();
+      stack.splice(stack.indexOf(id), 1);
+      if (!stack.length) document.body.classList.remove('modal-open');
+      back?.focus?.();
     };
   }, [dismiss]);
   return (
@@ -95,7 +102,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
         <Modal title="تأكيد" onClose={close}>
           <p className="modal-text">{p.text}</p>
           <div className="row row-start">
-            <button className={`btn ${p.opts.danger === false ? 'btn-primary' : 'btn-danger'}`} type="button" autoFocus onClick={() => { p.resolve(true); setP(null); }}>{p.opts.ok || 'تأكيد'}</button>
+            <button className={`btn ${p.opts.danger === false ? 'btn-primary' : 'btn-danger'}`} type="button" autoFocus={p.opts.danger === false} onClick={() => { p.resolve(true); setP(null); }}>{p.opts.ok || 'تأكيد'}</button>
             <button className="btn btn-ghost" type="button" onClick={close}>إلغاء</button>
           </div>
         </Modal>

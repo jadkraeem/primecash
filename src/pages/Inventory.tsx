@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ClipboardCheck, Pencil, Plus, Search, ShoppingCart, Trash2, X } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
-import { fmtNum, fmtPrice, parseNumber } from '../lib/format';
+import { fmtNum, fmtPrice, parseDecimal, parseNumber } from '../lib/format';
 import { fmtWhen, rangeDates, type RangeKey } from '../lib/dates';
 import { useCafeChanges } from '../lib/live';
 import { useBusiness } from '../session/session';
@@ -38,11 +38,10 @@ function fmtQty(n: number, unit: Unit) {
   return u.big && Math.abs(v) >= u.f ? `${fmtDec(v / u.f)} ${u.big}` : `${fmtDec(v)} ${u.small}`;
 }
 const unitCost = (m: Mat) => `${fmtPrice(Math.round(Number(m.cost) * UNITS[m.unit].f))} / ${UNITS[m.unit].big || UNITS[m.unit].small}`;
-/** رقم بفواصل عشرية (يقبل الأرقام العربية و«٫») */
+/** كمية: حتى 9 خانات و3 بعد الفاصلة («2,5» و«٢٫٥» نصف، و«1,000» ألف) */
 function parseQty(v: string): number | null {
-  const s = String(v ?? '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
-    .replace(/[٫]/g, '.').replace(/[,،٬\s]/g, '');
-  return /^\d{1,9}(\.\d{1,3})?$/.test(s) ? Number(s) : null;
+  const n = parseDecimal(v);
+  return n !== null && n < 1e9 && Math.abs(n * 1000 - Math.round(n * 1000)) < 1e-4 ? n : null;
 }
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 const statusOf = (m: Mat): [string, string] => (Number(m.stock) <= 0 ? ['نفد', 'is-bad'] : Number(m.stock) <= Number(m.min) ? ['قارب على النفاد', 'is-warn'] : ['جيد', 'is-ok']);

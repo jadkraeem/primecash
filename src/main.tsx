@@ -13,6 +13,7 @@ import Login from './pages/Login';
 import Home from './pages/Home';
 import { DialogProvider } from './ui/dialog';
 import { ToolGate } from './ui/kit';
+import { RouteError } from './ui/RouteError';
 import { PRIMEVIEW_APP, PRIMEVIEW_SITE } from './lib/config';
 import { sb } from './lib/supabase';
 import './styles/tokens.css';
@@ -97,11 +98,13 @@ function Gate() {
 }
 
 const router = createBrowserRouter([
-  { path: '/signup', element: <Suspense fallback={<Spinner />}><Signup /></Suspense> },
+  { path: '/signup', element: <Suspense fallback={<Spinner />}><Signup /></Suspense>, errorElement: <RouteError /> },
   {
     path: '/',
     element: <Gate />,
-    children: [
+    errorElement: <RouteError />,
+    // الخطأ في صفحة يظهر مكانها، وتبقى القائمة تعمل
+    children: [{ errorElement: <RouteError />, children: [
       { index: true, element: <Home /> },
       { path: 'cash', element: <ToolGate id="cash"><Cash /></ToolGate> },
       { path: 'reports', element: <ToolGate id="reports"><Reports /></ToolGate> },
@@ -129,7 +132,7 @@ const router = createBrowserRouter([
       { path: 'wifi', element: <ToolGate id="wifi"><Wifi /></ToolGate> },
       { path: 'branches', element: <ToolGate id="branches"><Branches /></ToolGate> },
       { path: '*', element: <Navigate to="/" replace /> },
-    ],
+    ] }],
   },
 ], { basename: import.meta.env.BASE_URL.replace(/\/$/, '') || '/' });
 

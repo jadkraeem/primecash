@@ -18,6 +18,11 @@ import { useToast } from '../../ui/toast';
 interface MenuItem { id: number; category_id: number; name: string; price: number; offer_price: number | null; available: boolean; description?: string | null; barcode?: string | null }
 /** الباركود كما يكتبه القارئ: أرقام عربية تُحوَّل، والمسافات تُحذف */
 const normCode = (s: string) => s.trim().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\s+/g, '');
+/** نص يشبه باركوداً (أرقام، أو حروف إنجليزية معها رقم) وليس جزءاً من اسم الصنف: لا يُقبل له «أقرب صنف» */
+const looksLikeCode = (raw: string, name = '') => {
+  const c = normCode(raw).toLowerCase();
+  return /^[0-9a-z.\-]{3,}$/.test(c) && /\d/.test(c) && !normCode(name).toLowerCase().includes(c);
+};
 interface Menu { categories: Array<{ id: number; name: string }>; items: MenuItem[] }
 interface Line { key: string; id: number | null; name: string; price: number; menuPrice: number; qty: number; note: string; manual: boolean }
 const MAX_NOTE = 200;
@@ -163,8 +168,9 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
                 e.preventDefault();
                 // باركود كامل: يُضاف صنفه وتُفرغ الخانة للمسح التالي
                 if (hasBarcode && scan.current(q)) { setQ(''); return; }
+                // باركود غير مسجّل: البحث المتسامح قد يجد رمزاً قريباً منه، فلا نضيف صنفاً خاطئاً
+                if (hasBarcode && looksLikeCode(q, shown[0]?.name)) { toast(`لا يوجد صنف بالباركود ${normCode(q)}`, true); (e.target as HTMLInputElement).select(); return; }
                 if (shown[0]) { add(shown[0]); (e.target as HTMLInputElement).select(); }
-                else if (hasBarcode && /^[0-9٠-٩]{6,}$/.test(q.trim())) { toast(`لا يوجد صنف بالباركود ${normCode(q)}`, true); (e.target as HTMLInputElement).select(); }
               }} />
           </label>
         </div>

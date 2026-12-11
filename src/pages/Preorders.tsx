@@ -9,6 +9,7 @@ import { sb, errText } from '../lib/supabase';
 import { fmtNum, fmtPrice, parseNumber } from '../lib/format';
 import { addDays, dayOf, fmtD, today } from '../lib/dates';
 import { printReceipt } from '../lib/print';
+import { useLatest } from '../lib/live';
 import { useBusiness } from '../session/session';
 import { profileOf } from '../business/profiles';
 import { Modal, useDialogs } from '../ui/dialog';
@@ -124,11 +125,14 @@ export default function Preorders() {
     if (view === 'week') return [addDays(t, -1), addDays(t, 7)];
     return [addDays(t, -1), addDays(t, 30)];
   }, [view]);
+  const begin = useLatest();
   const load = useCallback(async () => {
+    const fresh = begin();
     const { data, error: e } = await sb.rpc('preorders_list', { p_cafe: business.id, p_from: range[0], p_to: range[1] });
+    if (!fresh()) return;
     if (e) { setError(errText(e)); return; }
     setError(''); setList(data as Pre[]);
-  }, [business.id, range]);
+  }, [business.id, range, begin]);
   useEffect(() => { load(); }, [load]);
 
   async function setStatus(p: Pre, s: Status) {

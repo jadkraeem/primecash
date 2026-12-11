@@ -50,7 +50,7 @@ export async function placeOrder<T>(cafeId: string, args: Record<string, unknown
     if (!error) return { data: data as T };
     if (!isNetError(error)) return { error };
   }
-  save(cafeId, [...outbox(cafeId), it]);
+  try { save(cafeId, [...outbox(cafeId), it]); } catch (error) { return { error }; }   // ذاكرة الجهاز ممتلئة: يبقى الطلب على الشاشة
   return { queued: it };
 }
 

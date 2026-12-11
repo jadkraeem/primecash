@@ -8,6 +8,7 @@ import { sb, errText } from '../lib/supabase';
 import { fmtNum, fmtPrice } from '../lib/format';
 import { fmtWhen, today } from '../lib/dates';
 import { flushPrintLog, getPaper, loadPrintSettings, previewThermal, reprint, tableText, tplOf, type LogRow } from '../lib/print';
+import { useLatest } from '../lib/live';
 import { useBusiness } from '../session/session';
 import { Modal } from '../ui/dialog';
 import { Kpi, PageHead, Seg } from '../ui/kit';
@@ -51,13 +52,16 @@ export default function PrintLog() {
   const [q, setQ] = useState('');
   const [view, setView] = useState<Row | null>(null);
 
+  const begin = useLatest();
   const load = useCallback(async () => {
+    const fresh = begin();
     if (from && to && to < from) { setError('يجب أن يكون تاريخ «إلى» بعد «من».'); return; }
     await flushPrintLog();
     const { data, error: e } = await sb.rpc('print_log_list', { p_cafe: business.id, p_from: boss ? from : null, p_to: boss ? to : null });
+    if (!fresh()) return;
     if (e) { setError(errText(e)); return; }
     setError(''); setRows((data as { rows: Row[] }).rows || []);
-  }, [business.id, boss, from, to]);
+  }, [business.id, boss, from, to, begin]);
   useEffect(() => { load(); loadPrintSettings(business.id).catch(() => {}); }, [load, business.id]);
 
   function again(r: Row) {
