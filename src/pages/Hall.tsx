@@ -4,7 +4,7 @@
 // =========================================================
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
-import { Check, Coffee, Flame, Hand, LogOut, Moon, ReceiptText, Sun, type LucideIcon } from 'lucide-react';
+import { BellRing, Check, Coffee, Flame, Hand, LogOut, Moon, ReceiptText, Sun, type LucideIcon } from 'lucide-react';
 import { errText, sb } from '../lib/supabase';
 import { savedSlug } from '../lib/pin';
 import { mediaUrl } from '../lib/media';
@@ -13,6 +13,8 @@ import { CALL, CALL_LATE, minutesSince, useCalls, useNow, type Call } from '../l
 import type { Conn } from '../lib/live';
 import { useSession } from '../session/session';
 import { Credit } from '../ui/brand';
+import { Modal } from '../ui/dialog';
+import { PushPanel } from '../ui/PushCard';
 import { ConnDot } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useTheme } from '../ui/theme';
@@ -24,7 +26,7 @@ const JOB: Record<Me['kind'], string> = { waiter: 'كرسون', charcoal: 'أر�
 const ICON: Record<Call['kind'], LucideIcon> = { waiter: Hand, charcoal: Flame, bill: ReceiptText };
 
 export default function Hall() {
-  const { status } = useSession();
+  const { status, signOut } = useSession();
   const nav = useNavigate();
   const [me, setMe] = useState<Me | null>(null);
   const [err, setErr] = useState('');
@@ -47,7 +49,7 @@ export default function Hall() {
 
   if (err) return <div className="boot"><StateBox title="تعذّر فتح شاشة الصالة"><p>{err}</p><button className="btn" type="button" onClick={load}>إعادة المحاولة</button></StateBox></div>;
   if (!me || status === 'signed-out') return <div className="boot"><Spinner /></div>;
-  return <HallBoard me={me} onOut={() => { sb.auth.signOut(); }} />;
+  return <HallBoard me={me} onOut={signOut} />;
 }
 
 /** الشاشة تبقى مضاءة ما دامت مفتوحة (إن سمح الجهاز) */
@@ -72,6 +74,7 @@ function HallBoard({ me, onOut }: { me: Me; onOut: () => void }) {
   const [conn, setConn] = useState<Conn>('');
   const [fresh, setFresh] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState<number | null>(null);
+  const [push, setPush] = useState(false);
   useKeepAwake();
   useNow(15000);   // لون التأخير
   const out = useRef(onOut); out.current = onOut;
@@ -123,7 +126,7 @@ function HallBoard({ me, onOut }: { me: Me; onOut: () => void }) {
       <main className="page">
         <div className="page-head">
           <div><h2>نداءات الطاولات</h2><p className="muted"><ConnDot conn={conn} /> {me.member_name} · {JOB[me.kind]}</p></div>
-          <SoundBtn />
+          <div className="row row-start"><SoundBtn /><button className="btn btn-sm" type="button" onClick={() => setPush(true)}><BellRing size={15} /> إشعارات الجوال</button></div>
         </div>
         {!callsReady ? <Spinner /> : !open.length ? (
           <div className="state"><span className="state-ico"><Coffee size={26} /></span><h3>لا توجد نداءات الآن</h3><p>اترك الشاشة مفتوحة، وسيصلك كل نداء جديد بصوت تنبيه.</p></div>
@@ -148,6 +151,7 @@ function HallBoard({ me, onOut }: { me: Me; onOut: () => void }) {
         </>}
       </main>
       <Credit />
+      {push && <Modal title="إشعارات الجوال" onClose={() => setPush(false)}><div className="form"><PushPanel options={[['call', 'نداءات الطاولات', 'النداءات التي تخصّ عملك فقط']]} /></div></Modal>}
     </div>
   );
 }

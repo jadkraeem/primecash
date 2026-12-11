@@ -7,6 +7,7 @@ import type { Session } from '@supabase/supabase-js';
 import { sb, errText } from '../lib/supabase';
 import { ACTIVE_CAFE_KEY } from '../lib/config';
 import { cacheGet, cacheSet, isNetError } from '../lib/offline';
+import { pushForget, pushSync } from '../lib/push';
 import { profileOf, type BusinessProfile } from '../business/profiles';
 import type { Business } from './types';
 
@@ -28,7 +29,12 @@ interface SessionValue {
 
 const Ctx = createContext<SessionValue | null>(null);
 
-const readActive = () => { try { return localStorage.getItem(ACTIVE_CAFE_KEY) || ''; } catch { return ''; } };
+const readActive = () => {
+  // فُتح من إشعار يخص فرعاً بعينه (?b=): نبدأ به، وننظّف العنوان
+  const b = new URLSearchParams(location.search).get('b');
+  if (b && /^[0-9a-f-]{36}$/i.test(b)) { saveActive(b); history.replaceState(history.state, '', location.pathname); }
+  try { return localStorage.getItem(ACTIVE_CAFE_KEY) || ''; } catch { return ''; }
+};
 const saveActive = (id: string) => { try { localStorage.setItem(ACTIVE_CAFE_KEY, id); } catch { /* المتصفح يمنع التخزين: نكمل دونه */ } };
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -85,6 +91,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [businesses, activeId],
   );
 
+  const uid = session?.user.id;
+  useEffect(() => { if (uid) pushSync(); }, [uid]);
+
   // عند لحظة انتهاء الاشتراك والصفحة مفتوحة: تحديث هادئ كي تُقفل الأدوات هنا كما أُقفلت في الخادم
   const endsAt = business?.trial ? business.ends_at : null;
   useEffect(() => {
@@ -100,7 +109,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     switchTo: (id) => { saveActive(id); setActiveId(id); },
     reload: async () => { setStatus('loading'); await load(); },
     refresh: () => load(true),
-    signOut: async () => { await sb.auth.signOut(); },
+    signOut: async () => { await pushForget(); await sb.auth.signOut(); },
   }), [status, error, session, businesses, business, load]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

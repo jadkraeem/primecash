@@ -6,20 +6,19 @@
 // القفل الحقيقي في القاعدة (update_my_cafe وset_cafe_logo تتحققان من الدور).
 // =========================================================
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { Link } from 'react-router';
-import {
-  ArrowLeft, Check, ImagePlus, KeyRound, LogOut, Monitor, Moon, Palette, ReceiptText, Save, ShieldCheck, Sun, Trash2, UserRound,
-} from 'lucide-react';
+import { Link, useLocation } from 'react-router';
+import { BellRing, ArrowLeft, Check, ImagePlus, KeyRound, LogOut, Monitor, Moon, Palette, ReceiptText, Save, ShieldCheck, Sun, Trash2, UserRound, } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { mediaUrl, removeImages, uploadImage } from '../lib/media';
 import { fmtDay } from '../lib/format';
 import { useProductSettings } from '../lib/settings';
 import { toolsFor } from '../lib/tools';
 import { useBusiness, useSession } from '../session/session';
-import { ROLE_LABEL } from '../session/types';
+import { ROLE_LABEL, type Business } from '../session/types';
 import { useDialogs } from '../ui/dialog';
 import { PageHead, Seg } from '../ui/kit';
 import { useTheme, type ThemeMode } from '../ui/theme';
+import { PushPanel, type PushOption } from '../ui/PushCard';
 import { useToast } from '../ui/toast';
 
 // ألوان جاهزة متوسطة الدرجة: النص الأبيض فوقها مقروء
@@ -237,12 +236,31 @@ function Account() {
   );
 }
 
+const tableBiz = (b: Business, dineIn: boolean) => dineIn && !!b.modules?.orders;
+function Notifications() {
+  const { business: b, profile } = useBusiness();
+  const boss = b.role === 'owner' || b.role === 'manager';
+  const options: PushOption[] = [];
+  if (b.modules?.orders) options.push(['order', 'الطلبات الجديدة', 'كل طلب يرسله الزبون من صفحته']);
+  if (tableBiz(b, profile.dineIn) && b.role !== 'kitchen') options.push(['call', 'نداءات الطاولات', 'الكرسون، والحساب، والفحم']);
+  if (b.role !== 'kitchen') options.push(['approval', 'الموافقات', boss ? 'عندما يطلب الكاشير إلغاءً أو تعديلاً' : 'قرار المدير على طلباتك']);
+  if (!options.length) return null;
+  return (
+    <section className="card panel form set-card" id="push" aria-labelledby="set-push">
+      <h3 id="set-push"><BellRing size={18} /> إشعارات الجوال</h3>
+      <PushPanel options={options} />
+    </section>
+  );
+}
+
 export default function Settings() {
   const { business, profile } = useBusiness();
   const boss = business.role === 'owner' || business.role === 'manager';
   const tools = toolsFor(business, profile);
   const has = (id: string) => tools.some((t) => t.id === id);
   const links = SHORTCUTS.filter((s) => has(s.id)).map((s) => ({ ...s, tool: tools.find((t) => t.id === s.id)! }));
+  const { hash } = useLocation();
+  useEffect(() => { if (hash === '#push') document.getElementById('push')?.scrollIntoView({ block: 'center' }); }, [hash]);
   return (
     <div className="set-page">
       <PageHead title="الإعدادات" sub={boss ? `كل إعدادات ${profile.place} في مكان واحد.` : 'مظهر البرنامج وحسابك.'} />
@@ -256,6 +274,7 @@ export default function Settings() {
           </section>
         )}
         {boss && <Subscription />}
+        <Notifications />
         <Appearance />
         <Account />
       </div>

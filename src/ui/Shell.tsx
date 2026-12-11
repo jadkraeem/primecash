@@ -1,8 +1,8 @@
 // =========================================================
 // الهيكل: قائمة جانبية (الأدوات حسب الدور والاشتراك ونوع النشاط) + شريط علوي + المحتوى.
 // =========================================================
-import { Suspense, useEffect, useState, type CSSProperties } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { CircleHelp, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { useSession, useBusiness } from '../session/session';
 import { ROLE_LABEL, type Business } from '../session/types';
@@ -17,6 +17,7 @@ import { runDueBackup } from '../lib/backup';
 import { useToast } from './toast';
 import { Spinner } from './states';
 import { useOutbox } from '../lib/offline';
+import { PushHint } from './PushHint';
 
 const mediaUrl = (path: string) => `${SUPABASE_URL}/storage/v1/object/public/cafe-media/${path.split('/').map(encodeURIComponent).join('/')}`;
 const branchLabel = (b: Business) => (b.parent_id ? `فرع ${b.branch_label || b.name}` : `${b.name} (الرئيسي)`);
@@ -50,6 +51,25 @@ function OutboxSync({ cafeId }: { cafeId: string }) {
     onSent: (o) => toast(`وصل الطلب المحفوظ: #${o.no}`),
     onFailed: (_it, msg) => toast(`لم يُقبل طلب محفوظ: ${msg}. راجعه في شاشة الطلبات.`, true),
   });
+  return null;
+}
+
+/** نقرة على إشعار والبرنامج مفتوح: إلى فرع الحدث وشاشته */
+function PushOpen() {
+  const nav = useNavigate();
+  const { businesses, business, switchTo } = useSession();
+  const at = useRef({ businesses, id: business?.id });
+  useEffect(() => { at.current = { businesses, id: business?.id }; });
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      if (e.data?.type !== 'pc-open') return;
+      const { path, cafe } = e.data as { path?: string; cafe?: string };
+      if (cafe && cafe !== at.current.id && at.current.businesses.some((b) => b.id === cafe)) switchTo(cafe);
+      if (path) nav(`/${path}`);
+    };
+    navigator.serviceWorker?.addEventListener('message', on);
+    return () => navigator.serviceWorker?.removeEventListener('message', on);
+  }, [nav, switchTo]);
   return null;
 }
 
@@ -120,6 +140,8 @@ export default function Shell() {
         <main className="page">
           {settings?.notice && <div className="banner is-info" role="status"><Megaphone size={18} /> {settings.notice}</div>}
           <SubBanner />
+          <PushOpen />
+          <PushHint />
           {loc.pathname !== '/orders' && <OutboxSync key={business.id} cafeId={business.id} />}
           {/* المفتاح = الفرع والمسار: تبديل الفرع يبدأ الصفحة من جديد فلا تبقى بيانات الفرع السابق */}
           <div key={`${business.id}:${loc.pathname}`} className="page-in">

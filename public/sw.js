@@ -6,6 +6,31 @@ self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
+// ---------- إشعارات الجوال (push-send) ----------
+const BASE = new URL('./', self.registration.scope);
+self.addEventListener('push', (e) => {
+  let m = {};
+  try { m = e.data.json(); } catch { /* رسالة غير مفهومة: نعرض تنبيهاً عاماً */ }
+  e.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window' });
+    const seen = open.some((c) => c.visibilityState === 'visible' && c.focused);   // البرنامج أمامه وفيه صوته: إشعار صامت
+    await self.registration.showNotification(m.title || 'برايم كاش', {
+      body: m.body || '', tag: m.tag || 'pc', renotify: !seen, silent: seen, lang: 'ar', dir: 'rtl',
+      icon: new URL('icons/icon-192.png', BASE).href, badge: new URL('icons/badge.png', BASE).href,
+      vibrate: seen ? undefined : [200, 100, 200], data: { path: m.path || '', cafe: m.cafe || '' },
+    });
+  })());
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const { path, cafe } = e.notification.data || {};
+  e.waitUntil((async () => {
+    const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => c.url.startsWith(BASE.href));
+    // نافذة مفتوحة: ننبّهها لتفتح الشاشة دون إعادة تحميل (قد يكون فيها طلب لم يُرسل)
+    if (open.length) { const c = open.find((x) => x.focused) || open[0]; await c.focus().catch(() => {}); c.postMessage({ type: 'pc-open', path, cafe }); return; }
+    await self.clients.openWindow(new URL(`${path || ''}${cafe ? `?b=${encodeURIComponent(cafe)}` : ''}`, BASE).href);
+  })());
+});
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);

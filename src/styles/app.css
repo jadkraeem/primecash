@@ -787,3 +787,9 @@ html { scrollbar-gutter: stable; }
 .su-plan li { display: flex; gap: 6px; align-items: flex-start; }
 .su-plan li svg { flex-shrink: 0; margin-top: 4px; color: var(--brand); }
 .su-link { color: var(--brand); text-decoration: underline; }
+
+/* إشعارات الجوال */
+.push-kinds { display: grid; gap: 8px; width: 100%; }
+.push-how { display: grid; gap: 8px; }
+.push-hint { flex-wrap: nowrap; }
+.push-hint > span { flex: 1; min-width: 0; }
