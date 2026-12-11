@@ -1,0 +1,52 @@
+/* =========================================================
+   برايم كاش — رموز التصميم (بنكهة PrimeView: زمردي ← سماوي، بيج وليلي)
+   كل الألوان من هنا فقط. الوضعان: نهاري (افتراضي) وليلي.
+   ========================================================= */
+:root {
+  --emerald: #0e9f6e; --emerald-ink: #0a7552; --teal: #2bb3a3; --sky: #5bbfe9;
+  --grad: linear-gradient(120deg, #0e9f6e 0%, #2bb3a3 50%, #5bbfe9 100%);
+
+  --bg: #f6efe3;
+  --bg-2: #efe5d4;
+  --card: #fffaf2;
+  --card-2: #fbf4e8;
+  --line: #e3d6bf;
+  --text: #1b2b2c;
+  --muted: #66675c;
+  --brand: #0a7552;          /* لون الأزرار والروابط: مقروء على البيج */
+  --brand-soft: #0e9f6e1f;
+  --on-brand: #ffffff;
+  --ok: #0a7552; --ok-soft: #0e9f6e1f;
+  --warn: #9a5b00; --warn-soft: #e5a1001f;
+  --bad: #b3261e; --bad-soft: #d92d201a;
+  --gold: #a06a00; --gold-soft: #e0a8241f;
+  --overlay: #0c171980;
+  --shadow: 0 1px 2px #1b2b2c0f, 0 8px 24px #1b2b2c0d;
+
+  --font: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --head: 'Readex Pro', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --r: 18px; --r-sm: 12px; --pill: 999px;
+  --side-w: 268px;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #0c1719;
+  --bg-2: #0a1315;
+  --card: #102125;
+  --card-2: #13282d;
+  --line: #1f383d;
+  --text: #eef3ee;
+  --muted: #9bb1ae;
+  --brand: #2fca91;
+  --brand-soft: #2fca9126;
+  --on-brand: #06231a;
+  --ok: #2fca91; --ok-soft: #2fca9122;
+  --warn: #f0b44c; --warn-soft: #f0b44c22;
+  --bad: #ff8a80; --bad-soft: #ff8a8022;
+  --gold: #f0c35c; --gold-soft: #f0c35c22;
+  --overlay: #000000a0;
+  --shadow: 0 1px 2px #0006, 0 10px 30px #0004;
+  color-scheme: dark;
+}

@@ -1,0 +1,107 @@
+// =========================================================
+// الهيكل: قائمة جانبية (الأدوات حسب الدور والاشتراك ونوع النشاط) + شريط علوي + المحتوى.
+// =========================================================
+import { useEffect, useState, type CSSProperties } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router';
+import { ArrowUpLeft, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
+import { useSession, useBusiness } from '../session/session';
+import { ROLE_LABEL, type Business } from '../session/types';
+import { GROUP_LABEL, classicUrl, toolsFor, type Group } from '../lib/tools';
+import { SUPABASE_URL } from '../lib/config';
+import { Credit, Logo } from './brand';
+import { useTheme } from './theme';
+import { SubBanner } from './SubBanner';
+
+const mediaUrl = (path: string) => `${SUPABASE_URL}/storage/v1/object/public/cafe-media/${path.split('/').map(encodeURIComponent).join('/')}`;
+const branchLabel = (b: Business) => (b.parent_id ? `فرع ${b.branch_label || b.name}` : `${b.name} (الرئيسي)`);
+
+function BusinessCard() {
+  const { businesses, switchTo } = useSession();
+  const { business, profile } = useBusiness();
+  const initial = [...business.name.trim()][0] || '؟';
+  return (
+    <div className="biz">
+      <span className="biz-mark" style={{ '--biz': business.brand_color } as CSSProperties}>
+        {business.logo_url ? <img src={mediaUrl(business.logo_url)} alt="" /> : initial}
+      </span>
+      <div className="biz-text">
+        <b>{business.name}</b>
+        <small>{profile.label}</small>
+      </div>
+      {businesses.length > 1 && (
+        <select className="input input-sm biz-switch" aria-label="الفرع الحالي" value={business.id} onChange={(e) => switchTo(e.target.value)}>
+          {businesses.map((b) => <option key={b.id} value={b.id}>{branchLabel(b)}</option>)}
+        </select>
+      )}
+    </div>
+  );
+}
+
+export default function Shell() {
+  const { signOut } = useSession();
+  const { business, profile } = useBusiness();
+  const { theme, toggle } = useTheme();
+  const [open, setOpen] = useState(false);
+  const loc = useLocation();
+  const tools = toolsFor(business, profile);
+  const groups = [...new Set(tools.map((t) => t.group))] as Group[];
+
+  useEffect(() => { setOpen(false); }, [loc.pathname]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  return (
+    <div className={`shell${open ? ' side-open' : ''}`}>
+      <aside className="side" aria-label="القائمة">
+        <div className="side-head">
+          <Logo size="sm" sub={false} />
+          <button className="icon-btn side-close" type="button" onClick={() => setOpen(false)} aria-label="إغلاق القائمة"><X size={18} /></button>
+        </div>
+        <BusinessCard />
+        <nav className="side-nav">
+          {groups.map((g) => (
+            <div className="side-group" key={g}>
+              <div className="side-title">{GROUP_LABEL[g]}</div>
+              {tools.filter((t) => t.group === g).map((t) => {
+                const Icon = t.icon;
+                return t.path ? (
+                  <NavLink key={t.id} to={t.path} end className={({ isActive }) => `side-link${isActive ? ' is-on' : ''}`}>
+                    <Icon size={18} aria-hidden /> <span>{t.label(profile)}</span>
+                  </NavLink>
+                ) : (
+                  <a key={t.id} className="side-link" href={classicUrl(t)} title="تُفتح في الواجهة الحالية حتى تُنقل إلى برايم كاش">
+                    <Icon size={18} aria-hidden /> <span>{t.label(profile)}</span>
+                    <ArrowUpLeft className="side-ext" size={14} aria-hidden />
+                  </a>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+        <div className="side-user">
+          <div><b>{business.member_name || business.name}</b><small>{ROLE_LABEL[business.role]}</small></div>
+          <button className="btn btn-ghost btn-sm" type="button" onClick={signOut}><LogOut size={16} /> خروج</button>
+        </div>
+        <Credit />
+      </aside>
+      <div className="side-overlay" onClick={() => setOpen(false)} aria-hidden />
+      <div className="main">
+        <header className="top">
+          <button className="icon-btn burger" type="button" onClick={() => setOpen(true)} aria-label="فتح القائمة"><Menu size={20} /></button>
+          <h1 className="top-title">{business.name}</h1>
+          <span className="spacer" />
+          <button className="icon-btn" type="button" onClick={toggle} aria-label="تبديل الوضع الليلي والنهاري">
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+        </header>
+        <main className="page">
+          <SubBanner />
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
