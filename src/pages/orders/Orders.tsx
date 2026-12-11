@@ -3,7 +3,7 @@
 // التعديل والإلغاء (بموافقة عند الحاجة)، النقل والدمج، نداءات الطاولات، والعمل دون إنترنت.
 // الصلاحيات والأسعار في القاعدة (pv_0006، pv_0013، pv_0015).
 // =========================================================
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Bell, BellOff, ChefHat, Clock, FileText, Pencil, Plus, Printer, RefreshCw, Settings, Shuffle, Wallet, WifiOff, X } from 'lucide-react';
 import { sb, errText } from '../../lib/supabase';
@@ -161,13 +161,15 @@ export default function Orders() {
   const [fresh, setFresh] = useState<Set<number>>(new Set());
   const [pending, setPending] = useState<Map<number, Pending>>(new Map());
   const [modal, setModal] = useState<null | { k: 'pay' | 'edit' | 'move'; o: Order } | { k: 'settings' | 'names' }>(null);
+  // الرابط من صفحة الإعدادات (?settings=1) يفتح النافذة مرة واحدة بعد وصول البيانات
+  const wantSettings = useRef(params.get('settings') === '1' && boss);
   const allDay = view === 'today' || view === 'unpaid';
 
   const markFresh = useCallback((ids: number[]) => {
     setFresh((s) => new Set([...s, ...ids]));
     setTimeout(() => setFresh((s) => { const n = new Set(s); ids.forEach((i) => n.delete(i)); return n; }), 6000);
   }, []);
-  const { calls, setCalls, reloadCalls } = useCalls(business.id, dineIn, (d, ids) => {
+  const { calls, setCalls, reloadCalls, callsReady } = useCalls(business.id, dineIn, (d, ids) => {
     const c = d.calls.find((x) => x.id === ids[0])!;
     toast(ids.length > 1 ? `${fmtNum(ids.length)} نداءات جديدة من الطاولات` : `طاولة ${fmtNum(c.table)}${c.table_label ? ` — ${c.table_label}` : ''}: ${CALL[c.kind].label}`);
   });
@@ -182,6 +184,13 @@ export default function Orders() {
     onCall: reloadCalls,
     onError: (e) => toast(errText(e), true),
   });
+  const settingsReady = !!board && callsReady;
+  useEffect(() => {
+    if (!settingsReady || !wantSettings.current) return;
+    wantSettings.current = false;
+    setModal({ k: 'settings' });
+    params.delete('settings'); setParams(params, { replace: true });
+  }, [settingsReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const ob = useOutbox<Order>(business.id, {
     onSent: (o) => { toast(`وصل الطلب المحفوظ: #${o.no}`); replace(o); reload(); },
     onFailed: (_it, msg) => toast(`لم يُقبل طلب محفوظ: ${msg}`, true),
@@ -245,7 +254,7 @@ export default function Orders() {
   const head = (
     <PageHead title={`${profile.sales} والبيع`} sub={<><ConnDot conn={conn} /> {dineIn ? 'تصل الطلبات من صفحة الزبائن ومن نقطة البيع لحظياً، مع صوت تنبيه.' : 'كل عملية بيع تُسجَّل هنا لحظياً.'}</>}>
       <button className="btn btn-primary" type="button" onClick={() => { setPos(true); window.scrollTo(0, 0); }}><Plus size={16} /> {profile.sale} جديد</button>
-      {boss && <button className="btn" type="button" onClick={() => setModal({ k: 'settings' })}><Settings size={16} /> {dineIn ? 'الطاولات والإعدادات' : 'الإعدادات'}</button>}
+      {boss && <button className="btn" type="button" disabled={!callsReady} onClick={() => setModal({ k: 'settings' })}><Settings size={16} /> {dineIn ? 'الطاولات والإعدادات' : 'الإعدادات'}</button>}
     </PageHead>
   );
   const tools = <div className="row row-start order-toolbar"><SoundBtn />{dineIn && <AutoPrintBtn />}</div>;

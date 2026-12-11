@@ -1,0 +1,281 @@
+// =========================================================
+// «الإعدادات»: لوحة واحدة تجمع إعدادات برايم كاش.
+// - هوية النشاط (الاسم واللون والشعار): للمالك والمدير، وتظهر للزبون فوراً.
+// - الطلبات والطاولات، والاشتراك، واختصارات بقية الإعدادات: حسب الدور والاشتراك.
+// - المظهر وحسابي (كلمة المرور والخروج): لكل مستخدم.
+// القفل الحقيقي في القاعدة (update_my_cafe وset_cafe_logo تتحققان من الدور).
+// =========================================================
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { Link } from 'react-router';
+import {
+  ArrowLeft, Check, ImagePlus, KeyRound, LogOut, Monitor, Moon, Palette, ReceiptText, Save, ShieldCheck, Sun, Trash2, UserRound,
+} from 'lucide-react';
+import { sb, errText } from '../lib/supabase';
+import { mediaUrl, removeImages, uploadImage } from '../lib/media';
+import { fmtDay } from '../lib/format';
+import { useProductSettings } from '../lib/settings';
+import { toolsFor } from '../lib/tools';
+import { useBusiness, useSession } from '../session/session';
+import { ROLE_LABEL } from '../session/types';
+import { useDialogs } from '../ui/dialog';
+import { PageHead, Seg } from '../ui/kit';
+import { useTheme, type ThemeMode } from '../ui/theme';
+import { useToast } from '../ui/toast';
+
+// ألوان جاهزة متوسطة الدرجة: النص الأبيض فوقها مقروء
+const PRESETS = ['#0f766e', '#1d4ed8', '#7c3aed', '#be123c', '#b45309', '#15803d', '#334155', '#9d174d'];
+// ألوان الهوية تأتي من صاحب النشاط، لذا نحسب وضوح النص الأبيض فوقها
+const luminance = (hex: string) => {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+const tooLight = (hex: string) => /^#[0-9a-f]{6}$/i.test(hex) && (1.05 / (luminance(hex) + 0.05)) < 3;
+
+/** أسماء الوحدات للعرض (دليل الإضافات في PrimeView يغلب إن وُجد) */
+const MODULE_LABEL: Record<string, string> = {
+  accounting: 'المحاسبة والصندوق', orders: 'الطلبات والبيع', menu: 'القائمة وصفحة الزبائن', kitchen: 'شاشة المطبخ',
+  preorders: 'الطلبات المسبقة والتوصيل', loyalty: 'بطاقة الولاء', school: 'الطلاب والأقساط', credit: 'العملاء والديون',
+  suppliers: 'الموردون والمشتريات', inventory: 'المخزون والجرد', branch: 'الفروع', nfc: 'ملصقات NFC',
+};
+
+/** اختصارات بقية الإعدادات: تظهر فقط إن كانت الأداة مفتوحة لهذا الحساب ودوره */
+const SHORTCUTS: Array<{ id: string; hint: string; to?: string }> = [
+  { id: 'catalog', hint: 'رموز QR للطاولات ورابط صفحة الزبائن', to: '/catalog' },
+  { id: 'printer', hint: 'شكل الفاتورة والورق والطباعة التلقائية' },
+  { id: 'wifi', hint: 'قفل الطلب على شبكة المحل' },
+  { id: 'loyalty', hint: 'عدد الأختام والمكافأة' },
+  { id: 'fx', hint: 'سعر الدولار للأصناف' },
+  { id: 'staff', hint: 'حسابات الموظفين وصلاحياتهم' },
+  { id: 'branches', hint: 'إضافة فرع وإدارته' },
+  { id: 'nfc', hint: 'روابط الملصقات لكل طاولة' },
+  { id: 'backup', hint: 'نسخة يدوية أو تلقائية لكل البيانات' },
+];
+
+function Identity() {
+  const { business } = useBusiness();
+  const { refresh } = useSession();
+  const toast = useToast();
+  const dialogs = useDialogs();
+  const [name, setName] = useState(business.name);
+  const [color, setColor] = useState(business.brand_color || PRESETS[0]);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [logoBusy, setLogoBusy] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  // عند تبديل الفرع تُقرأ قيمه هو
+  useEffect(() => { setName(business.name); setColor(business.brand_color || PRESETS[0]); setErr(''); }, [business.id, business.name, business.brand_color]);
+  const canLogo = !!business.modules?.menu;
+  const dirty = name.trim() !== business.name || color.toLowerCase() !== (business.brand_color || '').toLowerCase();
+  const initial = [...(name.trim() || business.name)][0] || '؟';
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const n = name.trim();
+    if (n.length < 2 || n.length > 80) { setErr('الاسم من حرفين إلى 80 حرفاً.'); return; }
+    if (!/^#[0-9a-f]{6}$/i.test(color)) { setErr('اختر لوناً صالحاً.'); return; }
+    setBusy(true); setErr('');
+    const { error } = await sb.rpc('update_my_cafe', { p_cafe: business.id, p_name: n, p_color: color });
+    setBusy(false);
+    if (error) { setErr(errText(error)); return; }
+    await refresh();
+    toast('حُفظت هوية النشاط، وظهرت للزبائن الآن');
+  }
+  async function pickLogo(f: File | undefined) {
+    if (!f) return;
+    if (!/^image\/(png|jpe?g|webp)$/.test(f.type)) { toast('اختر صورة PNG أو JPG أو WEBP.', true); return; }
+    setLogoBusy(true);
+    try {
+      const path = await uploadImage(business.id, f, 512);
+      const { data: prev, error } = await sb.rpc('set_cafe_logo', { p_cafe: business.id, p_path: path });
+      if (error) { await removeImages([path]); throw new Error(errText(error)); }
+      await removeImages([prev as string]);
+      await refresh();
+      toast('تم تحديث الشعار');
+    } catch (e) { toast((e as Error).message, true); }
+    setLogoBusy(false);
+  }
+  async function dropLogo() {
+    if (!(await dialogs.confirm('حذف الشعار؟ يظهر الحرف الأول من الاسم مكانه.', { ok: 'حذف', danger: true }))) return;
+    setLogoBusy(true);
+    const { data: prev, error } = await sb.rpc('set_cafe_logo', { p_cafe: business.id, p_path: '' });
+    if (error) toast(errText(error), true);
+    else { await removeImages([prev as string]); await refresh(); toast('حُذف الشعار'); }
+    setLogoBusy(false);
+  }
+
+  return (
+    <section className="card panel form set-card" aria-labelledby="set-id">
+      <h3 id="set-id"><Palette size={18} /> هوية النشاط</h3>
+      <p className="muted small">الاسم واللون والشعار تظهر في صفحة الزبائن والفواتير ورموز QR{business.parent_id ? '، وهي خاصة بهذا الفرع' : ''}.</p>
+      <div className="set-id">
+        <div className="set-preview" style={{ '--biz': color } as CSSProperties} aria-label="معاينة">
+          <span className="biz-mark set-mark">{business.logo_url ? <img src={mediaUrl(business.logo_url)} alt="" /> : initial}</span>
+          <b>{name.trim() || business.name}</b>
+          <span className="set-pill">اطلب الآن</span>
+        </div>
+        {canLogo && (
+          <div className="row row-start">
+            <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { pickLogo(e.target.files?.[0]); e.target.value = ''; }} />
+            <button className="btn btn-sm" type="button" disabled={logoBusy} onClick={() => file.current?.click()}><ImagePlus size={15} /> {logoBusy ? 'جارٍ الرفع…' : business.logo_url ? 'تغيير الشعار' : 'رفع شعار'}</button>
+            {business.logo_url && <button className="btn btn-sm btn-ghost" type="button" disabled={logoBusy} onClick={dropLogo}><Trash2 size={15} /> حذف الشعار</button>}
+          </div>
+        )}
+      </div>
+      <form className="form" onSubmit={save} noValidate>
+        <label className="field"><span>اسم النشاط</span>
+          <input className="input" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} autoComplete="organization" />
+        </label>
+        <div className="field">
+          <span id="set-color">لون الهوية</span>
+          <div className="set-colors" role="radiogroup" aria-labelledby="set-color">
+            {PRESETS.map((c) => (
+              <button key={c} type="button" role="radio" aria-checked={color.toLowerCase() === c} aria-label={c} className="set-swatch" style={{ '--sw': c } as CSSProperties} onClick={() => setColor(c)}>
+                {color.toLowerCase() === c && <Check size={16} aria-hidden />}
+              </button>
+            ))}
+            <label className="set-swatch set-custom" title="لون آخر" style={{ '--sw': color } as CSSProperties}>
+              <input type="color" value={/^#[0-9a-f]{6}$/i.test(color) ? color : '#000000'} onChange={(e) => setColor(e.target.value)} aria-label="لون آخر" />
+            </label>
+          </div>
+          {tooLight(color) && <small className="tone-warn">هذا اللون فاتح: الكتابة البيضاء فوقه قد لا تُقرأ جيداً.</small>}
+        </div>
+        {err && <p className="form-error" role="alert">{err}</p>}
+        <div className="row row-start">
+          <button className="btn btn-primary" type="submit" disabled={busy || !dirty}><Save size={16} /> {busy ? 'جارٍ الحفظ…' : 'حفظ'}</button>
+          {dirty && <button className="btn btn-ghost" type="button" onClick={() => { setName(business.name); setColor(business.brand_color); setErr(''); }}>تراجع</button>}
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function Subscription() {
+  const { business: b } = useBusiness();
+  const product = useProductSettings();
+  const names = new Map((product?.addons || []).map((a) => [a.id, a.name]));
+  const open = Object.entries(b.modules || {}).filter(([, v]) => v).map(([k]) => names.get(k) || MODULE_LABEL[k] || k);
+  const end = b.ends_at ? new Date(b.ends_at) : null;
+  const days = end ? Math.ceil((end.getTime() - Date.now()) / 864e5) : 0;
+  const state = b.state === 'active' ? { cls: 'is-ok', t: 'فعّال' } : b.state === 'grace' ? { cls: 'is-warn', t: 'في مهلة التجديد' } : { cls: 'is-bad', t: 'منتهٍ' };
+  return (
+    <section className="card panel form set-card" aria-labelledby="set-sub">
+      <h3 id="set-sub"><ShieldCheck size={18} /> الاشتراك <span className={`badge ${state.cls}`}>{state.t}</span></h3>
+      {end ? <p>{b.state === 'active' ? 'ينتهي في' : 'انتهى في'} <b>{fmtDay(end)}</b>{b.state === 'active' && days > 0 && <span className="muted"> · بقي {days} {days === 1 ? 'يوم' : days <= 10 ? 'أيام' : 'يوماً'}</span>}</p> : <p className="muted">لا يوجد تاريخ انتهاء.</p>}
+      {open.length > 0 && <div className="chips">{open.map((n) => <span key={n} className="chip set-chip">{n}</span>)}</div>}
+      <p className="muted small">للتجديد أو لإضافة أداة جديدة تواصل مع PrimeView.</p>
+    </section>
+  );
+}
+
+function Appearance() {
+  const { mode, setMode } = useTheme();
+  const opts: Array<[ThemeMode, string]> = [['auto', 'تلقائي'], ['light', 'نهاري'], ['dark', 'ليلي']];
+  const Icon = mode === 'dark' ? Moon : mode === 'light' ? Sun : Monitor;
+  return (
+    <section className="card panel form set-card" aria-labelledby="set-look">
+      <h3 id="set-look"><Icon size={18} /> المظهر</h3>
+      <Seg label="الوضع" value={mode} options={opts} onChange={setMode} />
+      <p className="muted small">{mode === 'auto' ? 'يتبع إعداد هذا الجهاز: ليلي إن كان الجهاز على الوضع الداكن.' : 'يُحفظ اختيارك على هذا الجهاز.'}</p>
+    </section>
+  );
+}
+
+function Account() {
+  const { session, signOut } = useSession();
+  const { business } = useBusiness();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function change(e: FormEvent) {
+    e.preventDefault();
+    if (pw.length < 8) { setErr('كلمة المرور 8 أحرف على الأقل.'); return; }
+    if (pw !== pw2) { setErr('كلمتا المرور غير متطابقتين.'); return; }
+    setBusy(true); setErr('');
+    const { error } = await sb.auth.updateUser({ password: pw });
+    setBusy(false);
+    if (error) {
+      setErr(/different|same/i.test(error.message) ? 'اختر كلمة مرور مختلفة عن الحالية.'
+        : /weak|short|characters/i.test(error.message) ? 'كلمة المرور ضعيفة: اجعلها أطول وامزج الحروف بالأرقام.'
+        : /reauth|recent/i.test(error.message) ? 'لأمان حسابك: سجّل الخروج ثم ادخل من جديد، وبعدها غيّر كلمة المرور.'
+        : errText(error));
+      return;
+    }
+    setPw(''); setPw2(''); setOpen(false);
+    toast('تم تغيير كلمة المرور');
+  }
+  return (
+    <section className="card panel form set-card" aria-labelledby="set-me">
+      <h3 id="set-me"><UserRound size={18} /> حسابي</h3>
+      <div className="set-me">
+        <div><b>{business.member_name || ROLE_LABEL[business.role]}</b>{business.member_name && <small className="muted">{ROLE_LABEL[business.role]}</small>}</div>
+        {session?.user.email && <code className="set-mail" dir="ltr">{session.user.email}</code>}
+      </div>
+      {open ? (
+        <form className="form" onSubmit={change} noValidate>
+          <label className="field"><span>كلمة المرور الجديدة</span>
+            <input className="input" type="password" dir="ltr" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+          </label>
+          <label className="field"><span>أعد كتابتها</span>
+            <input className="input" type="password" dir="ltr" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+          </label>
+          {err && <p className="form-error" role="alert">{err}</p>}
+          <div className="row row-start">
+            <button className="btn btn-primary" type="submit" disabled={busy}><Save size={16} /> {busy ? 'جارٍ الحفظ…' : 'حفظ كلمة المرور'}</button>
+            <button className="btn btn-ghost" type="button" onClick={() => { setOpen(false); setPw(''); setPw2(''); setErr(''); }}>إلغاء</button>
+          </div>
+        </form>
+      ) : (
+        <div className="row row-start">
+          <button className="btn btn-sm" type="button" onClick={() => setOpen(true)}><KeyRound size={15} /> تغيير كلمة المرور</button>
+          <button className="btn btn-sm btn-ghost" type="button" onClick={signOut}><LogOut size={15} /> تسجيل الخروج</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default function Settings() {
+  const { business, profile } = useBusiness();
+  const boss = business.role === 'owner' || business.role === 'manager';
+  const tools = toolsFor(business, profile);
+  const has = (id: string) => tools.some((t) => t.id === id);
+  const links = SHORTCUTS.filter((s) => has(s.id)).map((s) => ({ ...s, tool: tools.find((t) => t.id === s.id)! }));
+  return (
+    <div className="set-page">
+      <PageHead title="الإعدادات" sub={boss ? `كل إعدادات ${profile.place} في مكان واحد.` : 'مظهر البرنامج وحسابك.'} />
+      <div className="set-grid">
+        {boss && <Identity />}
+        {boss && has('orders') && (
+          <section className="card panel form set-card" aria-labelledby="set-orders">
+            <h3 id="set-orders"><ReceiptText size={18} /> {profile.dineIn ? 'الطاولات والطلبات' : 'الطلبات'}</h3>
+            <p className="muted small">{profile.dineIn ? 'عدد الطاولات وأسماؤها، واستقبال الطلبات من صفحة الزبائن، والسفري، وأزرار النداء، وتغيير الكاشير للسعر.' : 'استقبال الطلبات من صفحة الزبائن، والاستلام والتوصيل، وتغيير الكاشير للسعر.'}</p>
+            <div className="row row-start"><Link className="btn btn-sm" to="/orders?settings=1">فتح الإعدادات <ArrowLeft size={15} /></Link></div>
+          </section>
+        )}
+        {boss && <Subscription />}
+        <Appearance />
+        <Account />
+      </div>
+      {links.length > 0 && (
+        <section className="section" aria-labelledby="set-more">
+          <h3 id="set-more">إعدادات أخرى</h3>
+          <div className="set-links">
+            {links.map(({ id, hint, to, tool }) => {
+              const Icon = tool.icon;
+              return (
+                <Link key={id} to={to || tool.path!} className="card set-link">
+                  <span className="set-link-ico"><Icon size={18} aria-hidden /></span>
+                  <span className="set-link-text"><b>{tool.label(profile)}</b><small className="muted">{hint}</small></span>
+                  <ArrowLeft size={16} className="set-link-go" aria-hidden />
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

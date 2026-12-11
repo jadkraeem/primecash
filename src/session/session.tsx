@@ -20,6 +20,8 @@ interface SessionValue {
   profile: BusinessProfile;
   switchTo: (id: string) => void;
   reload: () => Promise<void>;
+  /** تحديث هادئ لبيانات الحسابات دون إظهار شاشة التحميل */
+  refresh: () => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -68,6 +70,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     profile: profileOf(business?.kind),
     switchTo: (id) => { saveActive(id); setActiveId(id); },
     reload: async () => { setStatus('loading'); await load(); },
+    refresh: load,
     signOut: async () => { await sb.auth.signOut(); },
   }), [status, error, session, businesses, business, load]);
 

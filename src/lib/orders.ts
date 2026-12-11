@@ -138,19 +138,22 @@ export const CALL: Record<Call['kind'], { label: string; short: string }> = {
 export const CALL_LATE = 3;
 export function useCalls(cafeId: string, enabled: boolean, onFresh?: (d: CallsData, ids: number[]) => void) {
   const [data, setData] = useState<CallsData>({ settings: { waiter: true, charcoal: false, bill: true }, calls: [] });
+  // ready: الإعدادات الحقيقية وصلت (قبلها القيم افتراضية فلا تُحفظ فوقها)
+  const [ready, setReady] = useState(!enabled);
   const known = useRef<Set<number> | null>(null);
   const cb = useRef(onFresh); cb.current = onFresh;
   const load = useCallback(async () => {
     if (!enabled) return;
     const { data: d, error } = await sb.rpc('calls_list', { p_cafe: cafeId });
-    if (error) return;   // النداءات اختيارية: لا نزعج الكاشير بخطئها
+    if (error) { setReady(true); return; }   // النداءات اختيارية: لا نزعج الكاشير بخطئها
     const cd = d as CallsData;
     const open = cd.calls.filter((c) => !c.done_at);
     const fresh = known.current ? open.filter((c) => !known.current!.has(c.id)).map((c) => c.id) : [];
     known.current = new Set(open.map((c) => c.id));
     setData(cd);
+    setReady(true);
     if (fresh.length) { beep(2); cb.current?.(cd, fresh); }
   }, [cafeId, enabled]);
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
-  return { calls: data, setCalls: setData, reloadCalls: load };
+  return { calls: data, setCalls: setData, reloadCalls: load, callsReady: ready };
 }
