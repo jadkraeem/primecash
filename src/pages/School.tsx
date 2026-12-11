@@ -69,6 +69,10 @@ function PayForm({ st, onClose, onDone }: { st: Student; onClose: () => void; on
   const [amount, setAmount] = useState(rest > 0 ? String(rest) : '');
   const [note, setNote] = useState('');
   const [print, setPrint] = useState(true);
+  // القسط النقدي يدخل درج الوردية المفتوحة
+  const [shiftOpen, setShiftOpen] = useState(false);
+  const [cashIn, setCashIn] = useState(true);
+  useEffect(() => { sb.rpc('shift_current', { p_cafe: business.id }).then(({ data }) => setShiftOpen(!!(data as { shift?: unknown } | null)?.shift)); }, [business.id]);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [ref] = useState(() => crypto.randomUUID());
@@ -78,7 +82,7 @@ function PayForm({ st, onClose, onDone }: { st: Student; onClose: () => void; on
     if (!a || a <= 0) { setErr('اكتب المبلغ.'); return; }
     if (st.fee_total > 0 && a > rest) { setErr(`المبلغ أكبر من المتبقي (${fmtPrice(rest)}).`); return; }
     setBusy(true);
-    const { data, error } = await sb.rpc('school_pay', { p_ref: ref, p_cafe: business.id, p_student: st.id, p_amount: a, p_note: note.trim() });
+    const { data, error } = await sb.rpc('school_pay', { p_ref: ref, p_cafe: business.id, p_student: st.id, p_amount: a, p_note: note.trim(), p_cash: cashIn && shiftOpen });
     setBusy(false);
     if (error) { setErr(errText(error)); return; }
     const no = (data as { receipt_no: number }).receipt_no;
@@ -96,6 +100,8 @@ function PayForm({ st, onClose, onDone }: { st: Student; onClose: () => void; on
         {st.fee_total > 0 && <p className="muted">القسط <b className="money">{fmtPrice(st.fee_total)}</b> · دفع <b className="money">{fmtPrice(st.paid)}</b> · المتبقي <b className="money">{fmtPrice(rest)}</b></p>}
         <label className="field"><span>المبلغ (ل.س)</span><input className="input num" inputMode="numeric" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus /></label>
         <label className="field"><span>ملاحظة (اختياري)</span><input className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً: الدفعة الثانية" /></label>
+        <label className="switch-row"><input type="checkbox" checked={cashIn && shiftOpen} disabled={!shiftOpen} onChange={(e) => setCashIn(e.target.checked)} />
+          <span><b>قُبض نقداً في الدرج</b><small className="muted">{shiftOpen ? 'يُضاف إلى المتوقع في الدرج لهذه الوردية. أزل العلامة إذا دفع بتحويل أو بطاقة.' : 'لا توجد وردية مفتوحة، لذا يُسجَّل خارج الدرج.'}</small></span></label>
         <label className="check"><input type="checkbox" checked={print} onChange={(e) => setPrint(e.target.checked)} /> اطبع الإيصال</label>
         {err && <p className="form-error" role="alert">{err}</p>}
         <button className="btn btn-primary btn-block" type="submit" disabled={busy}>{busy ? 'جارٍ التسجيل…' : 'قبض'}</button>
@@ -115,7 +121,7 @@ function PaysView({ st, boss, onClose, onChanged }: { st: Student; boss: boolean
   }, [business.id, st.id, toast]);
   useEffect(() => { load(); }, [load]);
   async function voidPay(p: Pay) {
-    const why = await dialogs.reason(`إلغاء الإيصال ${p.receipt_no} (${fmtPrice(p.amount)})`, { label: 'سبب الإلغاء', ok: 'إلغاء الإيصال', danger: true, note: 'يعود المبلغ إلى المتبقي على الطالب، ويبقى الإيصال في السجل مع علامة «ملغى».' });
+    const why = await dialogs.reason(`إلغاء الإيصال ${p.receipt_no} (${fmtPrice(p.amount)})`, { label: 'سبب الإلغاء', ok: 'إلغاء الإيصال', danger: true, note: 'يعود المبلغ إلى المتبقي على الطالب، ويبقى الإيصال في السجل مع علامة «ملغى». إن كان قد دخل الدرج نقداً يخرج منه.' });
     if (!why) return;
     const { error } = await sb.rpc('school_void', { p_cafe: business.id, p_id: p.id, p_reason: why });
     if (error) toast(errText(error), true); else { toast('أُلغي الإيصال'); load(); onChanged(); }

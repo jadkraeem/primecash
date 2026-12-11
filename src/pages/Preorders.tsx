@@ -106,6 +106,24 @@ function PreForm({ pre, flowers, onClose, onDone }: { pre: Pre | null; flowers: 
   );
 }
 
+/** إلغاء طلب له عربون: هل أُعيد نقداً من الدرج؟ */
+function CancelForm({ pre, onClose, onPick }: { pre: Pre; onClose: () => void; onPick: (refund: boolean) => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const pick = async (refund: boolean) => { setBusy(true); await onPick(refund); setBusy(false); };
+  return (
+    <Modal title={`إلغاء طلب ${pre.customer_name}`} onClose={onClose}>
+      <div className="form">
+        <p className="modal-text">قبضتَ عربوناً <b className="money">{fmtPrice(pre.deposit)}</b>. هل أعدته إلى الزبون؟</p>
+        <div className="role-pick">
+          <button type="button" className="role-opt" disabled={busy} onClick={() => pick(true)}><b>نعم، أعدته نقداً من الدرج</b><small className="muted">يُخصم من المتوقع في الدرج للوردية المفتوحة.</small></button>
+          <button type="button" className="role-opt" disabled={busy} onClick={() => pick(false)}><b>لا، أو أعدته بطريقة أخرى</b><small className="muted">لا يتغيّر حساب الدرج.</small></button>
+        </div>
+        <button className="btn btn-ghost" type="button" disabled={busy} onClick={onClose}>رجوع دون إلغاء الطلب</button>
+      </div>
+    </Modal>
+  );
+}
+
 export default function Preorders() {
   const { business } = useBusiness();
   const toast = useToast();
@@ -116,6 +134,7 @@ export default function Preorders() {
   const [error, setError] = useState('');
   const [showClosed, setShowClosed] = useState(false);
   const [modal, setModal] = useState<null | { pre: Pre | null }>(null);
+  const [cancelling, setCancelling] = useState<Pre | null>(null);
   const boss = business.role === 'owner' || business.role === 'manager';
 
   const range = useMemo(() => {
@@ -135,10 +154,18 @@ export default function Preorders() {
   }, [business.id, range, begin]);
   useEffect(() => { load(); }, [load]);
 
-  async function setStatus(p: Pre, s: Status) {
-    if (s === 'cancelled' && !await dialogs.confirm(`إلغاء طلب ${p.customer_name}؟${p.deposit ? ` انتبه: قبضتَ عربوناً ${fmtPrice(p.deposit)}.` : ''}`, { ok: 'إلغاء الطلب' })) return;
-    const { error: e } = await sb.rpc('preorder_status', { p_cafe: business.id, p_id: p.id, p_status: s });
-    if (e) toast(errText(e), true); else { toast(`${p.customer_name}: ${STATUS[s]} ✓`); load(); }
+  async function setStatus(p: Pre, s: Status, refund = false) {
+    const { data, error: e } = await sb.rpc('preorder_status', { p_cafe: business.id, p_id: p.id, p_status: s, p_refund: refund });
+    if (e) { toast(errText(e), true); return; }
+    setCancelling(null);
+    const missed = Math.abs((data as { missed?: number } | null)?.missed || 0);
+    if (missed) toast(`${p.customer_name}: ${STATUS[s]}. لا توجد وردية مفتوحة، فلم يُخصم العربون ${fmtPrice(missed)} من الدرج.`, true);
+    else toast(`${p.customer_name}: ${STATUS[s]} ✓`);
+    load();
+  }
+  async function cancel(p: Pre) {
+    if (p.deposit > 0) { setCancelling(p); return; }
+    if (await dialogs.confirm(`إلغاء طلب ${p.customer_name}؟`, { ok: 'إلغاء الطلب' })) setStatus(p, 'cancelled');
   }
   const printTicket = (p: Pre) => printReceipt(business.id, {
     title: p.delivery ? 'طلب توصيل' : 'طلب مسبق', no: String(p.id), at: p.due_at,
@@ -202,7 +229,7 @@ export default function Preorders() {
                     {(p.status === 'new' || p.status === 'ready') && <button className="btn btn-primary btn-sm" type="button" onClick={() => setStatus(p, 'done')}><Check size={14} /> سُلِّم</button>}
                     <button className="icon-btn icon-btn-sm" type="button" aria-label="طباعة الطلب" onClick={() => printTicket(p)}><Printer size={15} /></button>
                     {(p.status === 'new' || p.status === 'ready') && <button className="icon-btn icon-btn-sm" type="button" aria-label="تعديل الطلب" onClick={() => setModal({ pre: p })}><Pencil size={15} /></button>}
-                    {boss && (p.status === 'new' || p.status === 'ready') && <button className="icon-btn icon-btn-sm" type="button" aria-label="إلغاء الطلب" onClick={() => setStatus(p, 'cancelled')}><X size={15} /></button>}
+                    {boss && (p.status === 'new' || p.status === 'ready') && <button className="icon-btn icon-btn-sm" type="button" aria-label="إلغاء الطلب" onClick={() => cancel(p)}><X size={15} /></button>}
                   </footer>
                 </article>
               );
@@ -210,6 +237,7 @@ export default function Preorders() {
           </div>
         </section>
       ))}
+      {cancelling && <CancelForm pre={cancelling} onClose={() => setCancelling(null)} onPick={(r) => setStatus(cancelling, 'cancelled', r)} />}
       {modal && <PreForm pre={modal.pre} flowers={flowers} onClose={() => setModal(null)} onDone={(m) => { setModal(null); toast(m); load(); }} />}
     </div>
   );

@@ -115,6 +115,7 @@ function MoveForm({ mode, mats, start, onClose, onDone }: { mode: 'buy' | 'waste
   const [drawer, setDrawer] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [ref] = useState(() => crypto.randomUUID());   // رقم العملية: إعادة المحاولة بعد انقطاع لا تُسجّلها مرتين
   const q = readQty(qty, UNITS[m.unit].big ? mult : 1);
   const t = parseNumber(total);
   async function submit(e: FormEvent) {
@@ -124,8 +125,8 @@ function MoveForm({ mode, mats, start, onClose, onDone }: { mode: 'buy' | 'waste
     if (mode === 'waste' && !note.trim()) { setErr('اكتب السبب.'); return; }
     setBusy(true);
     const { error } = mode === 'buy'
-      ? await sb.rpc('inv_purchase', { p_cafe: business.id, p_material: mid, p_qty: q, p_total: t, p_as_expense: acc && asExp, p_from_drawer: acc && asExp && drawer, p_note: note.trim() })
-      : await sb.rpc('inv_waste', { p_cafe: business.id, p_material: mid, p_qty: q, p_note: note.trim() });
+      ? await sb.rpc('inv_purchase', { p_ref: ref, p_cafe: business.id, p_material: mid, p_qty: q, p_total: t, p_as_expense: acc && asExp, p_from_drawer: acc && asExp && drawer, p_note: note.trim() })
+      : await sb.rpc('inv_waste', { p_ref: ref, p_cafe: business.id, p_material: mid, p_qty: q, p_note: note.trim() });
     setBusy(false);
     if (error) { setErr(errText(error)); return; }
     onDone(m.name);
