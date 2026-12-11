@@ -28,7 +28,7 @@ export function ToolGate({ id, children }: { id: string; children: ReactNode }) 
   if (t.module && !business.modules?.[t.module]) {
     const expired = business.state === 'expired' && business.subscribed?.[t.module];
     return (
-      <StateBox icon="lock" title={expired ? 'انتهى اشتراكك' : 'هذه الأداة ليست ضمن اشتراكك'}>
+      <StateBox icon="lock" title={expired ? (business.trial ? 'انتهت الفترة التجريبية' : 'انتهى اشتراكك') : 'هذه الأداة ليست ضمن اشتراكك'}>
         <p>{expired ? 'بياناتك كلها محفوظة. جدّد اشتراكك لتعود الأداة إلى العمل كما كانت.' : 'أضفها إلى اشتراكك لتتمكن من استخدامها.'}</p>
         <Link className="btn" to="/">العودة</Link>
       </StateBox>

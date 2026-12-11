@@ -156,7 +156,7 @@ function Subscription() {
   const open = Object.entries(b.modules || {}).filter(([, v]) => v).map(([k]) => names.get(k) || MODULE_LABEL[k] || k);
   const end = b.ends_at ? new Date(b.ends_at) : null;
   const days = end ? Math.ceil((end.getTime() - Date.now()) / 864e5) : 0;
-  const state = b.state === 'active' ? { cls: 'is-ok', t: 'فعّال' } : b.state === 'grace' ? { cls: 'is-warn', t: 'في مهلة التجديد' } : { cls: 'is-bad', t: 'منتهٍ' };
+  const state = b.trial && b.state === 'active' ? { cls: 'is-gold', t: 'تجريبي' } : b.state === 'active' ? { cls: 'is-ok', t: 'فعّال' } : b.state === 'grace' ? { cls: 'is-warn', t: 'في مهلة التجديد' } : { cls: 'is-bad', t: 'منتهٍ' };
   return (
     <section className="card panel form set-card" aria-labelledby="set-sub">
       <h3 id="set-sub"><ShieldCheck size={18} /> الاشتراك <span className={`badge ${state.cls}`}>{state.t}</span></h3>

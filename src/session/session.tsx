@@ -85,6 +85,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [businesses, activeId],
   );
 
+  // عند لحظة انتهاء الاشتراك والصفحة مفتوحة: تحديث هادئ كي تُقفل الأدوات هنا كما أُقفلت في الخادم
+  const endsAt = business?.trial ? business.ends_at : null;
+  useEffect(() => {
+    const ms = endsAt ? new Date(endsAt).getTime() - Date.now() : 0;
+    if (ms <= 0 || ms > 2 ** 31 - 1) return;
+    const t = setTimeout(() => load(true), ms + 1500);
+    return () => clearTimeout(t);
+  }, [endsAt, load]);
+
   const value = useMemo<SessionValue>(() => ({
     status, error, session, businesses, business,
     profile: profileOf(business?.kind),

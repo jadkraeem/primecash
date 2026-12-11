@@ -18,6 +18,8 @@ export interface Business {
   ends_at: string | null;
   state: 'active' | 'grace' | 'expired';
   grace_days: number;
+  /** حساب تجريبي: يُقفل عند ends_at تماماً، بلا أيام سماح */
+  trial?: boolean;
   /** نوع النشاط (يُضاف في القاعدة لاحقاً؛ غيابه = مقهى) */
   kind?: string | null;
 }
