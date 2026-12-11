@@ -120,7 +120,7 @@ export default function Dashboard() {
         <a className="quick-item is-main" href={`${PRIMEVIEW_APP}orders.html?new=1`}><Plus size={20} />{profile.sale} جديد</a>
         <a className="quick-item" href={`${PRIMEVIEW_APP}orders.html`}><ReceiptText size={20} />{profile.sales} الجارية ({fmtNum(d.live)})</a>
         <Link className="quick-item" to="/cash"><Wallet size={20} />{s ? 'الوردية والصندوق' : 'فتح وردية'}</Link>
-        {d.approvals > 0 && <a className="quick-item is-warn" href={`${PRIMEVIEW_APP}approvals.html`}><BellRing size={20} />طلبات موافقة ({fmtNum(d.approvals)})</a>}
+        {d.approvals > 0 && <Link className="quick-item is-warn" to="/approvals"><BellRing size={20} />طلبات موافقة ({fmtNum(d.approvals)})</Link>}
         <Link className="quick-item" to="/items"><Trophy size={20} />تقرير الأصناف</Link>
       </div>
 

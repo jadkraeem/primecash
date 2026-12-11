@@ -385,3 +385,12 @@ table.data td.wrap { min-width: 140px; }
 .pre-money { font-size: 13px; color: var(--muted); }
 .pre-card footer { margin-top: 6px; }
 .section > h3 small { font-size: 13px; font-weight: 400; }
+
+/* الموافقات */
+.req-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.req-card { padding: 14px 16px; display: grid; gap: 8px; align-content: start; }
+.req-card.is-pending { border-inline-start: 4px solid var(--warn); }
+.req-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.req-target { padding: 10px 12px; border-radius: var(--r-sm); background: var(--bg-2); font-size: 14px; }
+.req-lines { list-style: none; padding: 6px 0 0; display: grid; gap: 2px; }
+.section > h3 .badge { vertical-align: middle; }

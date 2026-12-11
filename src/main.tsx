@@ -22,6 +22,8 @@ import Ledger from './pages/Ledger';
 import School from './pages/School';
 import Preorders from './pages/Preorders';
 import Signup from './pages/Signup';
+import Approvals from './pages/Approvals';
+import Audit from './pages/Audit';
 import { PRIMEVIEW_APP, PRIMEVIEW_SITE } from './lib/config';
 import { sb } from './lib/supabase';
 import './styles/tokens.css';
@@ -87,6 +89,8 @@ const router = createBrowserRouter([
       { path: 'credit', element: <ToolGate id="credit"><Ledger key="credit" mode="credit" /></ToolGate> },
       { path: 'suppliers', element: <ToolGate id="suppliers"><Ledger key="suppliers" mode="suppliers" /></ToolGate> },
       { path: 'school', element: <ToolGate id="school"><School /></ToolGate> },
+      { path: 'approvals', element: <ToolGate id="approvals"><Approvals /></ToolGate> },
+      { path: 'audit', element: <ToolGate id="audit"><Audit /></ToolGate> },
       { path: 'preorders', element: <ToolGate id="preorders"><Preorders /></ToolGate> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
