@@ -4,7 +4,7 @@
 // الختم يُضاف تلقائياً عند دفع طلب مربوط ببطاقة (في القاعدة، pv_0009)؛ هنا الواجهة فقط.
 // =========================================================
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, Copy, Gift, Pencil, Plus, QrCode, Search, Send, SlidersHorizontal, X } from 'lucide-react';
+import { Coffee, Copy, Flower2, Gift, Tag, Utensils, Pencil, Plus, QrCode, Search, Send, SlidersHorizontal, X } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { PRIMEVIEW_SITE } from '../lib/config';
 import { fmtNum, fmtPrice, parseNumber } from '../lib/format';
@@ -12,6 +12,7 @@ import { dayOf, fmtD, fmtWhen } from '../lib/dates';
 import { qrMatrix, drawQr } from '../lib/qr';
 import { useCafeChanges } from '../lib/live';
 import { useBusiness } from '../session/session';
+import { loyaltyOf } from '../business/identity';
 import { Modal, useDialogs } from '../ui/dialog';
 import { ConnDot, Kpi, PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
@@ -27,22 +28,24 @@ interface LoyData {
 }
 type Tab = 'customers' | 'moves' | 'settings';
 const KIND = { stamp: ['ختم', 'is-ok'], unstamp: ['استرجاع ختم', ''], redeem: ['مكافأة', 'is-gold'], adjust: ['تعديل', 'is-warn'] } as const;
-const REWARDS = ['مشروب مجاني', 'قهوة مجانية', 'حلوى مجانية', 'خصم 50%'];
+// كلمات بطاقة النشاط الحالي (ختم أو وردة…) تُضبط عند عرض الصفحة وتقرؤها المكوّنات أدناه
+let LW = loyaltyOf('cafe');
+const GLYPH = { bean: Coffee, fork: Utensils, tag: Tag, flower: Flower2 } as const;
 const label = (c: Pick<Card, 'name' | 'phone'>) => c.name || c.phone;
 const cardUrl = (slug: string, token: string) => `${PRIMEVIEW_SITE}m/?c=${encodeURIComponent(slug)}&card=${encodeURIComponent(token)}`;
-const stampWord = (n: number) => (n === 1 ? 'ختم' : 'أختام');
+const stampWord = (n: number) => (n === 1 ? LW.one : LW.many);
 
 function Stamps({ c, small }: { c: Pick<Card, 'stamps' | 'needed'>; small?: boolean }) {
   const n = Number(c.needed), have = Math.min(Number(c.stamps), n);
   return (
-    <div className={`stamps${small ? ' is-sm' : ''}`} role="img" aria-label={`${fmtNum(c.stamps)} من ${fmtNum(n)} أختام`}>
-      {Array.from({ length: n }, (_, i) => <span key={i} className={i < have ? 'is-on' : ''}>{i < have ? <Check size={small ? 10 : 16} strokeWidth={3} /> : fmtNum(i + 1)}</span>)}
+    <div className={`stamps${small ? ' is-sm' : ''}`} role="img" aria-label={`${fmtNum(c.stamps)} من ${fmtNum(n)} ${LW.many}`}>
+      {Array.from({ length: n }, (_, i) => { const G = GLYPH[LW.glyph]; return <span key={i} className={i < have ? 'is-on' : ''}>{i < have ? <G size={small ? 10 : 16} strokeWidth={small ? 3 : 2.2} /> : fmtNum(i + 1)}</span>; })}
     </div>
   );
 }
 
 function waLink(bizName: string, slug: string, c: Card) {
-  const msg = `أهلاً${c.name ? ` ${c.name}` : ''}\nهذه بطاقة الولاء الخاصة بك في ${bizName}: كل طلب = ختم، و${fmtNum(c.needed)} أختام = ${c.reward}.\nافتحها من هنا واحفظها:\n${cardUrl(slug, c.token)}`;
+  const msg = `أهلاً${c.name ? ` ${c.name}` : ''}\nهذه بطاقة الولاء الخاصة بك في ${bizName}: ${LW.rule}، و${fmtNum(c.needed)} ${LW.many} = ${c.reward}.\nافتحها من هنا واحفظها:\n${cardUrl(slug, c.token)}`;
   return `https://wa.me/963${String(c.phone).replace(/^0/, '')}?text=${encodeURIComponent(msg)}`;
 }
 
@@ -90,10 +93,10 @@ function AdjustForm({ card, onClose, onDone }: { card: Card; onClose: () => void
     onDone(data as Card);
   }
   return (
-    <Modal title={`تعديل أختام ${label(card)}`} onClose={onClose}>
+    <Modal title={`تعديل ${LW.many} ${label(card)}`} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
-        <p className="muted">لديه الآن <b className="num">{fmtNum(card.stamps)}</b> {stampWord(card.stamps)}. للتصحيح أو الهدايا فقط: يُضاف الختم العادي تلقائياً مع الدفع.</p>
-        <Seg label="عدد الأختام" value={delta} onChange={setDelta} options={['-2', '-1', '1', '2', '3'].map((d) => [d, Number(d) > 0 ? `+${d}` : `−${d.slice(1)}`])} />
+        <p className="muted">لديه الآن <b className="num">{fmtNum(card.stamps)}</b> {stampWord(card.stamps)}. للتصحيح أو الهدايا فقط: تُضاف {LW.many} العادية تلقائياً مع الدفع.</p>
+        <Seg label={`عدد ${LW.many}`} value={delta} onChange={setDelta} options={['-2', '-1', '1', '2', '3'].map((d) => [d, Number(d) > 0 ? `+${d}` : `−${d.slice(1)}`])} />
         <label className="field"><span>السبب</span><input className="input" maxLength={200} placeholder="مثلاً: نسينا ربط طلبه، هدية افتتاح" value={why} onChange={(e) => setWhy(e.target.value)} /></label>
         {err && <p className="form-error" role="alert">{err}</p>}
         <button className="btn btn-primary btn-block" type="submit" disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'حفظ'}</button>
@@ -133,7 +136,7 @@ function Settings({ s, onSaved }: { s: LoyData['settings']; onSaved: () => void 
   async function submit(e: FormEvent) {
     e.preventDefault(); setErr('');
     const n = parseNumber(needed), m = parseNumber(min || '0');
-    if (n === null || n < 3 || n > 20) { setErr('عدد الأختام من 3 إلى 20.'); return; }
+    if (n === null || n < 3 || n > 20) { setErr(`عدد ${LW.many} من 3 إلى 20.`); return; }
     if (m === null) { setErr('يجب أن تكون أقل قيمة رقماً.'); return; }
     if (!reward.trim()) { setErr('اكتب المكافأة.'); return; }
     setBusy(true);
@@ -144,16 +147,16 @@ function Settings({ s, onSaved }: { s: LoyData['settings']; onSaved: () => void 
   }
   return (
     <form className="card panel form narrow" onSubmit={submit} noValidate>
-      <div className="field"><span>كم ختماً للمكافأة؟</span>
-        <Seg label="عدد الأختام" value={['5', '6', '8', '10', '12'].includes(needed) ? needed : ''} onChange={setNeeded} options={['5', '6', '8', '10', '12'].map((n) => [n, n])} />
-        <input className="input num" inputMode="numeric" dir="ltr" value={needed} onChange={(e) => setNeeded(e.target.value)} aria-label="عدد الأختام" style={{ maxWidth: 120 }} />
+      <div className="field"><span>كم {LW.acc} للمكافأة؟</span>
+        <Seg label={`عدد ${LW.many}`} value={['5', '6', '8', '10', '12'].includes(needed) ? needed : ''} onChange={setNeeded} options={['5', '6', '8', '10', '12'].map((n) => [n, n])} />
+        <input className="input num" inputMode="numeric" dir="ltr" value={needed} onChange={(e) => setNeeded(e.target.value)} aria-label={`عدد ${LW.many}`} style={{ maxWidth: 120 }} />
       </div>
       <div className="field"><span>ما المكافأة؟</span>
         <input className="input" maxLength={60} value={reward} onChange={(e) => setReward(e.target.value)} aria-label="المكافأة" />
-        <div className="chips">{REWARDS.map((r) => <button key={r} className={`chip${reward === r ? ' is-on' : ''}`} type="button" onClick={() => setReward(r)}>{r}</button>)}</div>
+        <div className="chips">{LW.rewards.map((r) => <button key={r} className={`chip${reward === r ? ' is-on' : ''}`} type="button" onClick={() => setReward(r)}>{r}</button>)}</div>
       </div>
-      <label className="field"><span>أقل قيمة للطلب ليستحق ختماً (0 = أي طلب)</span><input className="input num" inputMode="numeric" dir="ltr" value={min} onChange={(e) => setMin(e.target.value)} style={{ maxWidth: 200 }} /></label>
-      <p className="muted small">يُضاف الختم تلقائياً عند دفع طلب مربوط ببطاقة: من نافذة الدفع، أو إذا طلب الزبون من المنيو وبطاقته مفتوحة، أو طلب برقم جوال له بطاقة. إذا أُلغي الطلب أو أُلغي الدفع، يُسترجع الختم.</p>
+      <label className="field"><span>أقل قيمة للطلب ليستحق {LW.acc} (0 = أي طلب)</span><input className="input num" inputMode="numeric" dir="ltr" value={min} onChange={(e) => setMin(e.target.value)} style={{ maxWidth: 200 }} /></label>
+      <p className="muted small">{LW.one === 'ختم' ? 'يُضاف الختم' : 'تُضاف الوردة'} تلقائياً عند دفع طلب مربوط ببطاقة: من نافذة الدفع، أو إذا طلب الزبون من الصفحة وبطاقته مفتوحة، أو طلب برقم جوال له بطاقة. إذا أُلغي الطلب أو أُلغي الدفع، {LW.one === 'ختم' ? 'يُسترجع الختم' : 'تُسترجع الوردة'}.</p>
       {err && <p className="form-error" role="alert">{err}</p>}
       <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'حفظ الإعدادات'}</button>
     </form>
@@ -162,7 +165,8 @@ function Settings({ s, onSaved }: { s: LoyData['settings']; onSaved: () => void 
 
 // ---------- الصفحة ----------
 export default function Loyalty() {
-  const { business } = useBusiness();
+  const { business, profile } = useBusiness();
+  LW = loyaltyOf(profile.kind);
   const toast = useToast();
   const dialogs = useDialogs();
   const [data, setData] = useState<LoyData | null>(null);
@@ -206,7 +210,7 @@ export default function Loyalty() {
   }
   async function redeem() {
     if (!found) return;
-    if (!await dialogs.confirm(`تسليم «${found.reward}» إلى ${label(found)}؟ سيُخصم من بطاقته ${fmtNum(found.needed)} أختام.`, { ok: 'تسليم المكافأة', danger: false })) return;
+    if (!await dialogs.confirm(`تسليم «${found.reward}» إلى ${label(found)}؟ سيُخصم من بطاقته ${fmtNum(found.needed)} ${LW.many}.`, { ok: 'تسليم المكافأة', danger: false })) return;
     const { data: c, error: er } = await sb.rpc('loyalty_redeem', { p_cafe: business.id, p_card: found.id });
     if (er) { toast(errText(er), true); return; }
     setFound(c as Card); toast('سُلّمت المكافأة'); load();
@@ -225,7 +229,7 @@ export default function Loyalty() {
 
   return (
     <div>
-      <PageHead title="بطاقة الولاء" sub={<>كل طلب مدفوع = ختم{s.min_total ? ` (للطلب بقيمة ${fmtPrice(s.min_total)} فما فوق)` : ''} · <b>{fmtNum(s.needed)} أختام = {s.reward}</b> <ConnDot conn={conn} /></>}>
+      <PageHead title="بطاقة الولاء" sub={<>{LW.rule}{s.min_total ? ` (للطلب بقيمة ${fmtPrice(s.min_total)} فما فوق)` : ''} · <b>{fmtNum(s.needed)} {LW.many} = {s.reward}</b> <ConnDot conn={conn} /></>}>
         <button className="btn btn-primary" type="button" onClick={() => setModal({ k: 'new' })}><Plus size={16} /> بطاقة جديدة</button>
       </PageHead>
 
@@ -243,7 +247,7 @@ export default function Loyalty() {
               <div className="row row-start">
                 {boss && <>
                   <button className="btn btn-sm" type="button" onClick={() => setModal({ k: 'edit' })}><Pencil size={14} /> تعديل</button>
-                  <button className="btn btn-sm" type="button" onClick={() => setModal({ k: 'adjust' })}><SlidersHorizontal size={14} /> الأختام</button>
+                  <button className="btn btn-sm" type="button" onClick={() => setModal({ k: 'adjust' })}><SlidersHorizontal size={14} /> {LW.many}</button>
                 </>}
                 <button className="icon-btn icon-btn-sm" type="button" aria-label="إغلاق البطاقة" title="إغلاق" onClick={() => setFound(null)}><X size={15} /></button>
               </div>
@@ -253,7 +257,7 @@ export default function Loyalty() {
               <div className="loy-reward"><Gift size={18} /> <span>لديه مكافأة جاهزة: <b>{found.reward}</b></span>
                 <button className="btn btn-primary btn-sm" type="button" onClick={redeem}>تسليم المكافأة</button></div>
             ) : <p><b className="num">{fmtNum(found.stamps)}</b> من <b className="num">{fmtNum(found.needed)}</b> · يحتاج إلى <b className="num">{fmtNum(left)}</b> {stampWord(left)} للحصول على {found.reward}</p>}
-            <p className="muted small">حصل على {fmtNum(found.rewards)} {found.rewards === 1 ? 'مكافأة' : 'مكافآت'} · مجموع أختامه {fmtNum(found.earned)} · آخر حركة {fmtD(dayOf(found.last_at))}</p>
+            <p className="muted small">حصل على {fmtNum(found.rewards)} {found.rewards === 1 ? 'مكافأة' : 'مكافآت'} · مجموع ما جمعه {fmtNum(found.earned)} · آخر حركة {fmtD(dayOf(found.last_at))}</p>
             <div className="row row-start">
               <a className="btn btn-sm btn-primary" href={waLink(business.name, business.slug, found)} target="_blank" rel="noopener"><Send size={14} /> إرسال البطاقة عبر واتساب</a>
               <button className="btn btn-sm" type="button" onClick={() => setModal({ k: 'qr' })}><QrCode size={14} /> رمز QR للزبون</button>
@@ -266,7 +270,7 @@ export default function Loyalty() {
       <div className="kpis">
         <Kpi label="بطاقات الزبائن" value={fmtNum(st.cards)} tone="brand" />
         <Kpi label="بطاقات جديدة هذا الشهر" value={fmtNum(st.new_month)} />
-        <Kpi label="أختام هذا الشهر" value={fmtNum(st.stamps_month)} />
+        <Kpi label={`${LW.many} هذا الشهر`} value={fmtNum(st.stamps_month)} />
         <Kpi label="مكافآت هذا الشهر" value={fmtNum(st.rewards_month)} />
         <Kpi label="مستحقون لمكافأة" value={fmtNum(st.ready)} tone={st.ready ? 'ok' : undefined} />
       </div>
@@ -280,11 +284,11 @@ export default function Loyalty() {
           <div className="filters"><label className="search"><Search size={16} aria-hidden /><input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث بالاسم أو الرقم…" aria-label="ابحث عن زبون" /></label></div>
           {!list.length ? <p className="empty">لا يوجد زبون بهذا الاسم أو الرقم.</p> : (
             <div className="table-wrap"><table className="data">
-              <thead><tr><th>الزبون</th><th>الأختام</th><th>مكافآت</th><th>آخر حركة</th><th /></tr></thead>
+              <thead><tr><th>الزبون</th><th>{LW.many}</th><th>مكافآت</th><th>آخر حركة</th><th /></tr></thead>
               <tbody>{list.map((c) => (
                 <tr key={c.id}>
                   <td className="cell-title"><b>{c.name || 'زبون'}</b><br /><small className="muted num" dir="ltr">{c.phone}</small></td>
-                  <td data-l="الأختام"><span className="row row-start loy-row"><Stamps c={c} small /><span className="num">{fmtNum(c.stamps)}/{fmtNum(c.needed)}</span>{c.ready && <span className="badge is-ok">جاهز</span>}</span></td>
+                  <td data-l={LW.many}><span className="row row-start loy-row"><Stamps c={c} small /><span className="num">{fmtNum(c.stamps)}/{fmtNum(c.needed)}</span>{c.ready && <span className="badge is-ok">جاهز</span>}</span></td>
                   <td className="num" data-l="مكافآت">{fmtNum(c.rewards)}</td>
                   <td className="num muted" data-l="آخر حركة">{fmtD(dayOf(c.last_at))}</td>
                   <td className="actions"><button className="btn btn-sm" type="button" onClick={() => show(c)}>فتح</button></td>
@@ -299,7 +303,7 @@ export default function Loyalty() {
         <StateBox title={`لا توجد حركات${boss ? '' : ' اليوم'}`}><p>تظهر هنا الأختام والمكافآت.</p></StateBox>
       ) : (
         <div className="table-wrap"><table className="data">
-          <thead><tr><th>الوقت</th><th>الزبون</th><th>الحركة</th><th>الأختام</th><th>ملاحظة</th><th>الموظف</th></tr></thead>
+          <thead><tr><th>الوقت</th><th>الزبون</th><th>الحركة</th><th>{LW.many}</th><th>ملاحظة</th><th>الموظف</th></tr></thead>
           <tbody>{data.moves.map((m, i) => {
             const [kl, kc] = KIND[m.kind] || [m.kind, ''];
             return (
@@ -307,7 +311,7 @@ export default function Loyalty() {
                 <td className="num muted">{fmtWhen(m.at)}</td>
                 <td className="cell-title"><b>{m.card || 'زبون'}</b><br /><small className="muted num" dir="ltr">{m.phone}</small></td>
                 <td data-l="الحركة"><span className={`badge ${kc}`}>{kl}</span></td>
-                <td className={`num ${m.delta >= 0 ? 'tone-ok' : 'tone-bad'}`} data-l="الأختام" dir="ltr">{m.delta > 0 ? '+' : '−'}{fmtNum(Math.abs(m.delta))}</td>
+                <td className={`num ${m.delta >= 0 ? 'tone-ok' : 'tone-bad'}`} data-l={LW.many} dir="ltr">{m.delta > 0 ? '+' : '−'}{fmtNum(Math.abs(m.delta))}</td>
                 <td className="wrap muted" data-l="ملاحظة">{m.note || '—'}</td>
                 <td className="muted" data-l="الموظف">{m.by || '—'}</td>
               </tr>

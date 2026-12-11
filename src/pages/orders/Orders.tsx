@@ -10,6 +10,7 @@ import { sb, errText } from '../../lib/supabase';
 import { fmtNum, fmtPrice, fmtTime } from '../../lib/format';
 import { autoPrintOn, kitchenTpl, printInvoice, printKitchen, printThermal, setAutoPrint } from '../../lib/print';
 import { dropFromOutbox, markPrinted, retryItem, useOutbox, type OutItem } from '../../lib/offline';
+import { flowOf } from '../../business/identity';
 import { CALL, CALL_LATE, METHODS, STATUS, elapsed, lateClass, minutesSince, placeOf, setStatus, useCalls, useNow, useOrdersFeed, type Order } from '../../lib/orders';
 import { toggleSound, useSound } from '../../lib/sound';
 import { useBusiness } from '../../session/session';
@@ -46,18 +47,19 @@ export function Timer({ since }: { since: string }) {
   return <span className="timer num">{elapsed(since)}</span>;
 }
 
-function OrderCard({ o, fresh, pending, canPay, boss, dineIn, act }: {
-  o: Order; fresh: boolean; pending?: Pending; canPay: boolean; boss: boolean; dineIn: boolean;
+function OrderCard({ o, fresh, pending, canPay, boss, dineIn, kind, act }: {
+  o: Order; fresh: boolean; pending?: Pending; canPay: boolean; boss: boolean; dineIn: boolean; kind: string;
   act: (k: 'to' | 'pay' | 'unpay' | 'cancel' | 'ticket' | 'invoice' | 'edit' | 'move', o: Order, to?: Order['status']) => void;
 }) {
   useNow(5000);
+  const flow = flowOf(kind);
   const live = ['new', 'preparing', 'ready'].includes(o.status);
   const timing = o.status === 'new' || o.status === 'preparing';
   const unpaid = !o.paid && o.status !== 'cancelled';
   return (
     <article className={`card order-card ${lateClass(o)}${fresh ? ' is-fresh' : ''}${live ? '' : ' is-off'}`}>
       <header className="order-head">
-        <b>{placeOf(o)}</b>
+        <b>{placeOf(o, flow)}</b>
         <span className="muted small num">#{fmtNum(o.no)} · {fmtTime(o.created_at)}</span>
         {timing ? <Timer since={o.created_at} /> : null}
       </header>
@@ -77,16 +79,16 @@ function OrderCard({ o, fresh, pending, canPay, boss, dineIn, act }: {
         {pending && <div className="order-line pending-req"><Clock size={14} /> بانتظار الموافقة: {pending.summary} <small className="muted">· {pending.by}</small></div>}
       </div>
       <div className="order-foot">
-        {dineIn || o.status === 'cancelled' ? <span className={`badge ${STATUS[o.status].badge}`}>{STATUS[o.status].label}</span> : null}
+        {flow.stages || o.status === 'cancelled' ? <span className={`badge ${STATUS[o.status].badge}`}>{o.status === 'cancelled' ? STATUS[o.status].label : flow.status[o.status as 'new' | 'preparing' | 'ready' | 'done']}</span> : null}
         {canPay && o.status !== 'cancelled' && (o.paid ? <span className="badge is-ok">مدفوع {METHODS[o.pay_method || ''] || ''}</span> : <span className="badge is-bad">غير مدفوع</span>)}
         <b className="money order-total">{fmtPrice(o.total)}</b>
       </div>
       {(live || o.status === 'done') && (
         <div className="order-foot">
-          {dineIn && o.status === 'new' && <><button className="btn btn-sm" type="button" onClick={() => act('to', o, 'preparing')}><ChefHat size={14} /> قبول</button><button className="btn btn-sm" type="button" onClick={() => act('to', o, 'ready')}>جاهز</button></>}
-          {dineIn && o.status === 'preparing' && <button className="btn btn-sm" type="button" onClick={() => act('to', o, 'ready')}>جاهز</button>}
+          {flow.stages && o.status === 'new' && <><button className="btn btn-sm" type="button" onClick={() => act('to', o, 'preparing')}><ChefHat size={14} /> {flow.accept}</button><button className="btn btn-sm" type="button" onClick={() => act('to', o, 'ready')}>{flow.readyBtn}</button></>}
+          {flow.stages && o.status === 'preparing' && <button className="btn btn-sm" type="button" onClick={() => act('to', o, 'ready')}>{flow.readyBtn}</button>}
           {o.status === 'ready' && <button className="btn btn-sm" type="button" onClick={() => act('to', o, 'done')}>تم التسليم</button>}
-          {!dineIn && live && <button className="btn btn-sm" type="button" onClick={() => act('to', o, 'done')}>تم</button>}
+          {!flow.stages && live && <button className="btn btn-sm" type="button" onClick={() => act('to', o, 'done')}>تم</button>}
           {canPay && unpaid && <button className="btn btn-primary btn-sm" type="button" onClick={() => act('pay', o)}><Wallet size={14} /> دفع</button>}
           {canPay && o.paid && boss && <button className="btn btn-ghost btn-sm" type="button" onClick={() => act('unpay', o)}>تراجع عن الدفع</button>}
           {!pending && <button className="btn btn-ghost btn-sm" type="button" onClick={() => act('cancel', o)}><X size={14} /> إلغاء</button>}
@@ -105,7 +107,8 @@ function OrderCard({ o, fresh, pending, canPay, boss, dineIn, act }: {
 }
 
 function OutboxPanel({ list, online, flush }: { list: OutItem[]; online: boolean; flush: () => void }) {
-  const { business } = useBusiness();
+  const { business, profile } = useBusiness();
+  const flow = flowOf(profile.kind);
   const toast = useToast();
   const dialogs = useDialogs();
   const waiting = list.filter((x) => !x.error).length, failed = list.length - waiting;
@@ -123,7 +126,7 @@ function OutboxPanel({ list, online, flush }: { list: OutItem[]; online: boolean
           <div className="orders-grid">
             {list.map((it) => (
               <article key={it.ref} className={`card order-card is-pending${it.error ? ' is-failed' : ''}`}>
-                <header className="order-head"><b>{placeOf({ kind: it.view.kind as Order['kind'], table: it.view.table, name: it.view.name })}</b>
+                <header className="order-head"><b>{placeOf({ kind: it.view.kind as Order['kind'], table: it.view.table, name: it.view.name }, flow)}</b>
                   <span className="muted small num">{fmtTime(new Date(it.at).toISOString())}</span>
                   <span className={`badge ${it.error ? 'is-bad' : 'is-warn'}`}>{it.error ? 'لم يُقبل' : 'بانتظار الاتصال'}</span></header>
                 <div className="order-body">
@@ -156,6 +159,7 @@ export default function Orders() {
   const boss = isBoss(business.role);
   const canPay = !!business.modules?.accounting && business.role !== 'kitchen';
   const dineIn = profile.dineIn;
+  const flow = flowOf(profile.kind);
   const [view, setView] = useState<View>(params.get('view') === 'unpaid' && canPay ? 'unpaid' : 'active');
   const [pos, setPos] = useState(params.get('new') === '1');
   const [fresh, setFresh] = useState<Set<number>>(new Set());
@@ -177,7 +181,7 @@ export default function Orders() {
     onFresh: (b, ids) => {
       markFresh(ids);
       const o = b.orders.find((x) => x.id === ids[0])!;
-      toast(ids.length > 1 ? `${fmtNum(ids.length)} طلبات جديدة` : `طلب جديد #${o.no} · ${placeOf(o)}`);
+      toast(ids.length > 1 ? `${fmtNum(ids.length)} طلبات جديدة` : `طلب جديد #${o.no} · ${placeOf(o, flow)}`);
       if (autoPrintOn() && dineIn) ids.map((id) => b.orders.find((x) => x.id === id)).filter((x): x is Order => !!x && !x.ticket_at)
         .forEach((x) => { printKitchen(business.id, x).then((d) => d && replace(d)).catch(() => {}); });
     },
@@ -273,7 +277,7 @@ export default function Orders() {
   const live = board.orders.filter((o) => ['new', 'preparing', 'ready'].includes(o.status));
   const isUnpaid = (o: Order) => !o.paid && o.status !== 'cancelled';
   const count = (k: View) => (k === 'active' ? live.length : k === 'today' ? 0 : k === 'unpaid' ? (allDay ? board.orders : live).filter(isUnpaid).length : live.filter((o) => o.status === k).length);
-  const views: Array<[View, string]> = ([['active', 'الجارية'], ...(dineIn ? [['new', 'جديد'], ['preparing', 'قيد التحضير'], ['ready', 'جاهز']] : []), ['unpaid', 'غير مدفوع'], ['today', 'كل اليوم']] as Array<[View, string]>)
+  const views: Array<[View, string]> = ([['active', 'الجارية'], ...(flow.stages ? [['new', flow.status.new], ['preparing', flow.status.preparing], ['ready', flow.status.ready]] : []), ['unpaid', 'غير مدفوع'], ['today', 'كل اليوم']] as Array<[View, string]>)
     .filter(([k]) => k !== 'unpaid' || canPay);
   const list = view === 'today' ? [...board.orders].reverse() : view === 'unpaid' ? board.orders.filter(isUnpaid) : view === 'active' ? live : live.filter((o) => o.status === view);
   const openCalls = calls.calls.filter((c) => !c.done_at);
@@ -312,7 +316,7 @@ export default function Orders() {
           : <StateBox title={view === 'today' ? 'لا توجد طلبات اليوم بعد' : 'لا توجد طلبات حالياً'}><p>{dineIn ? 'تظهر هنا طلبات صفحة الزبائن تلقائياً مع صوت تنبيه.' : `اضغط «${profile.sale} جديد» لتسجيل عملية بيع.`}</p></StateBox>
       ) : (
         <div className="orders-grid">
-          {list.map((o) => <OrderCard key={o.id} o={o} fresh={fresh.has(o.id)} pending={pending.get(o.id)} canPay={canPay} boss={boss} dineIn={dineIn} act={act} />)}
+          {list.map((o) => <OrderCard key={o.id} o={o} fresh={fresh.has(o.id)} pending={pending.get(o.id)} canPay={canPay} boss={boss} dineIn={dineIn} kind={profile.kind} act={act} />)}
         </div>
       )}
 

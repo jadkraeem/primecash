@@ -10,6 +10,7 @@ import { sb, errText } from '../lib/supabase';
 import { change, fmtDate, fmtNum, fmtPrice, fmtTime, short } from '../lib/format';
 import { identityOf } from '../business/identity';
 import { useBusiness } from '../session/session';
+import { flowOf, type Flow } from '../business/identity';
 import type { BusinessProfile } from '../business/profiles';
 import { Bars, ColChart } from '../ui/charts';
 import { Spinner, StateBox } from '../ui/states';
@@ -37,9 +38,9 @@ const qtyText = (n: number, u: string) => {
   const v = Number(n); const [small, big] = UNIT[u] || [u, null];
   return big && Math.abs(v) >= 1000 ? `${fmtNum(+(v / 1000).toFixed(2))} ${big}` : `${fmtNum(+v.toFixed(1))} ${small}`;
 };
-const place = (o: Order) =>
+const place = (o: Order, f: Flow) =>
   o.kind === 'table' ? `طاولة ${o.table}${o.table_label ? ` — ${o.table_label}` : ''}${o.name ? ` · ${o.name}` : ''}`
-  : o.kind === 'takeaway' ? `سفري${o.name ? ` · ${o.name}` : ''}` : `كاونتر${o.name ? ` · ${o.name}` : ''}`;
+  : o.kind === 'takeaway' ? `${f.take}${o.name ? ` · ${o.name}` : ''}` : `${f.counter}${o.name ? ` · ${o.name}` : ''}`;
 
 function Vs({ now, prev, fmt }: { now: number; prev: number; fmt: (n: number) => string }) {
   const c = change(now, prev);
@@ -157,9 +158,9 @@ export default function Dashboard() {
             <ul className="mini-list">
               {d.latest.map((o) => (
                 <li key={o.no}>
-                  <span><b className="num">#{fmtNum(o.no)}</b> · {place(o)} · <span className="muted num">{fmtTime(o.created_at)}</span></span>
+                  <span><b className="num">#{fmtNum(o.no)}</b> · {place(o, flowOf(profile.kind))} · <span className="muted num">{fmtTime(o.created_at)}</span></span>
                   <span className="mini-tags">
-                    <span className={`badge ${STATUS[o.status]?.tone ? `is-${STATUS[o.status].tone}` : ''}`}>{STATUS[o.status]?.label || o.status}</span>
+                    <span className={`badge ${STATUS[o.status]?.tone ? `is-${STATUS[o.status].tone}` : ''}`}>{(['new', 'preparing', 'ready', 'done'].includes(o.status) ? flowOf(profile.kind).status[o.status as 'new'] : STATUS[o.status]?.label) || o.status}</span>
                     {o.status !== 'cancelled' && <span className={`badge ${o.paid ? 'is-ok' : 'is-warn'}`}>{o.paid ? 'مدفوع' : 'غير مدفوع'}</span>}
                     <b className="money">{fmtPrice(o.total)}</b>
                   </span>

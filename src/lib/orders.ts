@@ -64,10 +64,10 @@ export function tablesOf(s: BoardSettings | undefined) {
   };
 }
 /** مكان الطلب: طاولة 5 — الشرفة / سفري · سامر / كاونتر */
-export function placeOf(o: Pick<Order, 'kind' | 'table' | 'table_label' | 'name'>) {
+export function placeOf(o: Pick<Order, 'kind' | 'table' | 'table_label' | 'name'>, flow?: { counter: string; take: string }) {
   if (o.kind === 'table') return `${tableName(o.table, o.table_label)}${o.name ? ` · ${o.name}` : ''}`;
-  if (o.kind === 'takeaway') return `سفري${o.name ? ` · ${o.name}` : ''}`;
-  return `كاونتر${o.name ? ` · ${o.name}` : ''}`;
+  if (o.kind === 'takeaway') return `${flow?.take ?? 'سفري'}${o.name ? ` · ${o.name}` : ''}`;
+  return `${flow?.counter ?? 'كاونتر'}${o.name ? ` · ${o.name}` : ''}`;
 }
 
 export async function setStatus(cafeId: string, id: number, status: OrderStatus, reason = '') {

@@ -3,6 +3,7 @@
 // سعر خاص لسطر وسطر يدوي: للمالك والمدير، وللكاشير إن سمح له المالك (القاعدة تتحقق أيضاً، pv_0013).
 // دون إنترنت: آخر نسخة من الأصناف محفوظة، والطلب يُحفظ على الجهاز ويُرسل عند عودة الاتصال.
 // =========================================================
+import { flowOf } from '../../business/identity';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Minus, Pencil, Plus, RotateCcw, Search, Send, Wallet } from 'lucide-react';
 import { sb, errText } from '../../lib/supabase';
@@ -156,7 +157,8 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
   }
 
   const cats = (menu?.categories || []).filter((c) => avail.some((i) => i.category_id === c.id));
-  const kinds: Array<[OrderKind, string]> = dineIn ? [['counter', 'كاونتر'], ['table', 'طاولة'], ['takeaway', 'سفري']] : [['counter', 'في المحل'], ['takeaway', 'توصيل / خارجي']];
+  const fl = flowOf(profile.kind);
+  const kinds: Array<[OrderKind, string]> = dineIn ? [['counter', fl.kinds.counter], ['table', 'طاولة'], ['takeaway', fl.kinds.takeaway]] : [['counter', fl.kinds.counter], ['takeaway', fl.kinds.takeaway]];
 
   return (
     <div className="pos">

@@ -6,6 +6,7 @@ import { Check, ChefHat, Printer } from 'lucide-react';
 import { errText } from '../../lib/supabase';
 import { fmtNum, fmtTime } from '../../lib/format';
 import { autoPrintOn, printKitchen } from '../../lib/print';
+import { flowOf } from '../../business/identity';
 import { lateClass, minutesSince, placeOf, setStatus, useNow, useOrdersFeed, type Order, type OrderStatus } from '../../lib/orders';
 import { useBusiness } from '../../session/session';
 import { ConnDot, PageHead } from '../../ui/kit';
@@ -13,14 +14,17 @@ import { Spinner } from '../../ui/states';
 import { useToast } from '../../ui/toast';
 import { AutoPrintBtn, SoundBtn, Timer } from './Orders';
 
-const COLS: Array<{ key: OrderStatus; title: string; next?: { to: OrderStatus; label: string } }> = [
-  { key: 'new', title: 'جديد', next: { to: 'preparing', label: 'بدء التحضير' } },
-  { key: 'preparing', title: 'قيد التحضير', next: { to: 'ready', label: 'جاهز' } },
-  { key: 'ready', title: 'جاهز للتسليم' },
+type Col = { key: OrderStatus; title: string; next?: { to: OrderStatus; label: string } };
+const colsOf = (f: ReturnType<typeof flowOf>): Col[] => [
+  { key: 'new', title: f.status.new, next: { to: 'preparing', label: f.accept } },
+  { key: 'preparing', title: f.status.preparing, next: { to: 'ready', label: f.readyBtn } },
+  { key: 'ready', title: f.readyCol },
 ];
 
 export default function Kitchen() {
-  const { business } = useBusiness();
+  const { business, profile } = useBusiness();
+  const flow = flowOf(profile.kind);
+  const COLS = colsOf(flow);
   const toast = useToast();
   const [fresh, setFresh] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState<number | null>(null);
@@ -29,7 +33,7 @@ export default function Kitchen() {
     onFresh: (b, ids) => {
       setFresh((s) => new Set([...s, ...ids]));
       setTimeout(() => setFresh((s) => { const n = new Set(s); ids.forEach((i) => n.delete(i)); return n; }), 6000);
-      toast(ids.length > 1 ? `${fmtNum(ids.length)} طلبات جديدة` : `طلب جديد · ${placeOf(b.orders.find((o) => o.id === ids[0])!)}`);
+      toast(ids.length > 1 ? `${fmtNum(ids.length)} طلبات جديدة` : `طلب جديد · ${placeOf(b.orders.find((o) => o.id === ids[0])!, flow)}`);
       if (autoPrintOn()) ids.map((id) => b.orders.find((o) => o.id === id)).filter((o): o is Order => !!o && !o.ticket_at)
         .forEach((o) => { printKitchen(business.id, o).then((d) => d && replace(d)).catch(() => {}); });
     },
@@ -64,7 +68,7 @@ export default function Kitchen() {
                 <div className="k-col-body">
                   {!list.length ? <p className="empty">لا توجد طلبات</p> : list.map((o) => (
                     <article key={o.id} className={`card order-card ${lateClass(o)}${fresh.has(o.id) ? ' is-fresh' : ''}`}>
-                      <header className="order-head"><b>{placeOf(o)}</b><span className="muted small num">#{fmtNum(o.no)} · {fmtTime(o.created_at)}</span>
+                      <header className="order-head"><b>{placeOf(o, flow)}</b><span className="muted small num">#{fmtNum(o.no)} · {fmtTime(o.created_at)}</span>
                         {c.key !== 'ready' ? <Timer since={o.created_at} /> : <Check size={16} className="tone-ok" />}</header>
                       <div className="order-body k-lines">
                         {o.lines.map((l) => <div key={l.id} className="order-line"><span className="q num">{fmtNum(l.qty)}×</span> {l.name}{l.note && <span className="order-note">{l.note}</span>}</div>)}

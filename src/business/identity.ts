@@ -160,3 +160,52 @@ export const IDENTITY: Record<BusinessKind, Identity> = {
 /** «ال» التعريف: قسم ← القسم */
 export const the = (w: string) => `ال${w}`;
 export const identityOf = (kind?: string | null): Identity => IDENTITY[(kind as BusinessKind) in IDENTITY ? (kind as BusinessKind) : 'cafe'];
+
+// ---------- مسار الطلب: كلمات كل نشاط ----------
+// المقهى «قيد التحضير / سفري»، ومحل الورد «قيد التنسيق / استلام أو توصيل»، والمتجر «قيد التجهيز / استلام».
+export interface Flow {
+  /** هل للطلب مراحل (قبول ثم جاهز)؟ المقهى والمطعم ومحل الورد والمتجر، أما الباقي فبيع مباشر */
+  stages: boolean;
+  /** أسماء الحالات كما تظهر للموظف */
+  status: { new: string; preparing: string; ready: string; done: string };
+  /** زر القبول وزر الجاهز وعنوان العمود الأخير في شاشة المطبخ */
+  accept: string; readyBtn: string; readyCol: string;
+  /** مكان الطلب: بيع على الكاونتر، وطلب من الجوال للخارج */
+  counter: string; take: string;
+  /** أسماء الأمكنة في نافذة الدفع ونقطة البيع */
+  kinds: { counter: string; takeaway: string };
+}
+const COMMON = { new: 'جديد', done: 'تم التسليم' };
+export const FLOW: Record<BusinessKind, Flow> = {
+  cafe: { stages: true, status: { ...COMMON, preparing: 'قيد التحضير', ready: 'جاهز' }, accept: 'قبول', readyBtn: 'جاهز', readyCol: 'جاهز للتسليم', counter: 'كاونتر', take: 'سفري', kinds: { counter: 'كاونتر', takeaway: 'سفري' } },
+  restaurant: { stages: true, status: { ...COMMON, preparing: 'قيد الطهي', ready: 'جاهز للتقديم' }, accept: 'بدء الطهي', readyBtn: 'جاهز', readyCol: 'جاهز للتقديم', counter: 'كاونتر', take: 'سفري', kinds: { counter: 'كاونتر', takeaway: 'سفري' } },
+  shop: { stages: true, status: { ...COMMON, preparing: 'قيد التجهيز', ready: 'جاهز للاستلام' }, accept: 'بدء التجهيز', readyBtn: 'جاهز للاستلام', readyCol: 'جاهز للاستلام', counter: 'في المحل', take: 'استلام', kinds: { counter: 'في المحل', takeaway: 'استلام من المحل' } },
+  flowers: { stages: true, status: { ...COMMON, preparing: 'قيد التنسيق', ready: 'جاهز للاستلام أو التوصيل' }, accept: 'بدء التنسيق', readyBtn: 'تم التنسيق', readyCol: 'جاهز للتسليم', counter: 'في المحل', take: 'استلام أو توصيل', kinds: { counter: 'في المحل', takeaway: 'استلام أو توصيل' } },
+  warehouse: { stages: false, status: { ...COMMON, preparing: 'قيد التجهيز', ready: 'جاهز للصرف' }, accept: 'بدء التجهيز', readyBtn: 'جاهز للصرف', readyCol: 'جاهز للصرف', counter: 'في المستودع', take: 'تسليم خارجي', kinds: { counter: 'في المستودع', takeaway: 'تسليم خارجي' } },
+  school: { stages: false, status: { ...COMMON, preparing: 'قيد المعالجة', ready: 'جاهز' }, accept: 'بدء', readyBtn: 'جاهز', readyCol: 'جاهز', counter: 'في الإدارة', take: 'عن بُعد', kinds: { counter: 'في الإدارة', takeaway: 'عن بُعد' } },
+};
+export const flowOf = (kind?: string | null): Flow => FLOW[(kind as BusinessKind) in FLOW ? (kind as BusinessKind) : 'cafe'];
+
+// ---------- بطاقة الولاء: لكل نشاط رمزه ومكافآته ----------
+// الرمز المرسوم على بطاقة الزبون في صفحته العامة هو نفسه (m/menu.js، مفتاح stamp).
+export interface Loyalty {
+  /** اسم الوحدة: ختم/أختام، وردة/ورود */
+  one: string; many: string; manyIn: string;
+  /** «كم ختماً» / «كم وردة» */
+  acc: string;
+  /** رمز البطاقة (Lucide)، ويطابق ما في صفحة الزبائن */
+  glyph: 'bean' | 'fork' | 'tag' | 'flower';
+  /** مكافآت جاهزة تُختار بضغطة */
+  rewards: string[];
+  /** نص يشرح قاعدة البطاقة للموظف */
+  rule: string;
+}
+export const LOYALTY: Record<BusinessKind, Loyalty> = {
+  cafe: { one: 'ختم', many: 'أختام', manyIn: 'أختام', acc: 'ختماً', glyph: 'bean', rewards: ['مشروب مجاني', 'قهوة مجانية', 'حلوى مجانية', 'خصم 50%'], rule: 'كل طلب مدفوع = ختم' },
+  restaurant: { one: 'ختم', many: 'أختام', manyIn: 'أختام', acc: 'ختماً', glyph: 'fork', rewards: ['وجبة مجانية', 'طبق حلويات مجاني', 'مشروب مجاني', 'خصم 30% على الفاتورة'], rule: 'كل طلب مدفوع = ختم' },
+  shop: { one: 'ختم', many: 'أختام', manyIn: 'أختام', acc: 'ختماً', glyph: 'tag', rewards: ['خصم 20% على مشترياتك', 'هدية من المحل', 'خصم 50% على قطعة', 'توصيل مجاني'], rule: 'كل عملية شراء = ختم' },
+  flowers: { one: 'وردة', many: 'ورود', manyIn: 'ورود', acc: 'وردة', glyph: 'flower', rewards: ['وردة هدية', 'باقة صغيرة هدية', 'خصم 25% على باقتك', 'توصيل مجاني'], rule: 'كل طلب مدفوع = وردة تُضاف إلى بطاقتك' },
+  warehouse: { one: 'ختم', many: 'أختام', manyIn: 'أختام', acc: 'ختماً', glyph: 'tag', rewards: ['خصم 5% على الطلب'], rule: 'كل عملية = ختم' },
+  school: { one: 'ختم', many: 'أختام', manyIn: 'أختام', acc: 'ختماً', glyph: 'tag', rewards: ['خصم على القسط'], rule: 'كل دفعة = ختم' },
+};
+export const loyaltyOf = (kind?: string | null): Loyalty => LOYALTY[(kind as BusinessKind) in LOYALTY ? (kind as BusinessKind) : 'cafe'];

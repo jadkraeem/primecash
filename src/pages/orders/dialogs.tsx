@@ -8,6 +8,7 @@ import { sb, errText } from '../../lib/supabase';
 import { PRIMEVIEW_SITE } from '../../lib/config';
 import { fmtNum, fmtPrice, parseNumber } from '../../lib/format';
 import { qrCard, printCards } from '../../lib/qr';
+import { flowOf } from '../../business/identity';
 import { placeOf, tablesOf, METHODS, type Board, type BoardSettings, type CallsData, type Order, type OrderKind } from '../../lib/orders';
 import { identityOf } from '../../business/identity';
 import { useBusiness } from '../../session/session';
@@ -223,7 +224,8 @@ export function MoveDialog({ o, settings, onClose, onDone }: { o: Order; setting
   const open = (today || []).filter((x) => (x.status !== 'cancelled' && x.status !== 'done') || (x.status === 'done' && !x.paid));
   const busyTables = new Set(open.filter((x) => x.kind === 'table' && x.id !== o.id).map((x) => x.table));
   const others = open.filter((x) => x.id !== o.id && !x.paid);
-  const kinds: Array<[OrderKind, string]> = profile.dineIn ? [['table', 'طاولة'], ['counter', 'كاونتر'], ['takeaway', 'سفري']] : [['counter', 'في المحل'], ['takeaway', 'توصيل / خارجي']];
+  const fl = flowOf(profile.kind);
+  const kinds: Array<[OrderKind, string]> = profile.dineIn ? [['table', 'طاولة'], ['counter', fl.kinds.counter], ['takeaway', fl.kinds.takeaway]] : [['counter', fl.kinds.counter], ['takeaway', fl.kinds.takeaway]];
   async function move() {
     if (kind === 'table' && !table) { setErr('اختر الطاولة الجديدة.'); return; }
     setBusy(true);
