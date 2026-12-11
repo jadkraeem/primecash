@@ -9,7 +9,8 @@ export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_NRLTHP1jIdH_DYL7-jtOCw_X
 
 // مفتاح الموقع لأداة Cloudflare Turnstile (عام). المفتاح السري في لوحة Supabase فقط.
 // VITE_TURNSTILE_SITEKEY للتجربة على الجهاز فقط (مفتاح Cloudflare التجريبي)، والنسخة المنشورة تستعمل المفتاح الحقيقي.
-export const TURNSTILE_SITEKEY: string = import.meta.env.VITE_TURNSTILE_SITEKEY ?? '0x4AAAAAAGp_uMWXvumnvIGe';
+// مؤجّلة إلى نهاية المشروع بطلب المالك (2026-12-11). لإعادتها: ضع '0x4AAAAAAGp_uMWXvumnvIGe' بدل ''.
+export const TURNSTILE_SITEKEY: string = import.meta.env.VITE_TURNSTILE_SITEKEY ?? '';
 
 // الشركة الأم: موقعها، وتطبيقها (التفعيل، استعادة كلمة المرور، والأدوات التي لم تُنقل بعد)
 export const PRIMEVIEW_SITE = 'https://jadkraeem.github.io/primeview/';
