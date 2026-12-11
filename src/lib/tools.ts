@@ -7,6 +7,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard, ReceiptText, ChefHat, Wallet, ChartColumn, Trophy, BriefcaseBusiness, Package, BookOpen,
   BadgePercent, DollarSign, Printer, History, BellRing, ScanEye, Users, Store, Ticket, Wifi, Nfc, DatabaseBackup,
+  HandCoins, CalendarClock, Truck, GraduationCap,
 } from 'lucide-react';
 import type { BusinessProfile } from '../business/profiles';
 import type { Business, Role } from '../session/types';
@@ -37,6 +38,7 @@ export const TOOLS: Tool[] = [
   { id: 'dashboard', group: 'sell', icon: LayoutDashboard, label: () => 'نظرة عامة', module: 'accounting', roles: BOSS, path: '/' },
   { id: 'orders', group: 'sell', icon: ReceiptText, label: (p) => `${p.sales} والبيع`, module: 'orders', roles: STAFF, classic: 'orders.html' },
   { id: 'kitchen', group: 'sell', icon: ChefHat, label: () => 'شاشة المطبخ', module: 'kitchen', roles: ALL, dineIn: true, classic: 'kitchen.html' },
+  { id: 'preorders', group: 'sell', icon: CalendarClock, label: () => 'الطلبات المسبقة والتوصيل', module: 'preorders', roles: STAFF, path: '/preorders' },
   { id: 'loyalty', group: 'sell', icon: Ticket, label: () => 'بطاقة الولاء', module: 'loyalty', roles: STAFF, classic: 'loyalty.html' },
   { id: 'promo', group: 'sell', icon: BadgePercent, label: () => 'العروض والفعاليات', module: 'menu', roles: STAFF, classic: 'promo.html' },
 
@@ -44,9 +46,12 @@ export const TOOLS: Tool[] = [
   { id: 'reports', group: 'money', icon: ChartColumn, label: () => 'التقارير', module: 'accounting', roles: BOSS, path: '/reports' },
   { id: 'items', group: 'money', icon: Trophy, label: () => 'تقرير الأصناف', module: 'accounting', roles: BOSS, path: '/items' },
   { id: 'payroll', group: 'money', icon: BriefcaseBusiness, label: () => 'الرواتب', module: 'accounting', roles: STAFF, path: '/payroll' },
+  { id: 'school', group: 'money', icon: GraduationCap, label: () => 'الطلاب والأقساط', module: 'school', roles: STAFF, path: '/school' },
+  { id: 'credit', group: 'money', icon: HandCoins, label: () => 'العملاء والديون', module: 'credit', roles: STAFF, path: '/credit' },
   { id: 'fx', group: 'money', icon: DollarSign, label: () => 'سعر الدولار', module: 'menu', roles: ['owner'], path: '/fx' },
 
   { id: 'catalog', group: 'stock', icon: BookOpen, label: (p) => `إدارة ${p.catalog}`, module: 'menu', roles: ALL, classic: 'menu.html' },
+  { id: 'suppliers', group: 'stock', icon: Truck, label: () => 'الموردون والمشتريات', module: 'suppliers', roles: BOSS, path: '/suppliers' },
   { id: 'inventory', group: 'stock', icon: Package, label: () => 'المخزون والجرد', module: 'inventory', roles: ALL, classic: 'inventory.html' },
 
   { id: 'approvals', group: 'admin', icon: BellRing, label: () => 'الموافقات', module: null, roles: STAFF, classic: 'approvals.html' },

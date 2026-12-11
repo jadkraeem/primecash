@@ -162,3 +162,40 @@ export async function printShift(cafeId: string, sh: ShiftDoc) {
   } catch { return; }
   flush();
 }
+
+// ---------- إيصال عام (قسط، تسديد دَين، عربون…) ----------
+export interface ReceiptDoc {
+  title: string;
+  /** رقم الإيصال كما يُطبع ويُحفظ في السجل */
+  no: string;
+  at: string;
+  lines: Array<[string, string]>;
+  total: [string, number];
+  after?: Array<[string, string]>;
+  note?: string;
+  by?: string | null;
+}
+function receiptTpl(d: ReceiptDoc, name: string) {
+  const row = (l: string, v: string) => `<div class="line"><span>${esc(l)}</span><span>${esc(v)}</span></div>`;
+  return `<h1>${esc(name)}</h1><div class="big">${esc(d.title)}</div>
+    ${row('رقم الإيصال', d.no)}${row('التاريخ', fmtDT(d.at))}${d.by ? row('المستلم', d.by) : ''}<hr>
+    ${d.lines.map(([l, v]) => row(l, v)).join('')}
+    <div class="line total"><span>${esc(d.total[0])}</span><span>${esc(fmtPrice(d.total[1]))}</span></div>
+    ${d.after?.length ? `<hr>${d.after.map(([l, v]) => row(l, v)).join('')}` : ''}
+    ${d.note ? `<p class="small">ملاحظة: ${esc(d.note)}</p>` : ''}
+    <div class="center small" style="margin-top:3mm">التوقيع: ..................</div>
+    <div class="center small" style="margin-top:2mm">برايم كاش · PrimeCash</div>`;
+}
+export async function printReceipt(cafeId: string, d: ReceiptDoc) {
+  let name = '';
+  try { name = await nameOf(cafeId); } catch { /* تُطبع دون الاسم */ }
+  printThermal(receiptTpl(d, name));
+  try {
+    const { data } = await sb.auth.getSession();
+    writeQ([...readQ(), {
+      ref: crypto.randomUUID(), by: data.session?.user?.id || null, cafe: cafeId, kind: 'invoice', order: null,
+      doc_no: `${d.title} ${d.no}`.slice(0, 40), total: d.total[1], snap: d, at: new Date().toISOString(),
+    }]);
+  } catch { return; }
+  flush();
+}

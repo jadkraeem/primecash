@@ -18,6 +18,10 @@ import Reports from './pages/Reports';
 import Items from './pages/Items';
 import Payroll from './pages/Payroll';
 import Fx from './pages/Fx';
+import Ledger from './pages/Ledger';
+import School from './pages/School';
+import Preorders from './pages/Preorders';
+import Signup from './pages/Signup';
 import { PRIMEVIEW_APP, PRIMEVIEW_SITE } from './lib/config';
 import { sb } from './lib/supabase';
 import './styles/tokens.css';
@@ -69,6 +73,7 @@ function Gate() {
 }
 
 const router = createBrowserRouter([
+  { path: '/signup', element: <Signup /> },
   {
     path: '/',
     element: <Gate />,
@@ -79,6 +84,10 @@ const router = createBrowserRouter([
       { path: 'items', element: <ToolGate id="items"><Items /></ToolGate> },
       { path: 'payroll', element: <ToolGate id="payroll"><Payroll /></ToolGate> },
       { path: 'fx', element: <ToolGate id="fx"><Fx /></ToolGate> },
+      { path: 'credit', element: <ToolGate id="credit"><Ledger key="credit" mode="credit" /></ToolGate> },
+      { path: 'suppliers', element: <ToolGate id="suppliers"><Ledger key="suppliers" mode="suppliers" /></ToolGate> },
+      { path: 'school', element: <ToolGate id="school"><School /></ToolGate> },
+      { path: 'preorders', element: <ToolGate id="preorders"><Preorders /></ToolGate> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

@@ -27,10 +27,10 @@ export interface BusinessProfile {
 export const PROFILES: Record<BusinessKind, BusinessProfile> = {
   cafe: { kind: 'cafe', label: 'مقهى', place: 'المقهى', catalog: 'المنيو', customer: 'الزبون', sale: 'طلب', sales: 'الطلبات', dineIn: true, ready: true },
   restaurant: { kind: 'restaurant', label: 'مطعم', place: 'المطعم', catalog: 'المنيو', customer: 'الزبون', sale: 'طلب', sales: 'الطلبات', dineIn: true, ready: true },
-  shop: { kind: 'shop', label: 'محل تجاري', place: 'المحل', catalog: 'الأصناف', customer: 'الزبون', sale: 'فاتورة', sales: 'الفواتير', dineIn: false, ready: false },
-  flowers: { kind: 'flowers', label: 'محل ورود وهدايا', place: 'المحل', catalog: 'الأصناف والتنسيقات', customer: 'الزبون', sale: 'فاتورة', sales: 'الفواتير', dineIn: false, ready: false },
-  warehouse: { kind: 'warehouse', label: 'مستودع', place: 'المستودع', catalog: 'المواد', customer: 'الجهة', sale: 'حركة', sales: 'الحركات', dineIn: false, ready: false },
-  school: { kind: 'school', label: 'مدرسة أو معهد', place: 'المدرسة', catalog: 'الرسوم والخدمات', customer: 'الطالب', sale: 'دفعة', sales: 'الدفعات', dineIn: false, ready: false },
+  shop: { kind: 'shop', label: 'محل تجاري', place: 'المحل', catalog: 'الأصناف', customer: 'الزبون', sale: 'فاتورة', sales: 'الفواتير', dineIn: false, ready: true },
+  flowers: { kind: 'flowers', label: 'محل ورود وهدايا', place: 'المحل', catalog: 'الأصناف والتنسيقات', customer: 'الزبون', sale: 'فاتورة', sales: 'الفواتير', dineIn: false, ready: true },
+  warehouse: { kind: 'warehouse', label: 'مستودع', place: 'المستودع', catalog: 'المواد', customer: 'الجهة', sale: 'حركة', sales: 'الحركات', dineIn: false, ready: true },
+  school: { kind: 'school', label: 'مدرسة أو معهد', place: 'المدرسة', catalog: 'الرسوم والخدمات', customer: 'الطالب', sale: 'دفعة', sales: 'الدفعات', dineIn: false, ready: true },
 };
 
 /** نوع النشاط من بيانات الحساب؛ الحسابات القديمة كلها مقاهٍ */

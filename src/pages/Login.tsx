@@ -2,6 +2,7 @@
 // شاشة الدخول: البريد وكلمة المرور + خطوة الأمان.
 // التفعيل برمز واستعادة كلمة المرور في تطبيق PrimeView (الحساب واحد للتطبيقين).
 // =========================================================
+import { Link } from 'react-router';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ShieldCheck, Sun, Moon } from 'lucide-react';
 import { sb } from '../lib/supabase';
@@ -85,6 +86,7 @@ export default function Login() {
           <a href={`${PRIMEVIEW_APP}?forgot`}>نسيت كلمة المرور؟</a>
           <a href={PRIMEVIEW_APP}>لديّ رمز تفعيل</a>
         </div>
+        <Link className="btn btn-ghost btn-block login-new" to="/signup">ليس لديك حساب؟ اطلب برايم كاش لنشاطك</Link>
         <p className="legal-line">بالدخول، أنت توافق على <a href="https://jadkraeem.github.io/primeview/terms.html" target="_blank" rel="noopener">الشروط</a> و<a href="https://jadkraeem.github.io/primeview/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</p>
       </div>
       <Credit />
