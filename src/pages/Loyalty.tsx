@@ -4,7 +4,7 @@
 // الختم يُضاف تلقائياً عند دفع طلب مربوط ببطاقة (في القاعدة، pv_0009)؛ هنا الواجهة فقط.
 // =========================================================
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Coffee, Copy, Flower2, Gift, Tag, Utensils, Pencil, Plus, QrCode, Search, Send, SlidersHorizontal, X } from 'lucide-react';
+import { Camera, Coffee, Copy, Flower2, Gift, Tag, Utensils, Pencil, Plus, QrCode, Search, Send, SlidersHorizontal, X } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { PRIMEVIEW_SITE } from '../lib/config';
 import { fmtNum, fmtPrice, parseNumber } from '../lib/format';
@@ -13,6 +13,7 @@ import { qrMatrix, drawQr } from '../lib/qr';
 import { useCafeChanges } from '../lib/live';
 import { useBusiness } from '../session/session';
 import { loyaltyOf } from '../business/identity';
+import { CardScanner } from '../ui/CardScanner';
 import { Modal, useDialogs } from '../ui/dialog';
 import { ConnDot, Kpi, PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
@@ -179,6 +180,7 @@ export default function Loyalty() {
   const [q, setQ] = useState('');
   const [modal, setModal] = useState<null | { k: 'new'; phone?: string } | { k: 'edit' | 'adjust' | 'qr' }>(null);
   const foundRef = useRef<HTMLDivElement>(null);
+  const [scan, setScan] = useState(false);
   const boss = ['owner', 'manager'].includes(business.role);
 
   const load = useCallback(async () => {
@@ -198,14 +200,14 @@ export default function Loyalty() {
   const show = (c: Card) => { setFound(c); requestAnimationFrame(() => foundRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); };
   const saved = (c: Card) => { setModal(null); show(c); toast('حُفظ'); load(); };
 
-  async function find(e: FormEvent) {
-    e.preventDefault(); setFindErr('');
-    if (!phone.trim()) { setFindErr('اكتب رقم جوال الزبون.'); return; }
+  async function find(e: FormEvent | null, ph = phone) {
+    e?.preventDefault(); setFindErr('');
+    if (!ph.trim()) { setFindErr('اكتب رقم جوال الزبون.'); return; }
     setBusy(true);
-    const { data: c, error: er } = await sb.rpc('loyalty_find', { p_cafe: business.id, p_phone: phone });
+    const { data: c, error: er } = await sb.rpc('loyalty_find', { p_cafe: business.id, p_phone: ph });
     setBusy(false);
     if (er) { setFindErr(errText(er)); return; }
-    if ((c as Card).found === false) { setFound(null); setModal({ k: 'new', phone }); return; }
+    if ((c as Card).found === false) { setFound(null); setModal({ k: 'new', phone: ph }); return; }
     show(c as Card);
   }
   async function redeem() {
@@ -233,9 +235,10 @@ export default function Loyalty() {
         <button className="btn btn-primary" type="button" onClick={() => setModal({ k: 'new' })}><Plus size={16} /> بطاقة جديدة</button>
       </PageHead>
 
-      <form className="card panel loy-search" onSubmit={find} noValidate>
+      <form className="card panel loy-search" onSubmit={(e) => find(e)} noValidate>
         <input className="input num" inputMode="tel" dir="ltr" maxLength={16} placeholder="09xxxxxxxx" aria-label="رقم جوال الزبون" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} />
         <button className="btn btn-primary" type="submit" disabled={busy}><Search size={16} /> بحث</button>
+        <button className="btn" type="button" onClick={() => setScan(true)}><Camera size={16} /> مسح البطاقة</button>
         {findErr && <p className="form-error" role="alert">{findErr}</p>}
       </form>
 
@@ -322,6 +325,7 @@ export default function Loyalty() {
 
       {curTab === 'settings' && <Settings key={`${s.needed}-${s.reward}-${s.min_total}`} s={s} onSaved={load} />}
 
+      {scan && <CardScanner onClose={() => setScan(false)} onPhone={(ph) => { setPhone(ph); find(null, ph); }} />}
       {modal?.k === 'new' && <CardForm card={null} phone0={modal.phone} onClose={() => setModal(null)} onDone={saved} />}
       {modal?.k === 'edit' && found && <CardForm card={found} onClose={() => setModal(null)} onDone={saved} />}
       {modal?.k === 'adjust' && found && <AdjustForm card={found} onClose={() => setModal(null)} onDone={saved} />}

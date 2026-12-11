@@ -3,12 +3,13 @@
 // النقل والدمج، إعدادات الطاولات ورموزها، وأسماء الطاولات.
 // =========================================================
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link2, Plus, Minus, Printer, Save, Send, Tags, Trash2, Undo2 } from 'lucide-react';
+import { Camera, Link2, Plus, Minus, Printer, Save, Send, Tags, Trash2, Undo2 } from 'lucide-react';
 import { sb, errText } from '../../lib/supabase';
 import { PRIMEVIEW_SITE } from '../../lib/config';
 import { fmtNum, fmtPrice, parseNumber } from '../../lib/format';
 import { qrCard, printCards } from '../../lib/qr';
-import { flowOf } from '../../business/identity';
+import { flowOf, loyaltyOf } from '../../business/identity';
+import { CardScanner } from '../../ui/CardScanner';
 import { placeOf, tablesOf, METHODS, type Board, type BoardSettings, type CallsData, type Order, type OrderKind } from '../../lib/orders';
 import { identityOf } from '../../business/identity';
 import { useBusiness } from '../../session/session';
@@ -28,21 +29,23 @@ export const orderDirect = (o: Order) => !o.paid && !o.printed_at && ['new', 'pr
 interface Card { id: number; name: string | null; phone: string; token: string; stamps: number; needed: number; reward: string; ready?: boolean; found?: boolean }
 const cardUrl = (slug: string, token: string) => `${PRIMEVIEW_SITE}m/?c=${encodeURIComponent(slug)}&card=${encodeURIComponent(token)}`;
 function LoyaltyBox({ o }: { o: Order }) {
-  const { business } = useBusiness();
+  const { business, profile } = useBusiness();
+  const LW = loyaltyOf(profile.kind);
   const [phone, setPhone] = useState(o.phone || '');
   const [newName, setNewName] = useState('');
   const [state, setState] = useState<'idle' | 'ask' | Card>('idle');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  if (o.card) return <p className="loy-linked">مربوط ببطاقة <b>{o.card.name || o.card.phone}</b> · يحصل على ختم عند الدفع</p>;
+  const [scan, setScan] = useState(false);
+  if (o.card) return <p className="loy-linked">مربوط ببطاقة <b>{o.card.name || o.card.phone}</b> · {LW.one === 'ختم' ? 'يحصل على ختم' : 'تُضاف له وردة'} عند الدفع</p>;
   async function attach(c: Card) {
     const { error } = await sb.rpc('loyalty_attach', { p_cafe: business.id, p_order: o.id, p_card: c.id });
     if (error) { setErr(errText(error)); return; }
     setState(c);
   }
-  async function find() {
+  async function find(ph = phone) {
     setErr(''); setBusy(true);
-    const { data, error } = await sb.rpc('loyalty_find', { p_cafe: business.id, p_phone: phone });
+    const { data, error } = await sb.rpc('loyalty_find', { p_cafe: business.id, p_phone: ph });
     if (error) setErr(errText(error));
     else if ((data as Card).found === false) setState('ask');
     else await attach(data as Card);
@@ -55,10 +58,10 @@ function LoyaltyBox({ o }: { o: Order }) {
     setBusy(false);
   }
   if (typeof state === 'object') {
-    const msg = `أهلاً${state.name ? ` ${state.name}` : ''}\nهذه بطاقة الولاء الخاصة بك في ${business.name}: كل طلب = ختم، و${fmtNum(state.needed)} أختام = ${state.reward}.\nافتحها من هنا واحفظها:\n${cardUrl(business.slug, state.token)}`;
+    const msg = `أهلاً${state.name ? ` ${state.name}` : ''}\nهذه بطاقة الولاء الخاصة بك في ${business.name}: ${LW.rule}، و${fmtNum(state.needed)} ${LW.many} = ${state.reward}.\nافتحها من هنا واحفظها:\n${cardUrl(business.slug, state.token)}`;
     return (
       <div className="loy-box">
-        <p className="loy-linked"><b>{state.name || state.phone}</b> · {fmtNum(state.stamps)}/{fmtNum(state.needed)} ختم، ويحصل على ختم عند الدفع{state.ready ? ' · لديه مكافأة جاهزة' : ''}</p>
+        <p className="loy-linked"><b>{state.name || state.phone}</b> · {fmtNum(state.stamps)}/{fmtNum(state.needed)} {LW.one}، ويُضاف له {LW.one === 'ختم' ? 'ختم' : 'وردة'} عند الدفع{state.ready ? ' · لديه مكافأة جاهزة' : ''}</p>
         <a className="btn btn-sm" href={`https://wa.me/963${String(state.phone).slice(1)}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener"><Send size={14} /> أرسل له بطاقته عبر واتساب</a>
       </div>
     );
@@ -67,7 +70,9 @@ function LoyaltyBox({ o }: { o: Order }) {
     <div className="loy-box">
       <label className="field"><span>بطاقة الولاء (رقم جوال {'الزبون'}، اختياري)</span>
         <span className="row qty-row"><input className="input num" inputMode="tel" dir="ltr" maxLength={16} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09xxxxxxxx" />
-          <button className="btn btn-sm" type="button" disabled={busy || !phone.trim()} onClick={find}><Link2 size={14} /> ربط</button></span></label>
+          <button className="btn btn-sm" type="button" disabled={busy || !phone.trim()} onClick={() => find()}><Link2 size={14} /> ربط</button>
+          <button className="btn btn-sm" type="button" disabled={busy} onClick={() => setScan(true)}><Camera size={14} /> مسح</button></span></label>
+      {scan && <CardScanner onClose={() => setScan(false)} onPhone={(ph) => { setPhone(ph); find(ph); }} />}
       {state === 'ask' && <>
         <p className="muted small">ليست لديه بطاقة. هل ننشئ له واحدة؟</p>
         <span className="row qty-row"><input className="input" maxLength={40} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="اسم الزبون (اختياري)" aria-label="اسم الزبون" />
