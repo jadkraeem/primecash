@@ -553,3 +553,14 @@ table.data td.wrap { min-width: 140px; }
   .pos-jump span { min-width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--pill); background: var(--on-brand); color: var(--brand); font-size: 13px; }
   .pos { padding-bottom: 4px; }
 }
+
+/* إعدادات الطباعة وسجلها */
+.narrow { max-width: 780px; }
+.rc-design { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; padding: 18px; margin-bottom: 18px; align-items: start; }
+.rc-preview { display: grid; gap: 6px; justify-items: center; position: sticky; top: 80px; }
+.rc-preview-box { display: grid; justify-items: center; max-width: 100%; overflow: auto; }
+.receipt-frame { border: 0; background: #fff; border-radius: 6px; box-shadow: var(--shadow); max-width: 100%; }
+.rc-flags { display: grid; gap: 8px; }
+.steps { margin: 4px 0; padding-inline-start: 20px; display: grid; gap: 8px; font-size: 14px; }
+.steps .btn { margin-inline-start: 6px; }
+@media (max-width: 820px) { .rc-design { grid-template-columns: minmax(0, 1fr); } .rc-preview { position: static; } }

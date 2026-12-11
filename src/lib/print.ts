@@ -6,7 +6,7 @@
 // - بلا إيموجي في الورق: الأيقونة الوحيدة رسم خطي.
 // =========================================================
 import { sb, errText } from './supabase';
-import { fmtNum, fmtPrice } from './format';
+import { fmtNum, fmtPrice, parseNumber } from './format';
 import { fmtDT } from './dates';
 import { TZ } from './config';
 
@@ -29,8 +29,8 @@ export function cleanPaper(p: Partial<Paper> | null | undefined): Paper {
     const out = { ...PAPER_DEFAULT[k] };
     (Object.keys(LIMITS) as Array<keyof PaperKind>).forEach((f) => {
       const raw = src[f];
-      const v = Number(raw);
-      if (raw !== '' && raw !== null && raw !== undefined && Number.isFinite(v)) out[f] = Math.min(LIMITS[f][1], Math.max(LIMITS[f][0], Math.round(v)));
+      const v = typeof raw === 'number' ? raw : parseNumber(raw);
+      if (raw !== '' && raw !== null && raw !== undefined && v !== null && Number.isFinite(v)) out[f] = Math.min(LIMITS[f][1], Math.max(LIMITS[f][0], Math.round(v)));
     });
     return out;
   };
