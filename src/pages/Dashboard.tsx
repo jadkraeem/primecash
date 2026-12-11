@@ -7,7 +7,6 @@ import { Link } from 'react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BellRing, CircleAlert, ReceiptText, Share2, Trophy, Wallet, Plus } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
-import { PRIMEVIEW_APP } from '../lib/config';
 import { change, fmtDate, fmtNum, fmtPrice, fmtTime, short } from '../lib/format';
 import { useBusiness } from '../session/session';
 import type { BusinessProfile } from '../business/profiles';
@@ -117,8 +116,8 @@ export default function Dashboard() {
       </div>
 
       <div className="quick">
-        <a className="quick-item is-main" href={`${PRIMEVIEW_APP}orders.html?new=1`}><Plus size={20} />{profile.sale} جديد</a>
-        <a className="quick-item" href={`${PRIMEVIEW_APP}orders.html`}><ReceiptText size={20} />{profile.sales} الجارية ({fmtNum(d.live)})</a>
+        <Link className="quick-item is-main" to="/orders?new=1"><Plus size={20} />{profile.sale} جديد</Link>
+        <Link className="quick-item" to="/orders"><ReceiptText size={20} />{profile.sales} الجارية ({fmtNum(d.live)})</Link>
         <Link className="quick-item" to="/cash"><Wallet size={20} />{s ? 'الوردية والصندوق' : 'فتح وردية'}</Link>
         {d.approvals > 0 && <Link className="quick-item is-warn" to="/approvals"><BellRing size={20} />طلبات موافقة ({fmtNum(d.approvals)})</Link>}
         <Link className="quick-item" to="/items"><Trophy size={20} />تقرير الأصناف</Link>
@@ -182,7 +181,7 @@ export default function Dashboard() {
                   <span className={`badge ${Number(m.stock) <= 0 ? 'is-bad' : 'is-warn'}`}>{qtyText(m.stock, m.unit)} <small>(الحدّ {qtyText(m.min_stock, m.unit)})</small></span></li>
               ))}
             </ul>
-            <a className="btn btn-ghost btn-sm" href={`${PRIMEVIEW_APP}inventory.html`}>فتح المخزون</a>
+            <Link className="btn btn-ghost btn-sm" to="/inventory">فتح المخزون</Link>
           </section>
         )}
       </div>

@@ -1,86 +1,272 @@
 // =========================================================
-// الطباعة الحرارية (80 أو 58 ملم) بلا هوامش، من إطار مخفي معزول عن تنسيقات الصفحة.
-// - قياس الورق لكل جهاز (نفس إعداد تطبيق PrimeView: المفتاح pv-paper).
-// - كل ورقة تُسجَّل في «سجل الطباعة»: تُحفظ على الجهاز أولاً ثم تُرفع (نفس قائمة pv-print-log).
-// - طول الصفحة يُحسب بالضبط، لأن المتصفح يتجاهل «80mm auto».
+// الطباعة الحرارية (80 أو 58 ملم) بلا هوامش: ورقة المطبخ، فاتورة الزبون، تقرير الوردية، إيصال عام.
+// - قياس الورق لكل جهاز (المفتاح pv-paper، نفس تطبيق PrimeView)، وشكل الفاتورة للنشاط كله (print_settings).
+// - الورقة تُطبع من إطار مخفي معزول عن تنسيقات الصفحة، وطولها يُقاس بالضبط (المتصفح يتجاهل «80mm auto»).
+// - كل ورقة تُسجَّل في «سجل الطباعة»: تُحفظ على الجهاز أولاً ثم تُرفع (القائمة pv-print-log).
+// - بلا إيموجي في الورق: الأيقونة الوحيدة رسم خطي.
 // =========================================================
-import { sb } from './supabase';
+import { sb, errText } from './supabase';
 import { fmtNum, fmtPrice } from './format';
 import { fmtDT } from './dates';
+import { TZ } from './config';
 
 const store = {
   get<T>(k: string, d: T): T { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return (v ?? d) as T; } catch { return d; } },
   set(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
 };
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const fmtT = (ts: string | number | Date) => new Intl.DateTimeFormat('ar-SY-u-nu-latn', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
 
-// ---------- قياس الورق ----------
-interface PaperKind { font: number; min: number; extra: number }
-interface Paper { width: 58 | 80; kitchen: PaperKind; invoice: PaperKind }
-const PAPER_DEFAULT: Paper = { width: 80, kitchen: { font: 120, min: 81, extra: 2 }, invoice: { font: 100, min: 81, extra: 4 } };
-const LIMITS: Record<keyof PaperKind, [number, number]> = { font: [70, 150], min: [59, 300], extra: [0, 40] };
-function getPaper(): Paper {
-  const p = store.get<Partial<Paper> | null>('pv-paper', null);
+// ---------- قياس الورق (لكل جهاز) ----------
+export interface PaperKind { font: number; min: number; extra: number }
+export interface Paper { width: 58 | 80; kitchen: PaperKind; invoice: PaperKind }
+const PAPER_KEY = 'pv-paper';
+export const PAPER_DEFAULT: Paper = { width: 80, kitchen: { font: 120, min: 81, extra: 2 }, invoice: { font: 100, min: 81, extra: 4 } };
+export const LIMITS: Record<keyof PaperKind, [number, number]> = { font: [70, 150], min: [59, 300], extra: [0, 40] };
+export function cleanPaper(p: Partial<Paper> | null | undefined): Paper {
   const kind = (k: 'kitchen' | 'invoice'): PaperKind => {
-    const src = (p?.[k] || {}) as Partial<PaperKind>;
+    const src = (p?.[k] || {}) as Partial<Record<keyof PaperKind, unknown>>;
     const out = { ...PAPER_DEFAULT[k] };
     (Object.keys(LIMITS) as Array<keyof PaperKind>).forEach((f) => {
-      const v = Number(src[f]);
-      if (Number.isFinite(v)) out[f] = Math.min(LIMITS[f][1], Math.max(LIMITS[f][0], Math.round(v)));
+      const raw = src[f];
+      const v = Number(raw);
+      if (raw !== '' && raw !== null && raw !== undefined && Number.isFinite(v)) out[f] = Math.min(LIMITS[f][1], Math.max(LIMITS[f][0], Math.round(v)));
     });
     return out;
   };
   return { width: Number(p?.width) === 58 ? 58 : 80, kitchen: kind('kitchen'), invoice: kind('invoice') };
 }
+export const getPaper = () => cleanPaper(store.get<Partial<Paper> | null>(PAPER_KEY, null));
+export const setPaper = (p: Paper) => store.set(PAPER_KEY, cleanPaper(p));
 
-// ---------- اسم النشاط على الورقة ----------
-let cafeName: { id: string; name: string } | null = null;
-async function nameOf(cafeId: string) {
-  if (cafeName?.id === cafeId) return cafeName.name;
-  const { data } = await sb.rpc('print_settings', { p_cafe: cafeId });
-  cafeName = { id: cafeId, name: (data as { cafe?: string } | null)?.cafe || '' };
-  return cafeName.name;
+// ---------- الطباعة التلقائية لورقة المطبخ (لكل جهاز، متوقفة افتراضياً) ----------
+const AUTO_KEY = 'pv-autoprint';
+export const autoPrintOn = () => store.get<boolean>(AUTO_KEY, false) === true;
+export const setAutoPrint = (on: boolean) => store.set(AUTO_KEY, !!on);
+
+// ---------- شكل الفاتورة (للنشاط كله) ----------
+export const RECEIPT_STYLES = { classic: 'الكلاسيكي', lines: 'خطوط عريضة', boxed: 'إطارات', simple: 'بسيط' } as const;
+export interface ReceiptDesign {
+  style: keyof typeof RECEIPT_STYLES; title: string; titleSize: 'normal' | 'big'; header: string; address: string; phone: string;
+  footer: string; footer2: string; cup: boolean; price: boolean; count: boolean; totalDark: boolean;
+}
+export const RECEIPT_DEFAULT: ReceiptDesign = {
+  style: 'classic', title: '', titleSize: 'normal', header: '', address: '', phone: '',
+  footer: 'شكراً لزيارتكم', footer2: '', cup: true, price: true, count: true, totalDark: false,
+};
+export const RECEIPT_MAX = { title: 40, header: 120, address: 120, phone: 40, footer: 200, footer2: 200 } as const;
+export function receiptDesign(raw: unknown): ReceiptDesign {
+  const r = (raw || {}) as Record<string, unknown>;
+  const d = { ...RECEIPT_DEFAULT } as Record<string, unknown>;
+  Object.keys(d).forEach((k) => { if (typeof r[k] === typeof d[k]) d[k] = r[k]; });
+  (Object.keys(RECEIPT_MAX) as Array<keyof typeof RECEIPT_MAX>).forEach((k) => { d[k] = String(d[k]).slice(0, RECEIPT_MAX[k]); });
+  if (!(String(d.style) in RECEIPT_STYLES)) d.style = 'classic';
+  if (d.titleSize !== 'big') d.titleSize = 'normal';
+  return d as unknown as ReceiptDesign;
 }
 
-// ---------- الأنماط ----------
+export interface PrintSettings { cafeId: string; cafe: string; role: string; receipt: ReceiptDesign }
+let settings: PrintSettings | null = null;
+export async function loadPrintSettings(cafeId: string, force = false): Promise<PrintSettings> {
+  if (settings && !force && settings.cafeId === cafeId) return settings;
+  const { data, error } = await sb.rpc('print_settings', { p_cafe: cafeId });
+  if (error) throw error;
+  const d = data as { cafe: string; role: string; receipt: unknown };
+  settings = { cafeId, cafe: d.cafe, role: d.role, receipt: receiptDesign(d.receipt) };
+  return settings;
+}
+
+// ---------- القوالب ----------
+export interface PrintLine { name: string; price: number; qty: number; note?: string | null }
+export interface PrintOrder {
+  id?: number; no: number | string; kind: string; table?: number | null; table_label?: string | null;
+  name?: string | null; phone?: string | null; note?: string | null; created_at?: string; total: number;
+  paid?: boolean; pay_method?: string | null; got?: number | null; change?: number | null; copy?: boolean;
+  ticket_at?: string | null; printed_at?: string | null; lines: PrintLine[];
+}
+const PAY: Record<string, string> = { cash: 'نقداً', card: 'بطاقة', transfer: 'تحويل' };
+const CUP = '<svg viewBox="0 0 24 24"><path d="M10 2v2M14 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1M6 2v2"/></svg>';
+const textLines = (t: string, cls: string) => String(t || '').split('\n').map((x) => x.trim()).filter(Boolean).map((x) => `<div class="${cls}">${esc(x)}</div>`).join('');
+export const tableText = (no: number | null | undefined, label?: string | null) => `طاولة ${no ?? ''}${label ? ` — ${label}` : ''}`;
+/** مكان الطلب بلا رموز */
+export function placeText(o: Pick<PrintOrder, 'kind' | 'table' | 'table_label' | 'name'>) {
+  if (o.kind === 'table') return tableText(o.table, o.table_label);
+  if (o.kind === 'takeaway') return `سفري${o.name ? ` · ${o.name}` : ''}`;
+  return `كاونتر${o.name ? ` · ${o.name}` : ''}`;
+}
+/** نفس الصنف بنفس السعر في سطر واحد، والملاحظات المختلفة تحته */
+function groupLines(list: PrintLine[]) {
+  const map = new Map<string, PrintLine & { notes: string[] }>();
+  (list || []).forEach((l) => {
+    const key = `${l.name}|${l.price}`;
+    const g = map.get(key);
+    if (!g) { map.set(key, { ...l, qty: Number(l.qty), notes: l.note ? [l.note] : [] }); return; }
+    g.qty += Number(l.qty);
+    if (l.note && !g.notes.includes(l.note)) g.notes.push(l.note);
+  });
+  return [...map.values()].map((g) => ({ ...g, note: g.notes.join(' · ') }));
+}
+
+/** فاتورة الزبون (got/change إن كان الدفع نقداً مع حساب الباقي) */
+export function receiptTpl(o: PrintOrder, s: Pick<PrintSettings, 'cafe' | 'receipt'> | null = settings) {
+  const d = receiptDesign(s?.receipt);
+  const g = groupLines(o.lines);
+  const count = (o.lines || []).reduce((a, l) => a + Number(l.qty), 0);
+  return `<div class="receipt st-${d.style}${d.totalDark ? ' total-dark' : ''}">
+    <h1 class="${d.titleSize === 'big' ? 'huge' : ''}">${d.cup ? `<span class="cup">${CUP}</span> ` : ''}${esc(d.title || s?.cafe || '')}</h1>
+    ${d.address ? `<div class="center small">${esc(d.address)}</div>` : ''}
+    ${d.phone ? `<div class="center small" dir="ltr">${esc(d.phone)}</div>` : ''}
+    ${textLines(d.header, 'center head-note')}
+    <div class="big place">${esc(placeText(o))}</div>
+    <div class="center small">فاتورة #${esc(o.no)} · ${esc(fmtDT(o.created_at || Date.now()))}</div>
+    ${o.phone ? `<div class="center small" dir="ltr">${esc(o.phone)}</div>` : ''}
+    <hr>
+    <table class="items">
+      <thead><tr><th>الصنف</th>${d.price ? '<th>السعر</th>' : ''}<th>العدد</th><th>الإجمالي</th></tr></thead>
+      <tbody>${g.map((l) => `<tr><td>${esc(l.name)}${l.note ? `<div class="note">ملاحظة: ${esc(l.note)}</div>` : ''}</td>
+        ${d.price ? `<td class="n">${esc(fmtNum(l.price))}</td>` : ''}<td class="n">${esc(fmtNum(l.qty))}</td><td class="n">${esc(fmtNum(l.price * l.qty))}</td></tr>`).join('')}</tbody>
+    </table>
+    <hr>
+    ${d.count ? `<div class="line"><span>عدد القطع</span><span>${esc(fmtNum(count))}</span></div>` : ''}
+    <div class="line total"><span>إجمالي الفاتورة</span><span>${esc(fmtPrice(o.total))}</span></div>
+    ${o.paid && o.pay_method ? `<div class="line"><span>الدفع</span><span>${esc(PAY[o.pay_method] || o.pay_method)}</span></div>
+      ${o.pay_method === 'cash' && o.got != null ? `<div class="line"><span>المستلم</span><span>${esc(fmtPrice(o.got))}</span></div>
+        <div class="line"><span>الباقي</span><span>${esc(fmtPrice(o.change ?? 0))}</span></div>` : ''}`
+    : '<div class="line"><span>الحالة</span><span>غير مدفوع</span></div>'}
+    ${o.copy ? '<div class="center small copy">نسخة</div>' : ''}
+    ${d.footer.trim() || d.footer2.trim() ? `<div class="end">${textLines(d.footer, 'thanks')}${textLines(d.footer2, 'small')}</div>` : ''}
+  </div>`;
+}
+
+/** ورقة المطبخ: المكان والأصناف والملاحظات، بلا أسعار */
+export function kitchenTpl(o: PrintOrder) {
+  return `<div class="ticket">
+    <div class="big">${esc(placeText(o))}</div>
+    <div class="center small">ورقة المطبخ · طلب #${esc(o.no)} · ${esc(fmtT(o.created_at || Date.now()))}${o.copy ? ' · نسخة' : ''}</div>
+    <hr>
+    ${(o.lines || []).map((l) => `<div class="item">${esc(fmtNum(l.qty))}× ${esc(l.name)}${l.note ? `<div class="note">ملاحظة: ${esc(l.note)}</div>` : ''}</div>`).join('')}
+    ${o.note ? `<hr><div class="note">ملاحظة الطلب: ${esc(o.note)}</div>` : ''}
+  </div>`;
+}
+
+export interface ShiftDoc {
+  id: number; opened_at: string; opened_by: string | null; closed_at?: string | null; closed_by?: string | null;
+  opening_cash: number; cash: number; card: number; transfer: number; sales: number; orders?: number;
+  drawer_expenses: number; expected_cash: number; counted_cash?: number | null; diff?: number | null; note?: string | null; copy?: boolean;
+}
+const SHIFT_KEYS: Array<keyof ShiftDoc> = ['id', 'opened_at', 'opened_by', 'closed_at', 'closed_by', 'opening_cash', 'cash', 'card', 'transfer', 'sales', 'orders', 'drawer_expenses', 'expected_cash', 'counted_cash', 'diff', 'note'];
+export function shiftTpl(sh: ShiftDoc, name = settings?.cafe || '') {
+  const row = (l: string, v: string) => `<div class="line"><span>${l}</span><span>${v}</span></div>`;
+  const p = (n: number | null | undefined) => esc(fmtPrice(n ?? 0));
+  return `<div class="receipt"><h1>${esc(name)}</h1><div class="big">تقرير وردية</div>
+    ${row('الفتح', esc(fmtDT(sh.opened_at)))}${row('فتحها', esc(sh.opened_by || '—'))}
+    ${row('الإغلاق', sh.closed_at ? esc(fmtDT(sh.closed_at)) : '—')}${row('أغلقها', esc(sh.closed_by || '—'))}<hr>
+    ${row('رصيد البداية', p(sh.opening_cash))}${row('مبيعات نقدية', p(sh.cash))}${row('بطاقة', p(sh.card))}${row('تحويل', p(sh.transfer))}
+    ${row('مجموع المبيعات', p(sh.sales))}${row('عدد الطلبات', esc(fmtNum(sh.orders ?? 0)))}${row('مصاريف من الدرج', p(sh.drawer_expenses))}<hr>
+    ${row('المتوقع في الدرج', p(sh.expected_cash))}${row('المعدود', sh.counted_cash != null ? p(sh.counted_cash) : '—')}
+    <div class="line total"><span>الفرق</span><span>${sh.diff != null ? `${sh.diff > 0 ? '+' : sh.diff < 0 ? '−' : ''}${p(Math.abs(sh.diff))}` : '—'}</span></div>
+    ${sh.note ? `<p class="small">ملاحظة: ${esc(sh.note)}</p>` : ''}
+    ${sh.copy ? '<div class="center small copy">نسخة</div>' : ''}</div>`;
+}
+
+/** إيصال عام (قسط، تسديد دَين، عربون…) */
+export interface ReceiptDoc {
+  title: string; no: string; at: string; lines: Array<[string, string]>; total: [string, number];
+  after?: Array<[string, string]>; note?: string; by?: string | null; copy?: boolean;
+}
+export function docTpl(d: ReceiptDoc, name = settings?.cafe || '') {
+  const row = (l: string, v: string) => `<div class="line"><span>${esc(l)}</span><span>${esc(v)}</span></div>`;
+  return `<div class="receipt"><h1>${esc(name)}</h1><div class="big">${esc(d.title)}</div>
+    ${row('رقم الإيصال', d.no)}${row('التاريخ', fmtDT(d.at))}${d.by ? row('المستلم', d.by) : ''}<hr>
+    ${(d.lines || []).map(([l, v]) => row(l, v)).join('')}
+    <div class="line total"><span>${esc(d.total?.[0])}</span><span>${esc(fmtPrice(d.total?.[1]))}</span></div>
+    ${d.after?.length ? `<hr>${d.after.map(([l, v]) => row(l, v)).join('')}` : ''}
+    ${d.note ? `<p class="small">ملاحظة: ${esc(d.note)}</p>` : ''}
+    <div class="center small" style="margin-top:3mm">التوقيع: ..................</div>
+    ${d.copy ? '<div class="center small copy">نسخة</div>' : ''}</div>`;
+}
+
+// ---------- بناء الورقة ----------
 const css = (body: number, k: number) => {
   const px = (n: number) => `${Math.round(n * k * 10) / 1000}px`;
   return `* { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { background: #fff; color: #000; }
   body { width: ${body}mm; margin: 0 auto; padding: 1mm 0; display: flow-root; font-family: Tahoma, Arial, sans-serif; font-size: ${px(14)}; line-height: 1.5; overflow-wrap: anywhere; }
+  svg { width: 1em; height: 1em; vertical-align: -.15em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   h1 { font-size: ${px(24)}; text-align: center; }
-  .small { font-size: ${px(12)}; } .center { text-align: center; }
+  .center { text-align: center; } .small { font-size: ${px(12)}; }
   .big { text-align: center; font-size: ${px(22)}; font-weight: bold; }
   .copy { font-weight: bold; margin-top: 1mm; }
   hr { border: 0; border-top: 1px dashed #000; margin: 2mm 0; }
   .line { display: flex; justify-content: space-between; gap: 3mm; padding: .6mm 0; }
   .line span:last-child { white-space: nowrap; }
-  .total { font-size: ${px(19)}; font-weight: bold; }`;
+  .note { font-size: ${px(13)}; padding-inline-start: 4mm; }
+  .total { font-size: ${px(19)}; font-weight: bold; }
+  .items { width: 100%; border-collapse: collapse; }
+  .items th { font-size: ${px(12)}; font-weight: bold; border-bottom: 1px solid #000; padding: .4mm .8mm; text-align: center; }
+  .items th:first-child, .items td:first-child { text-align: start; padding-inline-start: 0; }
+  .items td { padding: .8mm .8mm; vertical-align: top; border-bottom: 1px dotted #000; }
+  .items td.n { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .items td.n:last-child { font-weight: bold; padding-inline-end: 0; }
+  .items tr:last-child td { border-bottom: 0; }
+  .items .note { padding-inline-start: 0; }
+  .ticket { line-height: 1.35; } .ticket hr { margin: 1mm 0; }
+  .ticket .item { font-size: ${px(17)}; font-weight: bold; padding: .4mm 0; }
+  .ticket .note { font-size: ${px(14)}; }
+  .end { text-align: center; margin-top: 3mm; padding-top: 2mm; border-top: 1px dashed #000; }
+  .receipt h1.huge { font-size: ${px(31)}; line-height: 1.3; }
+  .head-note { font-size: ${px(13)}; font-weight: bold; margin-top: 1mm; }
+  .thanks { font-weight: bold; }
+  .st-lines hr { border-top: 2px solid #000; } .st-lines .items th { border-bottom: 2px solid #000; }
+  .st-lines .items td { border-bottom: 1px solid #000; } .st-lines .items tr:last-child td { border-bottom: 0; } .st-lines .end { border-top: 2px solid #000; }
+  .st-boxed .place { border: 2px solid #000; border-radius: 2mm; padding: .8mm; margin: 1.5mm 0 1mm; }
+  .st-boxed .total { border: 2px solid #000; border-radius: 2mm; padding: 1.2mm 1.5mm; margin: 1mm 0; }
+  .st-boxed .end { border: 1px solid #000; border-radius: 2mm; padding: 1.5mm; }
+  .st-simple hr { border-top: 0; margin: 1.5mm 0; } .st-simple .items th { border-bottom: 1px solid #000; }
+  .st-simple .items td { border-bottom: 0; } .st-simple .end { border-top: 0; }
+  .total-dark .total { background: #000; color: #fff; padding: 1.2mm 1.5mm; border-radius: 1.5mm; margin: 1mm 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }`;
 };
 
-function build(tpl: string, paper: Paper) {
-  document.getElementById('pc-print-frame')?.remove();
+function build(tpl: string, paper: Paper, id: string, host?: HTMLElement) {
+  document.getElementById(id)?.remove();
   const frame = document.createElement('iframe');
-  frame.id = 'pc-print-frame';
+  frame.id = id;
   frame.tabIndex = -1;
-  frame.setAttribute('aria-hidden', 'true');
-  frame.style.cssText = `position:fixed;inset-inline-start:-10000px;top:0;width:${paper.width}mm;height:10px;border:0;visibility:hidden`;
-  document.body.appendChild(frame);
+  if (host) {
+    frame.title = 'معاينة الورقة';
+    frame.className = 'receipt-frame';
+    frame.style.width = `${paper.width}mm`;
+    host.replaceChildren(frame);
+  } else {
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.cssText = `position:fixed;inset-inline-start:-10000px;top:0;width:${paper.width}mm;height:10px;border:0;visibility:hidden`;
+    document.body.appendChild(frame);
+  }
   const doc = frame.contentDocument!;
   doc.open();
   doc.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>طباعة</title></head><body></body></html>');
   doc.close();
-  doc.body.innerHTML = tpl;   // القالب مبني بـ esc
-  const set = paper.invoice;
+  doc.body.innerHTML = tpl;   // القوالب كلها مبنية بـ esc
+  const set = paper[doc.body.querySelector('.ticket') ? 'kitchen' : 'invoice'];
   const style = doc.createElement('style');
   style.textContent = css(paper.width === 58 ? 48 : 72, set.font);
   doc.head.appendChild(style);
-  // الورقة أطول من عرضها دائماً، وإلا تقلبها الطابعة بالعرض
+  // الورقة أطول من عرضها دائماً، وإلا تقلبها الطابعة بالعرض وتصغّر الكتابة
   const height = Math.max(set.min, paper.width + 1, Math.ceil(doc.body.getBoundingClientRect().height * 25.4 / 96) + set.extra);
   const page = doc.createElement('style');
   page.textContent = `@page { size: ${paper.width}mm ${height}mm; margin: 0; }`;
   doc.head.appendChild(page);
-  return frame;
+  return { frame, height };
+}
+/** معاينة داخل عنصر في الصفحة */
+export function previewThermal(tpl: string, paper: Paper, host: HTMLElement) {
+  const { frame } = build(tpl, paper, `pc-preview-${host.dataset.previewId || 'x'}`, host);
+  frame.style.height = `${Math.ceil(frame.contentDocument!.body.getBoundingClientRect().height) + 12}px`;
+}
+export function measureThermal(tpl: string, paper: Paper) {
+  const { frame, height } = build(tpl, paper, 'pc-measure');
+  frame.remove();
+  return height;
 }
 
 const queue: string[] = [];
@@ -89,22 +275,25 @@ function next() {
   const tpl = queue.shift();
   if (!tpl) { printing = false; return; }
   printing = true;
-  const frame = build(tpl, getPaper());
+  const { frame } = build(tpl, getPaper(), 'pc-print-frame');
   setTimeout(() => {
     try { frame.contentWindow?.focus(); frame.contentWindow?.print(); } finally { setTimeout(next, 700); }
   }, 150);
 }
-/** كل ورقة تنتظر التي قبلها */
-function printThermal(tpl: string) { queue.push(tpl); if (!printing) next(); }
+/** كل ورقة تنتظر التي قبلها، كي لا تضيع ورقة المطبخ عندما تأتي معها فاتورة */
+export function printThermal(tpl: string) { queue.push(tpl); if (!printing) next(); }
 
 // ---------- سجل الطباعة ----------
 const LOG_KEY = 'pv-print-log';
-interface LogEntry { ref: string; by: string | null; cafe: string; kind: string; order: number | null; doc_no: string; total: number | null; snap: unknown; at: string; tries?: number }
+export type LogKind = 'invoice' | 'kitchen' | 'shift';
+interface LogEntry { ref: string; by: string | null; cafe: string; kind: LogKind; order: number | null; doc_no: string; total: number | null; snap: unknown; at: string; tries?: number }
 const readQ = () => { const q = store.get<LogEntry[]>(LOG_KEY, []); return Array.isArray(q) ? q : []; };
 const writeQ = (q: LogEntry[]) => store.set(LOG_KEY, q.slice(-300));
+/** عدد الأوراق التي لم تُرفع بعد إلى السجل */
+export const pendingLog = () => readQ().length;
 let sending = false;
 
-async function flush() {
+export async function flushPrintLog() {
   if (sending) return;
   const { data } = await sb.auth.getSession();
   const me = data.session?.user?.id;
@@ -116,86 +305,77 @@ async function flush() {
       const { error } = await sb.rpc('log_print', { p_cafe: e.cafe, p_ref: e.ref, p_kind: e.kind, p_order: e.order, p_doc_no: e.doc_no, p_total: e.total, p_snapshot: e.snap, p_at: e.at });
       if (!error) { writeQ(readQ().filter((x) => x.ref !== e.ref)); continue; }
       if (!navigator.onLine || /fetch|network|JWT|Gateway|Unavailable/i.test(error.message || '') || ['PGRST301', 'PGRST303'].includes(error.code)) break;
-      const tries = (e.tries || 0) + 1;
+      const tries = (e.tries || 0) + 1;   // خطأ في البيانات نفسها: بضع محاولات ثم تُترك
       writeQ(readQ().flatMap((x) => (x.ref !== e.ref ? [x] : tries < 10 ? [{ ...x, tries }] : [])));
     }
   } catch { /* تُعاد لاحقاً */ } finally { sending = false; }
 }
 if (typeof window !== 'undefined') {
-  window.addEventListener('online', () => { flush(); });
-  setInterval(() => { if (readQ().length) flush(); }, 30000);
+  window.addEventListener('online', () => { flushPrintLog(); });
+  setInterval(() => { if (readQ().length) flushPrintLog(); }, 30000);
+  setTimeout(() => { if (readQ().length) flushPrintLog(); }, 3000);
 }
-
-// ---------- تقرير الوردية ----------
-export interface ShiftDoc {
-  id: number; opened_at: string; opened_by: string | null; closed_at?: string | null; closed_by?: string | null;
-  opening_cash: number; cash: number; card: number; transfer: number; sales: number; orders?: number;
-  drawer_expenses: number; expected_cash: number; counted_cash?: number | null; diff?: number | null; note?: string | null;
-}
-const SHIFT_KEYS: Array<keyof ShiftDoc> = ['id', 'opened_at', 'opened_by', 'closed_at', 'closed_by', 'opening_cash', 'cash', 'card', 'transfer', 'sales', 'orders', 'drawer_expenses', 'expected_cash', 'counted_cash', 'diff', 'note'];
-
-function shiftTpl(sh: ShiftDoc, name: string) {
-  const row = (l: string, v: string) => `<div class="line"><span>${l}</span><span>${v}</span></div>`;
-  const p = (n: number | null | undefined) => esc(fmtPrice(n ?? 0));
-  return `<h1>${esc(name)}</h1><div class="big">تقرير وردية</div>
-    ${row('الفتح', esc(fmtDT(sh.opened_at)))}${row('فتحها', esc(sh.opened_by || '—'))}
-    ${row('الإغلاق', sh.closed_at ? esc(fmtDT(sh.closed_at)) : '—')}${row('أغلقها', esc(sh.closed_by || '—'))}<hr>
-    ${row('رصيد البداية', p(sh.opening_cash))}${row('مبيعات نقدية', p(sh.cash))}${row('بطاقة', p(sh.card))}${row('تحويل', p(sh.transfer))}
-    ${row('مجموع المبيعات', p(sh.sales))}${row('عدد الطلبات', esc(fmtNum(sh.orders ?? 0)))}${row('مصاريف من الدرج', p(sh.drawer_expenses))}<hr>
-    ${row('المتوقع في الدرج', p(sh.expected_cash))}${row('المعدود', sh.counted_cash != null ? p(sh.counted_cash) : '—')}
-    <div class="line total"><span>الفرق</span><span>${sh.diff != null ? `${sh.diff > 0 ? '+' : sh.diff < 0 ? '−' : ''}${p(Math.abs(sh.diff))}` : '—'}</span></div>
-    ${sh.note ? `<p class="small">ملاحظة: ${esc(sh.note)}</p>` : ''}
-    <div class="center small" style="margin-top:2mm">برايم كاش · PrimeCash</div>`;
-}
-
-export async function printShift(cafeId: string, sh: ShiftDoc) {
-  let name = '';
-  try { name = await nameOf(cafeId); } catch { /* تُطبع دون الاسم */ }
-  printThermal(shiftTpl(sh, name));
+const slimOrder = (o: PrintOrder) => ({
+  no: o.no, kind: o.kind, table: o.table ?? null, table_label: o.table_label ?? null, name: o.name ?? '', phone: o.phone || '', note: o.note || '', created_at: o.created_at,
+  total: o.total, paid: !!o.paid, pay_method: o.pay_method || null, got: o.got ?? null, change: o.change ?? null,
+  lines: (o.lines || []).map((l) => ({ name: l.name, price: l.price, qty: l.qty, note: l.note || '' })),
+});
+async function logPrint(cafeId: string, kind: LogKind, entry: Pick<LogEntry, 'order' | 'doc_no' | 'total' | 'snap'>) {
   try {
     const { data } = await sb.auth.getSession();
-    writeQ([...readQ(), {
-      ref: crypto.randomUUID(), by: data.session?.user?.id || null, cafe: cafeId, kind: 'shift', order: null,
-      doc_no: `وردية ${sh.id}`.slice(0, 40), total: sh.sales ?? null,
-      snap: Object.fromEntries(SHIFT_KEYS.map((k) => [k, sh[k] ?? null])), at: new Date().toISOString(),
-    }]);
+    writeQ([...readQ(), { ref: crypto.randomUUID(), by: data.session?.user?.id || null, cafe: cafeId, kind, at: new Date().toISOString(), ...entry, doc_no: entry.doc_no.slice(0, 40) }]);
   } catch { return; }
-  flush();
+  flushPrintLog();
 }
+const orderLog = (o: PrintOrder) => ({ order: typeof o.id === 'number' ? o.id : null, doc_no: String(o.no ?? ''), total: o.total ?? null, snap: slimOrder(o) });
 
-// ---------- إيصال عام (قسط، تسديد دَين، عربون…) ----------
-export interface ReceiptDoc {
-  title: string;
-  /** رقم الإيصال كما يُطبع ويُحفظ في السجل */
-  no: string;
-  at: string;
-  lines: Array<[string, string]>;
-  total: [string, number];
-  after?: Array<[string, string]>;
-  note?: string;
-  by?: string | null;
+// ---------- الأوامر الجاهزة للشاشات ----------
+/** ورقة المطبخ: تُطبع وتُعلَّم على الطلب (كي لا تُطبع تلقائياً مرة ثانية). تُرجع الطلب المحدّث أو null */
+export async function printKitchen<T extends PrintOrder>(cafeId: string, o: T, { mark = true } = {}): Promise<T | null> {
+  printThermal(kitchenTpl(o));
+  logPrint(cafeId, 'kitchen', orderLog(o));
+  if (!mark || o.ticket_at || typeof o.id !== 'number') return null;
+  const { data, error } = await sb.rpc('order_mark_ticket', { p_cafe: cafeId, p_id: o.id });
+  if (error) throw new Error(errText(error));
+  return data as T;
 }
-function receiptTpl(d: ReceiptDoc, name: string) {
-  const row = (l: string, v: string) => `<div class="line"><span>${esc(l)}</span><span>${esc(v)}</span></div>`;
-  return `<h1>${esc(name)}</h1><div class="big">${esc(d.title)}</div>
-    ${row('رقم الإيصال', d.no)}${row('التاريخ', fmtDT(d.at))}${d.by ? row('المستلم', d.by) : ''}<hr>
-    ${d.lines.map(([l, v]) => row(l, v)).join('')}
-    <div class="line total"><span>${esc(d.total[0])}</span><span>${esc(fmtPrice(d.total[1]))}</span></div>
-    ${d.after?.length ? `<hr>${d.after.map(([l, v]) => row(l, v)).join('')}` : ''}
-    ${d.note ? `<p class="small">ملاحظة: ${esc(d.note)}</p>` : ''}
-    <div class="center small" style="margin-top:3mm">التوقيع: ..................</div>
-    <div class="center small" style="margin-top:2mm">برايم كاش · PrimeCash</div>`;
+/** فاتورة الزبون: تُعلَّم على الطلب ثم تُطبع. o قد يحمل got/change */
+export async function printInvoice<T extends PrintOrder>(cafeId: string, o: T): Promise<T> {
+  await loadPrintSettings(cafeId);
+  const { data, error } = await sb.rpc('order_mark_printed', { p_cafe: cafeId, p_id: o.id });
+  if (error) throw new Error(errText(error));
+  const doc = { ...(data as T), got: o.got ?? null, change: o.change ?? null };
+  printThermal(receiptTpl(doc));
+  logPrint(cafeId, 'invoice', orderLog(doc));
+  return data as T;
+}
+export async function printShift(cafeId: string, sh: ShiftDoc) {
+  try { await loadPrintSettings(cafeId); } catch { /* تُطبع دون الاسم */ }
+  printThermal(shiftTpl(sh));
+  logPrint(cafeId, 'shift', { order: null, doc_no: `وردية ${sh.id}`, total: sh.sales ?? null, snap: Object.fromEntries(SHIFT_KEYS.map((k) => [k, sh[k] ?? null])) });
 }
 export async function printReceipt(cafeId: string, d: ReceiptDoc) {
-  let name = '';
-  try { name = await nameOf(cafeId); } catch { /* تُطبع دون الاسم */ }
-  printThermal(receiptTpl(d, name));
-  try {
-    const { data } = await sb.auth.getSession();
-    writeQ([...readQ(), {
-      ref: crypto.randomUUID(), by: data.session?.user?.id || null, cafe: cafeId, kind: 'invoice', order: null,
-      doc_no: `${d.title} ${d.no}`.slice(0, 40), total: d.total[1], snap: d, at: new Date().toISOString(),
-    }]);
-  } catch { return; }
-  flush();
+  try { await loadPrintSettings(cafeId); } catch { /* تُطبع دون الاسم */ }
+  printThermal(docTpl(d));
+  logPrint(cafeId, 'invoice', { order: null, doc_no: `${d.title} ${d.no}`, total: d.total[1], snap: { ...d, doc: true } });
 }
+
+// ---------- سجل الطباعة: إعادة الطباعة والمعاينة ----------
+export interface LogRow { id: number; kind: LogKind; order_id: number | null; doc_no: string; total: number | null; snapshot: Record<string, unknown>; at: string; by: string | null }
+export function tplOf(row: Pick<LogRow, 'kind' | 'snapshot'>, copy = false) {
+  const s = { ...row.snapshot, copy } as Record<string, unknown>;
+  if (row.kind === 'shift') return shiftTpl(s as unknown as ShiftDoc);
+  if (row.kind === 'kitchen') return kitchenTpl(s as unknown as PrintOrder);
+  return s.doc || s.title ? docTpl(s as unknown as ReceiptDoc) : receiptTpl(s as unknown as PrintOrder);
+}
+/** إعادة طباعة ورقة من السجل (تُكتب عليها «نسخة» وتُسجَّل نسخة جديدة) */
+export async function reprint(cafeId: string, row: LogRow) {
+  try { await loadPrintSettings(cafeId); } catch { /* تجاهل */ }
+  printThermal(tplOf(row, true));
+  logPrint(cafeId, row.kind, { order: row.order_id, doc_no: row.doc_no, total: row.total, snap: row.snapshot });
+}
+/** طلب تجربة (لا يُحفظ) */
+export const sampleOrder = (): PrintOrder => ({
+  no: 'تجربة', kind: 'table', table: 5, created_at: new Date().toISOString(), total: 23000, paid: true, pay_method: 'cash', got: 25000, change: 2000,
+  lines: [{ name: 'قهوة تركية', price: 6000, qty: 2, note: 'بلا سكر' }, { name: 'كرواسان', price: 11000, qty: 1, note: '' }],
+});

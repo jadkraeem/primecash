@@ -36,8 +36,8 @@ const BOSS: Role[] = ['owner', 'manager'];
 
 export const TOOLS: Tool[] = [
   { id: 'dashboard', group: 'sell', icon: LayoutDashboard, label: () => 'نظرة عامة', module: 'accounting', roles: BOSS, path: '/' },
-  { id: 'orders', group: 'sell', icon: ReceiptText, label: (p) => `${p.sales} والبيع`, module: 'orders', roles: STAFF, classic: 'orders.html' },
-  { id: 'kitchen', group: 'sell', icon: ChefHat, label: () => 'شاشة المطبخ', module: 'kitchen', roles: ALL, dineIn: true, classic: 'kitchen.html' },
+  { id: 'orders', group: 'sell', icon: ReceiptText, label: (p) => `${p.sales} والبيع`, module: 'orders', roles: STAFF, path: '/orders' },
+  { id: 'kitchen', group: 'sell', icon: ChefHat, label: () => 'شاشة المطبخ', module: 'kitchen', roles: ALL, dineIn: true, path: '/kitchen' },
   { id: 'preorders', group: 'sell', icon: CalendarClock, label: () => 'الطلبات المسبقة والتوصيل', module: 'preorders', roles: STAFF, path: '/preorders' },
   { id: 'loyalty', group: 'sell', icon: Ticket, label: () => 'بطاقة الولاء', module: 'loyalty', roles: STAFF, classic: 'loyalty.html' },
   { id: 'promo', group: 'sell', icon: BadgePercent, label: () => 'العروض والفعاليات', module: 'menu', roles: STAFF, classic: 'promo.html' },

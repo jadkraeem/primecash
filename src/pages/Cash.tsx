@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { CircleAlert, Lock, Pencil, Play, Plus, Printer, Trash2, Hourglass } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
-import { PRIMEVIEW_APP } from '../lib/config';
+import { Link } from 'react-router';
 import { fmtNum, fmtPrice, fmtTime, parseNumber } from '../lib/format';
 import { dayOf, fmtWhen } from '../lib/dates';
 import { useCafeChanges } from '../lib/live';
@@ -201,7 +201,7 @@ export default function Cash() {
         </section>
       ) : (
         <>
-          {cur.unpaid > 0 && <p className="banner is-warn"><CircleAlert size={18} /> يوجد {fmtNum(cur.unpaid)} من اليوم لم يُدفع بعد. <a href={`${PRIMEVIEW_APP}orders.html?view=unpaid`}>انتقل إليها ←</a></p>}
+          {cur.unpaid > 0 && <p className="banner is-warn"><CircleAlert size={18} /> يوجد {fmtNum(cur.unpaid)} من اليوم لم يُدفع بعد. <Link to="/orders?view=unpaid">انتقل إليها</Link></p>}
           <div className="kpis">
             <Kpi label="رصيد البداية" value={fmtPrice(s.opening_cash)} />
             <Kpi label="مبيعات نقدية" value={fmtPrice(s.cash)} tone="ok" />
