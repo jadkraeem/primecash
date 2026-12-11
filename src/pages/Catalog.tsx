@@ -22,7 +22,7 @@ import { TableCodes } from './TableCodes';
 interface Cat { id: number; name: string }
 interface Item {
   id: number; category_id: number; name: string; description: string | null; price: number; image_path: string | null;
-  available: boolean; hidden: boolean; off_label: string | null; offer_price: number | null;
+  available: boolean; hidden: boolean; off_label: string | null; offer_price: number | null; barcode?: string | null;
 }
 interface MenuData { can_edit: boolean; categories: Cat[]; items: Item[] }
 
@@ -54,6 +54,9 @@ function ItemForm({ item, cats, defCat, onClose, onSaved }: { item: Item | null;
   const [price, setPrice] = useState(item ? String(item.price) : '');
   const [desc, setDesc] = useState(item?.description ?? '');
   const [avail, setAvail] = useState(item?.available ?? true);
+  const toast = useToast();
+  const hasBarcode = !!business.modules?.barcode;
+  const [code, setCode] = useState(item?.barcode ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [dropImg, setDropImg] = useState(false);
   const [err, setErr] = useState('');
@@ -67,6 +70,7 @@ function ItemForm({ item, cats, defCat, onClose, onSaved }: { item: Item | null;
     if (!name.trim()) { setErr('اكتب اسم الصنف.'); return; }
     if (!cat) { setErr('اختر القسم.'); return; }
     if (p === null) { setErr('اكتب السعر بالأرقام فقط، مثل 15000.'); return; }
+    if (hasBarcode && code.trim() && !/^[0-9A-Za-z.\-٠-٩]{3,40}$/.test(code.trim())) { setErr('الباركود: أرقام وحروف إنجليزية فقط (3 إلى 40).'); return; }
     setErr(''); setBusy(true);
     let newPath: string | null = null;
     try {
@@ -75,9 +79,17 @@ function ItemForm({ item, cats, defCat, onClose, onSaved }: { item: Item | null;
       const image_path = newPath ?? (dropImg ? '' : old);
       const body: Record<string, unknown> = { category_id: Number(cat), name: name.trim(), description: desc.trim(), price: p, image_path, available: avail };
       if (item) body.id = item.id;
-      const { error } = await sb.rpc('menu_save_item', { p_cafe: business.id, p_item: body });
+      const { data: id, error } = await sb.rpc('menu_save_item', { p_cafe: business.id, p_item: body });
       if (error) throw new Error(errText(error));
       if (old && old !== image_path) await removeImages([old]);
+      if (hasBarcode && code.trim() !== (item?.barcode ?? '')) {
+        const { error: e2 } = await sb.rpc('menu_set_barcode', { p_cafe: business.id, p_id: Number(id), p_code: code.trim() });
+        // الصنف حُفظ؛ الخطأ في الباركود فقط، فيبقى النموذج مفتوحاً لتصحيحه
+        if (e2) {
+          if (!item) { toast(`حُفظ الصنف دون باركود: ${errText(e2)}`, true); onSaved(name.trim()); return; }
+          setErr(`حُفظ الصنف، لكن الباركود لم يُحفظ: ${errText(e2)}`); setBusy(false); return;
+        }
+      }
       onSaved(name.trim());
     } catch (ex) {
       if (newPath) await removeImages([newPath]);
@@ -106,6 +118,12 @@ function ItemForm({ item, cats, defCat, onClose, onSaved }: { item: Item | null;
           <label className="field"><span>السعر (ل.س)</span><input className="input num" inputMode="numeric" dir="ltr" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="15000" /></label>
         </div>
         <label className="field"><span>وصف قصير (اختياري)</span><input className="input" maxLength={300} value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
+        {hasBarcode && (
+          <label className="field"><span>الباركود (اختياري)</span>
+            <input className="input num" dir="ltr" maxLength={40} inputMode="text" autoComplete="off" value={code} placeholder="امسحه بالقارئ أو اكتبه"
+              onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} />
+            <small className="muted">ضع المؤشر هنا وامسح باركود العلبة بالقارئ، فيُكتب وحده.</small></label>
+        )}
         <label className="check"><input type="checkbox" checked={avail} onChange={(e) => setAvail(e.target.checked)} /> متوفر الآن</label>
         {err && <p className="form-error" role="alert">{err}</p>}
         <button className="btn btn-primary btn-block" type="submit" disabled={busy}>{busy ? 'جارٍ الحفظ…' : item ? 'حفظ التعديل' : 'إضافة الصنف'}</button>
@@ -291,7 +309,7 @@ export default function Catalog() {
   if (!data) return error ? <StateBox title="تعذّر التحميل"><p>{error}</p><button className="btn" type="button" onClick={load}>إعادة المحاولة</button></StateBox> : <Spinner />;
   const edit = data.can_edit;
   const term = q.trim().toLowerCase();
-  const shown = ordered.filter((it) => (fcat === 'all' || String(it.category_id) === fcat) && (!term || `${it.name} ${it.description || ''}`.toLowerCase().includes(term)));
+  const shown = ordered.filter((it) => (fcat === 'all' || String(it.category_id) === fcat) && (!term || `${it.name} ${it.description || ''} ${it.barcode || ''}`.toLowerCase().includes(term)));
   const nOut = data.items.filter((i) => !i.available).length;
 
   return (

@@ -15,7 +15,9 @@ import { Seg } from '../../ui/kit';
 import { Spinner } from '../../ui/states';
 import { useToast } from '../../ui/toast';
 
-interface MenuItem { id: number; category_id: number; name: string; price: number; offer_price: number | null; available: boolean; description?: string | null }
+interface MenuItem { id: number; category_id: number; name: string; price: number; offer_price: number | null; available: boolean; description?: string | null; barcode?: string | null }
+/** الباركود كما يكتبه القارئ: أرقام عربية تُحوَّل، والمسافات تُحذف */
+const normCode = (s: string) => s.trim().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\s+/g, '');
 interface Menu { categories: Array<{ id: number; name: string }>; items: MenuItem[] }
 interface Line { key: string; id: number | null; name: string; price: number; menuPrice: number; qty: number; note: string; manual: boolean }
 const MAX_NOTE = 200;
@@ -58,7 +60,37 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
   }, [business.id]);
 
   const avail = useMemo(() => (menu?.items || []).filter((i) => i.available), [menu]);
-  const shown = useMemo(() => (q.trim() ? searchSorted(avail, q, (i) => [i.name], (i) => i.name) : avail.filter((i) => cat === 'all' || i.category_id === cat)), [avail, q, cat]);
+  const shown = useMemo(() => (q.trim() ? searchSorted(avail, q, (i) => [i.name, i.barcode || ''], (i) => i.name) : avail.filter((i) => cat === 'all' || i.category_id === cat)), [avail, q, cat]);
+  const byCode = useMemo(() => new Map((menu?.items || []).filter((i) => i.barcode).map((i) => [String(i.barcode), i])), [menu]);
+  const hasBarcode = !!business.modules?.barcode;
+  const addRef = useRef<(it: MenuItem) => void>(() => undefined);
+  /** يضيف الصنف صاحب الباركود. يعيد false إذا لم يكن الرمز باركوداً معروفاً */
+  const scan = useRef<(raw: string) => boolean>(() => false);
+  scan.current = (raw: string) => {
+    const it = byCode.get(normCode(raw));
+    if (!it) return false;
+    if (!it.available) { toast(`«${it.name}» غير متوفر الآن.`, true); return true; }
+    addRef.current(it);
+    return true;
+  };
+  // القارئ يكتب بسرعة كبيرة ثم Enter: نلتقطه حتى لو لم يكن المؤشر في خانة البحث
+  useEffect(() => {
+    if (!hasBarcode) return;
+    let buf = '', last = 0;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.closest('input, textarea, select, [contenteditable="true"]') || t.closest('.modal, [role=dialog]'))) return;
+      const now = Date.now();
+      if (now - last > 60) buf = '';
+      last = now;
+      if (e.key === 'Enter') {
+        if (buf.length >= 3) { e.preventDefault(); if (!scan.current(buf)) toast(`لا يوجد صنف بالباركود ${buf}`, true); }
+        buf = '';
+      } else if (e.key.length === 1) buf += e.key;
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [hasBarcode, toast]);
   const qtyOf = (id: number) => lines.filter((l) => l.id === id).reduce((a, l) => a + l.qty, 0);
   const total = lines.reduce((a, l) => a + l.price * l.qty, 0);
   const custom = lines.some((l) => l.manual || l.price !== l.menuPrice);
@@ -72,6 +104,7 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
       return [...ls, { key: newKey(), id: it.id, name: it.name, price, menuPrice: price, qty: 1, note: '', manual: false }];
     });
   }
+  addRef.current = add;
   const upd = (key: string, f: (l: Line) => Line | null) => setLines((ls) => ls.flatMap((l) => (l.key === key ? (f(l) ?? []) : [l])));
 
   function savePrice(e: FormEvent, l: Line) {
@@ -124,8 +157,15 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
         <div className="filters">
           <button className="btn btn-sm" type="button" onClick={onBack}><ArrowRight size={16} /> {profile.sales}</button>
           <label className="search"><Search size={16} aria-hidden />
-            <input ref={searchRef} className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن صنف…" aria-label="ابحث عن صنف"
-              onKeyDown={(e) => { if (e.key === 'Enter' && shown[0]) { e.preventDefault(); add(shown[0]); (e.target as HTMLInputElement).select(); } }} />
+            <input ref={searchRef} className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={hasBarcode ? "ابحث أو امسح الباركود…" : "ابحث عن صنف…"} aria-label="ابحث عن صنف"
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                // باركود كامل: يُضاف صنفه وتُفرغ الخانة للمسح التالي
+                if (hasBarcode && scan.current(q)) { setQ(''); return; }
+                if (shown[0]) { add(shown[0]); (e.target as HTMLInputElement).select(); }
+                else if (hasBarcode && /^[0-9٠-٩]{6,}$/.test(q.trim())) { toast(`لا يوجد صنف بالباركود ${normCode(q)}`, true); (e.target as HTMLInputElement).select(); }
+              }} />
           </label>
         </div>
         {!menu ? (menuErr ? <p className="banner is-warn">{menuErr}</p> : <Spinner label="جارٍ تحميل الأصناف…" />) : <>
