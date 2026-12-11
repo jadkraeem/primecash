@@ -16,7 +16,11 @@ export interface ProductSettings {
   /** باقات جاهزة بسعر واحد، لأنواع نشاط محددة */
   plans: Plan[];
   plans_note: string;
+  /** التجربة المجانية التي يبدؤها الزائر بنفسه */
+  trial: { on: boolean; days: number };
 }
+/** «7 أيام»، «14 يوماً» */
+export const daysText = (n: number) => (n === 1 ? 'يوماً واحداً' : n === 2 ? 'يومين' : n <= 10 ? `${n} أيام` : `${n} يوماً`);
 export interface Plan { id: string; name: string; monthly: number; setup: number; featured?: boolean; kinds: BusinessKind[]; modules: string[]; features: string[] }
 export interface Addon {
   id: string; name: string; desc: string; group: string;
@@ -31,6 +35,7 @@ export const DEFAULT_SETTINGS: ProductSettings = {
   addons: [],
   plans: [],
   plans_note: '',
+  trial: { on: false, days: 7 },
 };
 
 let cache: Promise<ProductSettings> | null = null;
@@ -47,6 +52,7 @@ function fetchSettings(): Promise<ProductSettings> {
           addons: Array.isArray(p?.addons) ? (p.addons as Addon[]).filter((a) => a && typeof a.id === 'string' && Array.isArray(a.kinds)) : [],
           plans: Array.isArray(p?.plans) ? (p.plans as Plan[]).filter((x) => x && typeof x.id === 'string' && Array.isArray(x.kinds) && Array.isArray(x.modules)) : [],
           plans_note: typeof p?.plans_note === 'string' ? p.plans_note : '',
+          trial: { on: p?.trial?.on === true, days: Math.min(30, Math.max(1, Math.round(Number(p?.trial?.days)) || 7)) },
         };
       })
       .catch(() => { cache = null; return DEFAULT_SETTINGS; });

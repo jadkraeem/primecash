@@ -48,6 +48,7 @@ const Promo = lz(() => import('./pages/Promo'));
 const PrintLog = lz(() => import('./pages/PrintLog'));
 const Signup = lz(() => import('./pages/Signup'));
 const Help = lz(() => import('./pages/Help'));
+const Trial = lz(() => import('./pages/Trial'));
 const Activate = lz(() => import('./pages/Activate'));
 const Forgot = lz(() => import('./pages/Password').then((m) => ({ default: m.Forgot })));
 const Reset = lz(() => import('./pages/Password').then((m) => ({ default: m.Reset })));
@@ -109,7 +110,7 @@ function Gate() {
 
 const router = createBrowserRouter([
   // شاشات خارج الهيكل: الطلب، التفعيل، كلمة المرور، والدخول برمز مع شاشة الصالة
-  ...([['signup', Signup], ['activate', Activate], ['forgot', Forgot], ['reset', Reset], ['pin', Pin], ['hall', Hall]] as const).map(([path, Page]) => (
+  ...([['signup', Signup], ['trial', Trial], ['activate', Activate], ['forgot', Forgot], ['reset', Reset], ['pin', Pin], ['hall', Hall]] as const).map(([path, Page]) => (
     { path: `/${path}`, element: <Suspense fallback={<div className="boot"><Spinner /></div>}><Page /></Suspense>, errorElement: <RouteError /> }
   )),
   {

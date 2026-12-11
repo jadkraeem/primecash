@@ -7,7 +7,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, Check, Coffee, Flower2, GraduationCap, Lock, Moon, Send, ShoppingBag, Sun, UtensilsCrossed, Warehouse, type LucideIcon } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
-import { useProductSettings, type Addon, type Plan } from '../lib/settings';
+import { daysText, useProductSettings, type Addon, type Plan } from '../lib/settings';
 import { PROFILES, type BusinessKind } from '../business/profiles';
 import { Credit, Logo } from '../ui/brand';
 import { useTheme } from '../ui/theme';
@@ -135,6 +135,7 @@ export default function Signup() {
               );
             })}
           </div>
+          {settings.trial.on && <p className="su-try"><Link className="btn btn-primary" to="/trial">جرّب مجاناً {daysText(settings.trial.days)}</Link><small className="muted">تدخل البرنامج فوراً، دون دفع.</small></p>}
           <p className="su-have muted">لديك حساب؟ <Link to="/">ادخل من هنا</Link> · لديك رمز تفعيل؟ <Link to="/activate">فعّله</Link></p>
         </>
       ) : (

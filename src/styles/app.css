@@ -793,3 +793,4 @@ html { scrollbar-gutter: stable; }
 .push-how { display: grid; gap: 8px; }
 .push-hint { flex-wrap: nowrap; }
 .push-hint > span { flex: 1; min-width: 0; }
+.su-try { display: grid; justify-items: center; gap: 6px; }
