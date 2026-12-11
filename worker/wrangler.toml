@@ -1,0 +1,14 @@
+# برايم كاش — المساعد الذكي (Cloudflare Worker + Workers AI)
+# ما في هون أي سر: رابط Supabase والمفتاح "publishable" علنيين بطبيعتهن.
+name = "primeview-assistant"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[ai]
+binding = "AI"
+
+[vars]
+ALLOWED_ORIGINS = "https://jadkraeem.github.io"
+SUPABASE_URL = "https://wsgpvqwapdpmpqsdjbks.supabase.co"
+AI_MODEL = "@cf/openai/gpt-oss-120b"

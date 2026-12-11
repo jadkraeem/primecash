@@ -30,4 +30,7 @@ export const THEME_KEY = 'pv-theme';
 // رابط النشاط الذي دخل منه عامل المطبخ أو الصالة برمز على هذا الجهاز
 export const PIN_SLUG_KEY = 'pv-pin';
 
+// المساعد الذكي (Cloudflare Worker، مجلد worker/)
+export const ASSISTANT_URL = 'https://primeview-assistant.dailydosecafe.workers.dev';
+
 export const TZ = 'Asia/Damascus';

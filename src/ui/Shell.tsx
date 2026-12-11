@@ -2,8 +2,8 @@
 // الهيكل: قائمة جانبية (الأدوات حسب الدور والاشتراك ونوع النشاط) + شريط علوي + المحتوى.
 // =========================================================
 import { Suspense, useEffect, useState, type CSSProperties } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router';
-import { LogOut, Menu, Moon, Sun, X } from 'lucide-react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { CircleHelp, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { useSession, useBusiness } from '../session/session';
 import { ROLE_LABEL, type Business } from '../session/types';
 import { GROUP_LABEL, toolsFor, type Group } from '../lib/tools';
@@ -112,6 +112,7 @@ export default function Shell() {
           <button className="icon-btn burger" type="button" onClick={() => setOpen(true)} aria-label="فتح القائمة"><Menu size={20} /></button>
           <h1 className="top-title">{business.name}</h1>
           <span className="spacer" />
+          {loc.pathname !== '/help' && <Link className="icon-btn" to={`/help?t=${tools.find((t) => t.path === loc.pathname)?.id || 'home'}`} aria-label="تعليمات هذه الصفحة"><CircleHelp size={18} /></Link>}
           <button className="icon-btn" type="button" onClick={toggle} aria-label="تبديل الوضع الليلي والنهاري">
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>

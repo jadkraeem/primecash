@@ -1,13 +1,13 @@
 // =========================================================
 // صفحة طلب برايم كاش (للزوار، دون حساب): يختار نوع نشاطه، فتظهر له الإضافات التي تهمّه
-// مع أسعارها (من صفحة إعدادات PrimeView)، ثم يرسل الطلب. السعر يُعاد حسابه في القاعدة.
+// مع أسعارها، وللمقهى والمطعم باقات جاهزة يمكن الإضافة فوقها. ثم يرسل الطلب، والسعر يُعاد حسابه في القاعدة.
 // بعد تواصل فريق PrimeView وتفعيل الطلب يصله رمز تفعيل، والنوع يُضبط تلقائياً.
 // =========================================================
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, Check, Coffee, Flower2, GraduationCap, Lock, Moon, Send, ShoppingBag, Sun, UtensilsCrossed, Warehouse, type LucideIcon } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
-import { useProductSettings, type Addon } from '../lib/settings';
+import { useProductSettings, type Addon, type Plan } from '../lib/settings';
 import { PROFILES, type BusinessKind } from '../business/profiles';
 import { Credit, Logo } from '../ui/brand';
 import { useTheme } from '../ui/theme';
@@ -28,6 +28,7 @@ export default function Signup() {
   const settings = useProductSettings();
   const { theme, toggle } = useTheme();
   const [kind, setKind] = useState<BusinessKind | null>(null);
+  const [plan, setPlan] = useState<Plan | null>(null);
   const [sel, setSel] = useState<Record<string, number>>({});
   const [f, setF] = useState({ name: '', phone: '', business: '', note: '' });
   const [err, setErr] = useState('');
@@ -37,22 +38,31 @@ export default function Signup() {
   const kinds = settings ? (Object.keys(PROFILES) as BusinessKind[]).filter((k) => settings.kinds[k]) : [];
   const addons = useMemo(() => (settings && kind ? settings.addons.filter((a) => a.kinds.includes(kind)) : []), [settings, kind]);
   const byId = useMemo(() => new Map(addons.map((a) => [a.id, a])), [addons]);
+  const plans = settings && kind ? settings.plans.filter((p) => p.kinds.includes(kind)) : [];
+  const inPlan = (id: string) => !!plan?.modules.includes(id);
+  const isLocked = (a: Addon) => inPlan(a.id) || (!plan && !!a.locked);   // الباقة تحدّد أدواتها، ودونها الأساسية مطلوبة
   const groups = [...new Set(addons.map((a) => a.group))];
-  const total = Object.entries(sel).reduce((t, [id, q]) => { const a = byId.get(id); return a ? { setup: t.setup + a.setup * q, monthly: t.monthly + a.monthly * q } : t; }, { setup: 0, monthly: 0 });
+  const total = Object.entries(sel).reduce((t, [id, q]) => {
+    const a = byId.get(id), n = inPlan(id) ? q - 1 : q;   // واحد من كل أداة في الباقة ضمن سعرها
+    return a ? { setup: t.setup + a.setup * n, monthly: t.monthly + a.monthly * n } : t;
+  }, { setup: plan?.setup || 0, monthly: plan?.monthly || 0 });
 
   function pick(k: BusinessKind) {
-    setKind(k); setErr('');
-    const list = settings!.addons.filter((a) => a.kinds.includes(k));
-    setSel(Object.fromEntries(list.filter((a) => a.locked).map((a) => [a.id, 1])));
+    setKind(k); setErr(''); choose(null, k);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  /** باقة، أو null لاختيار الأدوات منفردة (تبدأ بالأساسية) */
+  function choose(p: Plan | null, k = kind) {
+    setPlan(p);
+    setSel(Object.fromEntries(p ? p.modules.map((id) => [id, 1]) : settings!.addons.filter((a) => a.locked && a.kinds.includes(k!)).map((a) => [a.id, 1])));
   }
   /** تفعيل إضافة يفعّل ما تحتاجه، وإلغاؤها يلغي ما يعتمد عليها */
   function toggleAddon(a: Addon) {
-    if (a.locked) return;
+    if (isLocked(a)) return;
     setSel((s) => {
       const n = { ...s };
       if (n[a.id]) {
-        const drop = (id: string) => { delete n[id]; addons.filter((x) => n[x.id] && x.requires.includes(id) && !x.locked).forEach((x) => drop(x.id)); };
+        const drop = (id: string) => { delete n[id]; addons.filter((x) => n[x.id] && x.requires.includes(id) && !isLocked(x)).forEach((x) => drop(x.id)); };
         drop(a.id);
       } else {
         const add = (x: Addon) => { n[x.id] = n[x.id] || 1; x.requires.forEach((r) => { const y = byId.get(r); if (y && !n[r]) add(y); }); };
@@ -69,7 +79,9 @@ export default function Signup() {
     if (f.phone.replace(/\D/g, '').length < 7) { setErr('اكتب رقم جوال صحيحاً (واتساب).'); return; }
     if (f.business.trim().length < 2) { setErr('اكتب اسم نشاطك.'); return; }
     setBusy(true);
-    const { data, error } = await sb.rpc('pc_submit_request', { p_name: f.name.trim(), p_phone: f.phone.trim(), p_business: f.business.trim(), p_kind: kind, p_selection: sel, p_note: f.note.trim() });
+    const { data, error } = await sb.rpc(plan ? 'pc_submit_plan' : 'pc_submit_request', {
+      p_name: f.name.trim(), p_phone: f.phone.trim(), p_business: f.business.trim(), p_kind: kind, p_selection: sel, p_note: f.note.trim(), ...(plan ? { p_plan: plan.id } : {}),
+    });
     setBusy(false);
     if (error) { setErr(errText(error)); return; }
     setDone(data as { ref: string; setup: number; monthly: number });
@@ -128,23 +140,41 @@ export default function Signup() {
       ) : (
         <form className="su-grid" onSubmit={submit} noValidate>
           <div className="su-main">
-            <button className="btn btn-ghost btn-sm su-back" type="button" onClick={() => { setKind(null); setSel({}); }}><ArrowRight size={16} /> نوع آخر</button>
+            <button className="btn btn-ghost btn-sm su-back" type="button" onClick={() => { setKind(null); setPlan(null); setSel({}); }}><ArrowRight size={16} /> نوع آخر</button>
             <h1 className="su-title">{(() => { const Icon = ICON[kind]; return <Icon size={26} />; })()} برايم كاش لـ{PROFILES[kind].label}</h1>
+            {plans.length > 0 && (
+              <section className="su-group">
+                <h2>باقات جاهزة</h2>
+                <div className="su-plans">
+                  {plans.map((p) => (
+                    <button key={p.id} type="button" className={`card su-plan${plan?.id === p.id ? ' is-on' : ''}`} aria-pressed={plan?.id === p.id} onClick={() => choose(plan?.id === p.id ? null : p)}>
+                      {p.featured && <span className="badge is-gold">الأكثر طلباً</span>}
+                      <b>{p.name}</b>
+                      <span className="su-plan-price">{money(p.monthly)} <small>شهرياً</small></span>
+                      <small className="muted">تجهيز لمرة واحدة {money(p.setup)}</small>
+                      <ul>{p.features.map((x) => <li key={x}><Check size={14} aria-hidden /> {x}</li>)}</ul>
+                    </button>
+                  ))}
+                </div>
+                {settings.plans_note && <p className="muted small">{settings.plans_note}</p>}
+                <p className="muted small">{plan ? <>اخترت باقة «{plan.name}». أضف فوقها ما تريد، أو <button className="link-btn su-link" type="button" onClick={() => choose(null)}>اختر الأدوات منفردة</button>.</> : 'أو اختر الأدوات التي تحتاجها منفردة:'}</p>
+              </section>
+            )}
             {!addons.length ? <p className="banner is-warn">لا توجد إضافات لهذا النوع حالياً. تواصل معنا مباشرة.</p> : groups.map((g) => (
               <section key={g} className="su-group">
                 <h2>{g}</h2>
                 {addons.filter((a) => a.group === g).map((a) => {
-                  const on = !!sel[a.id];
+                  const on = !!sel[a.id], fixed = isLocked(a);
                   return (
-                    <label key={a.id} className={`card su-addon${on ? ' is-on' : ''}${a.locked ? ' is-locked' : ''}`}>
-                      <input type="checkbox" checked={on} disabled={a.locked} onChange={() => toggleAddon(a)} />
-                      <span className="su-check" aria-hidden>{a.locked ? <Lock size={14} /> : on ? <Check size={16} /> : null}</span>
+                    <label key={a.id} className={`card su-addon${on ? ' is-on' : ''}${fixed ? ' is-locked' : ''}`}>
+                      <input type="checkbox" checked={on} disabled={fixed} onChange={() => toggleAddon(a)} />
+                      <span className="su-check" aria-hidden>{fixed ? <Lock size={14} /> : on ? <Check size={16} /> : null}</span>
                       <span className="su-addon-text">
-                        <b>{a.name}{a.locked && <small className="badge">أساسي</small>}</b>
+                        <b>{a.name}{fixed && <small className="badge">{plan ? 'ضمن الباقة' : 'أساسي'}</small>}</b>
                         <small className="muted">{a.desc}</small>
-                        {a.requires.length > 0 && !a.locked && <small className="muted su-req">يحتاج: {a.requires.map((r) => byId.get(r)?.name || r).join('، ')}</small>}
+                        {a.requires.length > 0 && !fixed && <small className="muted su-req">يحتاج: {a.requires.map((r) => byId.get(r)?.name || r).join('، ')}</small>}
                       </span>
-                      <span className="su-price"><b className="money">{money(a.monthly)}</b><small className="muted">شهرياً</small><small className="muted">تجهيز {money(a.setup)}</small></span>
+                      {!inPlan(a.id) && <span className="su-price"><b className="money">{money(a.monthly)}</b><small className="muted">شهرياً</small><small className="muted">تجهيز {money(a.setup)}</small></span>}
                       {on && (a.max || 0) > 1 && (
                         <span className="su-qty" onClick={(e) => e.preventDefault()}>
                           <span className="muted small">العدد ({a.unit || 'وحدة'})</span>
@@ -161,7 +191,7 @@ export default function Signup() {
           </div>
           <aside className="card su-side">
             <h2>طلبك</h2>
-            <ul className="su-sum">{Object.entries(sel).map(([id, q]) => { const a = byId.get(id); return a ? <li key={id}><span>{a.name}{q > 1 ? ` × ${q}` : ''}</span><b className="money">{money(a.monthly * q)}</b></li> : null; })}</ul>
+            <ul className="su-sum">{plan && <li><span>باقة «{plan.name}»</span><b className="money">{money(plan.monthly)}</b></li>}{Object.entries(sel).map(([id, q]) => { const a = byId.get(id); return a ? <li key={id}><span>{a.name}{q > 1 ? ` × ${q}` : ''}</span><b className="money">{inPlan(id) ? 'ضمن الباقة' : money(a.monthly * q)}</b></li> : null; })}</ul>
             <div className="su-total"><span>شهرياً</span><b className="money">{money(total.monthly)}</b></div>
             <div className="su-total is-small"><span>تجهيز لمرة واحدة</span><b className="money">{money(total.setup)}</b></div>
             <div className="form">

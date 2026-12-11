@@ -758,3 +758,32 @@ html { scrollbar-gutter: stable; }
 @media (max-width: 480px) { .call-card.is-big { grid-template-columns: auto minmax(0, 1fr) auto; } .call-card.is-big .btn { grid-column: 1 / -1; } }
 .hall-done-title { margin: 24px 0 8px; font-size: 15px; color: var(--muted); }
 .hall-done { list-style: none; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+
+/* المساعدة والمساعد الذكي */
+.help-tabs { margin-bottom: 14px; }
+.help-set { display: grid; gap: 8px; margin-bottom: 18px; max-width: 860px; }
+.help-set > h3 { font-size: 16px; }
+.help-item { background: var(--card); padding: 12px 16px; }
+.help-item ol { display: grid; gap: 6px; padding-inline-start: 22px; font-size: 14.5px; }
+.chat { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: 10px; padding: 14px; max-width: 860px; height: min(680px, calc(100dvh - 240px)); min-height: 380px; }
+.chat-list { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; padding: 4px; }
+.msg { max-width: min(86%, 620px); padding: 10px 14px; border-radius: var(--r-sm); background: var(--bg-2); white-space: pre-wrap; overflow-wrap: anywhere; align-self: flex-start; }
+.msg.is-me { align-self: flex-end; background: var(--brand-soft); }
+.msg.is-bad { background: var(--bad-soft); color: var(--bad); }
+.chat-form { display: flex; gap: 8px; align-items: end; }
+.chat-form .textarea { flex: 1; min-width: 0; }
+.chat-foot { display: flex; justify-content: space-between; gap: 10px; min-height: 20px; }
+
+/* الباقات في صفحة الطلب */
+.su-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+.su-plan { position: relative; display: grid; grid-template-rows: auto auto auto 1fr; gap: 8px; padding: 18px; text-align: start; color: var(--text); cursor: pointer; font: inherit; transition: border-color .2s var(--ease), background .2s var(--ease), transform .15s var(--ease); }
+.su-plan:hover { border-color: var(--brand); transform: translateY(-1px); }
+.su-plan.is-on { border-color: var(--brand); background: var(--brand-soft); }
+.su-plan b { font-family: var(--head); font-size: 17px; }
+.su-plan .badge { position: absolute; inset-block-start: 14px; inset-inline-end: 14px; }
+.su-plan-price { font-family: var(--head); font-size: 26px; font-weight: 700; line-height: 1.2; }
+.su-plan-price small { font-family: var(--font); font-size: 13px; font-weight: 400; color: var(--muted); }
+.su-plan ul { list-style: none; padding: 0; margin-top: 4px; display: grid; gap: 4px; font-size: 13.5px; align-content: start; }
+.su-plan li { display: flex; gap: 6px; align-items: flex-start; }
+.su-plan li svg { flex-shrink: 0; margin-top: 4px; color: var(--brand); }
+.su-link { color: var(--brand); text-decoration: underline; }

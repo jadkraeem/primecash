@@ -13,7 +13,11 @@ export interface ProductSettings {
   kinds: Partial<Record<BusinessKind, boolean>>;
   /** دليل الإضافات وأسعارها (يعدّله مدير PrimeView) */
   addons: Addon[];
+  /** باقات جاهزة بسعر واحد، لأنواع نشاط محددة */
+  plans: Plan[];
+  plans_note: string;
 }
+export interface Plan { id: string; name: string; monthly: number; setup: number; featured?: boolean; kinds: BusinessKind[]; modules: string[]; features: string[] }
 export interface Addon {
   id: string; name: string; desc: string; group: string;
   setup: number; monthly: number; max?: number; unit?: string;
@@ -25,6 +29,8 @@ export const DEFAULT_SETTINGS: ProductSettings = {
   notice: '',
   kinds: { cafe: true, restaurant: true },
   addons: [],
+  plans: [],
+  plans_note: '',
 };
 
 let cache: Promise<ProductSettings> | null = null;
@@ -39,6 +45,8 @@ function fetchSettings(): Promise<ProductSettings> {
           notice: typeof p?.notice === 'string' ? p.notice.trim() : '',
           kinds: p?.kinds && typeof p.kinds === 'object' ? p.kinds : DEFAULT_SETTINGS.kinds,
           addons: Array.isArray(p?.addons) ? (p.addons as Addon[]).filter((a) => a && typeof a.id === 'string' && Array.isArray(a.kinds)) : [],
+          plans: Array.isArray(p?.plans) ? (p.plans as Plan[]).filter((x) => x && typeof x.id === 'string' && Array.isArray(x.kinds) && Array.isArray(x.modules)) : [],
+          plans_note: typeof p?.plans_note === 'string' ? p.plans_note : '',
         };
       })
       .catch(() => { cache = null; return DEFAULT_SETTINGS; });
