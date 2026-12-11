@@ -1,7 +1,7 @@
 // =========================================================
 // الهيكل: قائمة جانبية (الأدوات حسب الدور والاشتراك ونوع النشاط) + شريط علوي + المحتوى.
 // =========================================================
-import { useEffect, useState, type CSSProperties } from 'react';
+import { Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { ArrowUpLeft, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { useSession, useBusiness } from '../session/session';
@@ -15,6 +15,7 @@ import { useProductSettings } from '../lib/settings';
 import { Megaphone } from 'lucide-react';
 import { runDueBackup } from '../lib/backup';
 import { useToast } from './toast';
+import { Spinner } from './states';
 
 const mediaUrl = (path: string) => `${SUPABASE_URL}/storage/v1/object/public/cafe-media/${path.split('/').map(encodeURIComponent).join('/')}`;
 const branchLabel = (b: Business) => (b.parent_id ? `فرع ${b.branch_label || b.name}` : `${b.name} (الرئيسي)`);
@@ -112,7 +113,10 @@ export default function Shell() {
         <main className="page">
           {settings?.notice && <div className="banner is-info" role="status"><Megaphone size={18} /> {settings.notice}</div>}
           <SubBanner />
-          <Outlet />
+          {/* المفتاح = المسار: كل أداة تدخل بحركة ناعمة، وتُحمَّل داخل Suspense */}
+          <div key={loc.pathname} className="page-in">
+            <Suspense fallback={<Spinner />}><Outlet /></Suspense>
+          </div>
         </main>
       </div>
     </div>

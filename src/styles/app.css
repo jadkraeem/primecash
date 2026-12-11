@@ -642,3 +642,47 @@ table.data td.wrap { min-width: 140px; }
 .tbl-code { display: grid; justify-items: center; gap: 8px; padding: 12px; text-align: center; }
 .tbl-code canvas { width: 120px; height: 120px; border-radius: var(--r-sm); }
 .tbl-code b { font-size: 14px; }
+
+/* ===== النعومة والحركة ===== */
+/* مكان شريط التمرير محجوز دائماً فلا تقفز الصفحة عند فتح نافذة */
+html { scrollbar-gutter: stable; }
+/* دخول الصفحة: بلا fill حتى لا يبقى transform يكسر العناصر الثابتة داخلها */
+.page-in { animation: page-in .28s var(--ease); }
+@keyframes page-in { from { opacity: 0; transform: translateY(6px); } }
+/* بطاقات الأرقام تظهر متتابعة */
+.page-in .kpis > * { animation: rise .32s var(--ease) backwards; }
+.page-in .kpis > :nth-child(2) { animation-delay: .04s; }
+.page-in .kpis > :nth-child(3) { animation-delay: .08s; }
+.page-in .kpis > :nth-child(4) { animation-delay: .12s; }
+.page-in .kpis > :nth-child(n+5) { animation-delay: .16s; }
+/* مؤشر التحميل لا يظهر إن كان التحميل سريعاً فلا يومض */
+.state[role=status] { animation: fade .2s var(--ease) .25s backwards; }
+/* خروج النوافذ */
+.modal-back.is-closing { animation: fade-out .18s var(--ease) forwards; pointer-events: none; }
+.modal-back.is-closing .modal { animation: sink .18s var(--ease) forwards; }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes sink { to { opacity: 0; transform: translateY(10px) scale(.98); } }
+@media (max-width: 560px) {
+  .modal { animation: sheet-up .3s var(--ease); }
+  .modal-back.is-closing .modal { animation: sheet-down .2s var(--ease) forwards; }
+}
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes sheet-down { to { transform: translateY(100%); } }
+/* خروج التنبيهات */
+.toast.is-out { animation: toast-out .22s var(--ease) forwards; }
+@keyframes toast-out { to { opacity: 0; transform: translateY(8px) scale(.97); } }
+/* لمسة الضغط: بلا وميض أزرق على الهاتف وبلا تأخير النقر المزدوج */
+.btn, .icon-btn, .chip, .seg button, .side-link { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.icon-btn, .chip, .seg button { transition: background .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease), transform .12s var(--ease); }
+.icon-btn:active:not(:disabled), .chip:active, .seg button:active { transform: scale(.94); }
+.side-link:active { transform: scale(.98); }
+.side-link { transition: background .2s var(--ease), color .2s var(--ease), transform .12s var(--ease); }
+/* تبديل الوضع الليلي: تلاشٍ ناعم */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .35s; animation-timing-function: var(--ease); }
+.theme-anim, .theme-anim *, .theme-anim *::before, .theme-anim *::after {
+  transition: background-color .35s var(--ease), color .35s var(--ease), border-color .35s var(--ease), fill .35s var(--ease), stroke .35s var(--ease) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-in, .page-in .kpis > *, .state[role=status] { animation: none; }
+  .icon-btn:active, .chip:active, .seg button:active, .side-link:active { transform: none; }
+}

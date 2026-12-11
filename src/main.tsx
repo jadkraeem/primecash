@@ -1,7 +1,7 @@
 // =========================================================
 // برايم كاش — نقطة البداية: الجلسة، والتوجيه بين الشاشات.
 // =========================================================
-import { StrictMode, useEffect, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { SessionProvider, useSession } from './session/session';
@@ -13,35 +13,43 @@ import Login from './pages/Login';
 import Home from './pages/Home';
 import { DialogProvider } from './ui/dialog';
 import { ToolGate } from './ui/kit';
-import Cash from './pages/Cash';
-import Reports from './pages/Reports';
-import Items from './pages/Items';
-import Payroll from './pages/Payroll';
-import Fx from './pages/Fx';
-import Ledger from './pages/Ledger';
-import School from './pages/School';
-import Preorders from './pages/Preorders';
-import Staff from './pages/Staff';
-import Catalog from './pages/Catalog';
-import Inventory from './pages/Inventory';
-import Orders from './pages/orders/Orders';
-import Kitchen from './pages/orders/Kitchen';
-import Printer from './pages/Printer';
-import Loyalty from './pages/Loyalty';
-import Backup from './pages/Backup';
-import Nfc from './pages/Nfc';
-import Wifi from './pages/Wifi';
-import Branches from './pages/Branches';
-import Promo from './pages/Promo';
-import PrintLog from './pages/PrintLog';
-import Signup from './pages/Signup';
-import Approvals from './pages/Approvals';
-import Audit from './pages/Audit';
 import { PRIMEVIEW_APP, PRIMEVIEW_SITE } from './lib/config';
 import { sb } from './lib/supabase';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/app.css';
+
+// كل أداة تُحمَّل عند فتحها فقط (فتح أول أسرع)، ثم تُجهَّز البقية بهدوء في الخلفية فيصير التنقل فورياً
+const loaders: Array<() => Promise<unknown>> = [];
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function lz<T extends ComponentType<any>>(f: () => Promise<{ default: T }>) { loaders.push(f); return lazy(f); }
+const Cash = lz(() => import('./pages/Cash'));
+const Reports = lz(() => import('./pages/Reports'));
+const Items = lz(() => import('./pages/Items'));
+const Payroll = lz(() => import('./pages/Payroll'));
+const Fx = lz(() => import('./pages/Fx'));
+const Ledger = lz(() => import('./pages/Ledger'));
+const School = lz(() => import('./pages/School'));
+const Preorders = lz(() => import('./pages/Preorders'));
+const Staff = lz(() => import('./pages/Staff'));
+const Catalog = lz(() => import('./pages/Catalog'));
+const Inventory = lz(() => import('./pages/Inventory'));
+const Orders = lz(() => import('./pages/orders/Orders'));
+const Kitchen = lz(() => import('./pages/orders/Kitchen'));
+const Printer = lz(() => import('./pages/Printer'));
+const Loyalty = lz(() => import('./pages/Loyalty'));
+const Backup = lz(() => import('./pages/Backup'));
+const Nfc = lz(() => import('./pages/Nfc'));
+const Wifi = lz(() => import('./pages/Wifi'));
+const Branches = lz(() => import('./pages/Branches'));
+const Promo = lz(() => import('./pages/Promo'));
+const PrintLog = lz(() => import('./pages/PrintLog'));
+const Signup = lz(() => import('./pages/Signup'));
+const Approvals = lz(() => import('./pages/Approvals'));
+const Audit = lz(() => import('./pages/Audit'));
+const warm = () => loaders.forEach((f) => { f().catch(() => undefined); });
+if ('requestIdleCallback' in window) window.requestIdleCallback(() => setTimeout(warm, 1500)); else setTimeout(warm, 3000);
+
 
 /** حساب مدير PrimeView ليس له نشاط: نرشده إلى صفحة إعدادات برايم كاش */
 function useIsPvAdmin(userId?: string) {
@@ -88,7 +96,7 @@ function Gate() {
 }
 
 const router = createBrowserRouter([
-  { path: '/signup', element: <Signup /> },
+  { path: '/signup', element: <Suspense fallback={<Spinner />}><Signup /></Suspense> },
   {
     path: '/',
     element: <Gate />,

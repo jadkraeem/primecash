@@ -7,9 +7,21 @@ import { X } from 'lucide-react';
 
 export function Modal({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
+  // الإغلاق من المستخدم (X أو Esc أو الخلفية) ينتظر حركة الخروج القصيرة ثم يُغلق
+  const [closing, setClosing] = useState(false);
+  const closeRef = useRef(onClose);
+  const leaving = useRef(false);
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
+  const dismiss = useCallback(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { closeRef.current(); return; }
+    if (leaving.current) return;
+    leaving.current = true;
+    setClosing(true);
+    setTimeout(() => closeRef.current(), 180);
+  }, []);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') dismiss(); };
     document.addEventListener('keydown', onKey);
     document.body.classList.add('modal-open');
     // أول حقل يأخذ التركيز
@@ -20,13 +32,13 @@ export function Modal({ title, onClose, children, wide = false }: { title: strin
       document.body.classList.remove('modal-open');
       prev?.focus?.();
     };
-  }, [onClose]);
+  }, [dismiss]);
   return (
-    <div className="modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={`modal-back${closing ? ' is-closing' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) dismiss(); }}>
       <div ref={box} className={`modal${wide ? ' is-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         <div className="modal-head">
           <h3>{title}</h3>
-          <button className="icon-btn icon-btn-sm" type="button" onClick={onClose} aria-label="إغلاق"><X size={18} /></button>
+          <button className="icon-btn icon-btn-sm" type="button" onClick={dismiss} aria-label="إغلاق"><X size={18} /></button>
         </div>
         <div className="modal-body">{children}</div>
       </div>
