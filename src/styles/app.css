@@ -636,3 +636,9 @@ table.data td.wrap { min-width: 140px; }
 .bk-log { list-style: none; margin: 0; padding: 0; display: grid; }
 .bk-log li { flex-wrap: wrap; }
 .bk-when .input { width: auto; }
+
+/* ---------- رموز الطاولات ---------- */
+.tbl-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.tbl-code { display: grid; justify-items: center; gap: 8px; padding: 12px; text-align: center; }
+.tbl-code canvas { width: 120px; height: 120px; border-radius: var(--r-sm); }
+.tbl-code b { font-size: 14px; }

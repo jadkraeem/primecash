@@ -17,6 +17,7 @@ import { Modal, useDialogs } from '../ui/dialog';
 import { PageHead } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
+import { TableCodes } from './TableCodes';
 
 interface Cat { id: number; name: string }
 interface Item {
@@ -208,7 +209,7 @@ function CatsDialog({ data, quick, onClose, reload, move }: { data: MenuData; qu
 }
 
 // ---------- الرابط والرمز ----------
-function SharePanel({ url, line }: { url: string; line: string }) {
+function SharePanel({ url, line, title = 'رابط صفحة الزبائن' }: { url: string; line: string; title?: string }) {
   const { business } = useBusiness();
   const toast = useToast();
   const ref = useRef<HTMLCanvasElement>(null);
@@ -218,7 +219,7 @@ function SharePanel({ url, line }: { url: string; line: string }) {
     <section className="card cat-share">
       <canvas ref={ref} width={220} height={220} role="img" aria-label="رمز QR لصفحة الزبائن" />
       <div className="cat-share-text">
-        <h3>رابط صفحة الزبائن</h3>
+        <h3>{title}</h3>
         <p className="muted small">يفتح هذا الرابط قائمتك لدى زبائنك. أي تعديل هنا يصلهم فوراً.</p>
         <div className="copy-row"><code>{url}</code>
           <button className="icon-btn icon-btn-sm" type="button" aria-label="نسخ الرابط" onClick={async () => { try { await navigator.clipboard.writeText(url); toast('نُسخ الرابط'); } catch { toast('انسخ الرابط يدوياً', true); } }}><Copy size={15} /></button></div>
@@ -300,7 +301,8 @@ export default function Catalog() {
         {edit && <button className="btn btn-primary" type="button" disabled={!data.categories.length} onClick={() => setModal({ k: 'item', item: null })}><Plus size={16} /> صنف جديد</button>}
       </PageHead>
 
-      <SharePanel url={url} line={profile.dineIn ? 'امسح الرمز لعرض المنيو' : `امسح الرمز لعرض ${profile.catalog}`} />
+      <SharePanel url={url} title={profile.dineIn ? 'الرمز العام (للباب أو الكاونتر)' : undefined} line={profile.dineIn ? 'امسح الرمز لعرض المنيو' : `امسح الرمز لعرض ${profile.catalog}`} />
+      {profile.dineIn && <TableCodes />}
 
       {!data.categories.length ? (
         <StateBox title={`${profile.catalog} فارغ بعد`}>
