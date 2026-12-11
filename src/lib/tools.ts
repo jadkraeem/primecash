@@ -50,13 +50,13 @@ export const TOOLS: Tool[] = [
   { id: 'credit', group: 'money', icon: HandCoins, label: () => 'العملاء والديون', module: 'credit', roles: STAFF, path: '/credit' },
   { id: 'fx', group: 'money', icon: DollarSign, label: () => 'سعر الدولار', module: 'menu', roles: ['owner'], path: '/fx' },
 
-  { id: 'catalog', group: 'stock', icon: BookOpen, label: (p) => `إدارة ${p.catalog}`, module: 'menu', roles: ALL, classic: 'menu.html' },
+  { id: 'catalog', group: 'stock', icon: BookOpen, label: (p) => `إدارة ${p.catalog}`, module: 'menu', roles: ALL, path: '/catalog' },
   { id: 'suppliers', group: 'stock', icon: Truck, label: () => 'الموردون والمشتريات', module: 'suppliers', roles: BOSS, path: '/suppliers' },
-  { id: 'inventory', group: 'stock', icon: Package, label: () => 'المخزون والجرد', module: 'inventory', roles: ALL, classic: 'inventory.html' },
+  { id: 'inventory', group: 'stock', icon: Package, label: () => 'المخزون والجرد', module: 'inventory', roles: ALL, path: '/inventory' },
 
   { id: 'approvals', group: 'admin', icon: BellRing, label: () => 'الموافقات', module: null, roles: STAFF, path: '/approvals' },
   { id: 'audit', group: 'admin', icon: ScanEye, label: () => 'سجل التتبع', module: null, roles: BOSS, path: '/audit' },
-  { id: 'staff', group: 'admin', icon: Users, label: () => 'الموظفون', module: null, roles: ['owner'], classic: 'staff.html' },
+  { id: 'staff', group: 'admin', icon: Users, label: () => 'الموظفون', module: null, roles: ['owner'], path: '/staff' },
   { id: 'branches', group: 'admin', icon: Store, label: () => 'الفروع', module: 'branch', roles: ['owner'], classic: 'branches.html' },
   { id: 'printer', group: 'admin', icon: Printer, label: () => 'إعدادات الطباعة', module: 'orders', roles: ALL, classic: 'printer.html' },
   { id: 'printlog', group: 'admin', icon: History, label: () => 'سجل الطباعة', module: 'orders', roles: STAFF, classic: 'print-log.html' },

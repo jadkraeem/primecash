@@ -21,6 +21,9 @@ import Fx from './pages/Fx';
 import Ledger from './pages/Ledger';
 import School from './pages/School';
 import Preorders from './pages/Preorders';
+import Staff from './pages/Staff';
+import Catalog from './pages/Catalog';
+import Inventory from './pages/Inventory';
 import Signup from './pages/Signup';
 import Approvals from './pages/Approvals';
 import Audit from './pages/Audit';
@@ -92,6 +95,9 @@ const router = createBrowserRouter([
       { path: 'approvals', element: <ToolGate id="approvals"><Approvals /></ToolGate> },
       { path: 'audit', element: <ToolGate id="audit"><Audit /></ToolGate> },
       { path: 'preorders', element: <ToolGate id="preorders"><Preorders /></ToolGate> },
+      { path: 'staff', element: <ToolGate id="staff"><Staff /></ToolGate> },
+      { path: 'catalog', element: <ToolGate id="catalog"><Catalog /></ToolGate> },
+      { path: 'inventory', element: <ToolGate id="inventory"><Inventory /></ToolGate> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },
