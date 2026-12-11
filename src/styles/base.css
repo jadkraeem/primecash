@@ -78,3 +78,5 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+.banner.is-info { background: var(--brand-soft); color: var(--text); }
+.banner.is-info svg { color: var(--brand); flex-shrink: 0; }

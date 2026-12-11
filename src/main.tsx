@@ -1,7 +1,7 @@
 // =========================================================
 // برايم كاش — نقطة البداية: الجلسة، والتوجيه بين الشاشات.
 // =========================================================
-import { StrictMode } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { SessionProvider, useSession } from './session/session';
@@ -11,14 +11,26 @@ import { Credit, Logo } from './ui/brand';
 import Shell from './ui/Shell';
 import Login from './pages/Login';
 import Home from './pages/Home';
-import { PRIMEVIEW_APP } from './lib/config';
+import { PRIMEVIEW_APP, PRIMEVIEW_SITE } from './lib/config';
+import { sb } from './lib/supabase';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/app.css';
 
+/** حساب مدير PrimeView ليس له نشاط: نرشده إلى صفحة إعدادات برايم كاش */
+function useIsPvAdmin(userId?: string) {
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    if (!userId) return;
+    sb.from('pv_admins').select('user_id').eq('user_id', userId).maybeSingle().then(({ data }) => setAdmin(!!data));
+  }, [userId]);
+  return admin;
+}
+
 /** البوابة: تحميل ← دخول ← حساب ← الهيكل */
 function Gate() {
-  const { status, error, reload, signOut } = useSession();
+  const { status, error, reload, signOut, session } = useSession();
+  const isAdmin = useIsPvAdmin(status === 'no-business' ? session?.user.id : undefined);
   if (status === 'loading') return <div className="boot"><Logo size="lg" /><Spinner /></div>;
   if (status === 'signed-out') return <Login />;
   if (status === 'error') {
@@ -31,10 +43,17 @@ function Gate() {
   if (status === 'no-business') {
     return (
       <div className="boot"><Logo size="lg" />
-        <StateBox title="لا يوجد نشاط مرتبط بحسابك بعد">
-          <p>فعّل اشتراكك برمز التفعيل من تطبيق PrimeView، ثم عد إلى هنا.</p>
-          <div className="row"><a className="btn btn-primary" href={PRIMEVIEW_APP}>لديّ رمز تفعيل</a><button className="btn btn-ghost" type="button" onClick={signOut}>خروج</button></div>
-        </StateBox>
+        {isAdmin ? (
+          <StateBox title="أهلاً بك، هذا حساب إدارة PrimeView">
+            <p>إعدادات برايم كاش (الوصف، والرسالة لكل المستخدمين، وأنواع النشاط، ونوع نشاط كل عميل) في صفحة الإعدادات، قسم «برايم كاش».</p>
+            <div className="row"><a className="btn btn-primary" href={`${PRIMEVIEW_SITE}admin.html#sec-primecash`}>فتح إعدادات برايم كاش</a><button className="btn btn-ghost" type="button" onClick={signOut}>خروج</button></div>
+          </StateBox>
+        ) : (
+          <StateBox title="لا يوجد نشاط مرتبط بحسابك بعد">
+            <p>فعّل اشتراكك برمز التفعيل من تطبيق PrimeView، ثم عد إلى هنا.</p>
+            <div className="row"><a className="btn btn-primary" href={PRIMEVIEW_APP}>لديّ رمز تفعيل</a><button className="btn btn-ghost" type="button" onClick={signOut}>خروج</button></div>
+          </StateBox>
+        )}
         <Credit />
       </div>
     );

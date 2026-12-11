@@ -7,7 +7,8 @@ import { ShieldCheck, Sun, Moon } from 'lucide-react';
 import { sb } from '../lib/supabase';
 import { PRIMEVIEW_APP } from '../lib/config';
 import { createCaptcha, CAPTCHA_FAIL, isCaptchaError, type Captcha, type CaptchaPhase } from '../lib/captcha';
-import { PROFILES } from '../business/profiles';
+import { PROFILES, type BusinessKind } from '../business/profiles';
+import { useProductSettings } from '../lib/settings';
 import { Credit, Logo } from '../ui/brand';
 import { useTheme } from '../ui/theme';
 
@@ -20,6 +21,7 @@ export default function Login() {
   const box = useRef<HTMLDivElement>(null);
   const cap = useRef<Captcha | null>(null);
   const { theme, toggle } = useTheme();
+  const settings = useProductSettings();
 
   useEffect(() => {
     if (!box.current) return;
@@ -45,7 +47,8 @@ export default function Login() {
     } finally { setBusy(false); }
   }
 
-  const kinds = Object.values(PROFILES).map((p) => p.label).join(' · ');
+  // الأنواع المتاحة للبيع كما اختارها مدير PrimeView في صفحة الإعدادات
+  const kinds = settings ? (Object.keys(PROFILES) as BusinessKind[]).filter((k) => settings.kinds[k]).map((k) => PROFILES[k].label).join(' · ') : '';
 
   return (
     <div className="login">
@@ -54,7 +57,7 @@ export default function Login() {
       </button>
       <div className="login-card card">
         <Logo size="lg" />
-        <p className="login-lead">نظام البيع والمحاسبة لأعمالك: {kinds}.</p>
+        <p className="login-lead">{settings ? <>{settings.tagline}{kinds && <><br /><span className="login-kinds">{kinds}</span></>}</> : '\u00a0'}</p>
         <form className="form" onSubmit={submit} onFocus={() => cap.current?.prime()} noValidate>
           <label className="field">
             <span>البريد الإلكتروني</span>

@@ -22,7 +22,7 @@
 
 /* شاشة الإقلاع والدخول */
 .boot, .login { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 20px; padding: 24px 16px; }
-.login { position: relative; }
+.login { position: relative; grid-template-columns: minmax(0, 420px); }
 .login-theme { position: absolute; inset-block-start: 16px; inset-inline-end: 16px; }
 .login-card { width: min(420px, 100%); padding: 28px 24px; display: grid; gap: 18px; }
 .login-card .logo { justify-self: center; }
@@ -176,3 +176,4 @@
 .tile:hover { border-color: var(--brand); transform: translateY(-2px); }
 .tile-ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--brand-soft); color: var(--brand); }
 .tile-ext { position: absolute; inset-block-start: 14px; inset-inline-end: 14px; color: var(--muted); }
+.login-kinds { font-size: 13px; }

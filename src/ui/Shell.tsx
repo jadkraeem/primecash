@@ -11,6 +11,8 @@ import { SUPABASE_URL } from '../lib/config';
 import { Credit, Logo } from './brand';
 import { useTheme } from './theme';
 import { SubBanner } from './SubBanner';
+import { useProductSettings } from '../lib/settings';
+import { Megaphone } from 'lucide-react';
 
 const mediaUrl = (path: string) => `${SUPABASE_URL}/storage/v1/object/public/cafe-media/${path.split('/').map(encodeURIComponent).join('/')}`;
 const branchLabel = (b: Business) => (b.parent_id ? `فرع ${b.branch_label || b.name}` : `${b.name} (الرئيسي)`);
@@ -42,6 +44,7 @@ export default function Shell() {
   const { business, profile } = useBusiness();
   const { theme, toggle } = useTheme();
   const [open, setOpen] = useState(false);
+  const settings = useProductSettings();
   const loc = useLocation();
   const tools = toolsFor(business, profile);
   const groups = [...new Set(tools.map((t) => t.group))] as Group[];
@@ -98,6 +101,7 @@ export default function Shell() {
           </button>
         </header>
         <main className="page">
+          {settings?.notice && <div className="banner is-info" role="status"><Megaphone size={18} /> {settings.notice}</div>}
           <SubBanner />
           <Outlet />
         </main>
