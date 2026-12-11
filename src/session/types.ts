@@ -20,6 +20,8 @@ export interface Business {
   grace_days: number;
   /** حساب تجريبي: يُقفل عند ends_at تماماً، بلا أيام سماح */
   trial?: boolean;
+  /** أوقفته الإدارة: كل شيء مقفل وبياناته محفوظة */
+  suspended?: boolean;
   /** نوع النشاط (يُضاف في القاعدة لاحقاً؛ غيابه = مقهى) */
   kind?: string | null;
 }

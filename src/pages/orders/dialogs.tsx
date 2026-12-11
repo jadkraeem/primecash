@@ -9,6 +9,7 @@ import { PRIMEVIEW_SITE } from '../../lib/config';
 import { fmtNum, fmtPrice, parseNumber } from '../../lib/format';
 import { qrCard, printCards } from '../../lib/qr';
 import { placeOf, tablesOf, METHODS, type Board, type BoardSettings, type CallsData, type Order, type OrderKind } from '../../lib/orders';
+import { identityOf } from '../../business/identity';
 import { useBusiness } from '../../session/session';
 import { Modal } from '../../ui/dialog';
 import { Seg } from '../../ui/kit';
@@ -190,8 +191,8 @@ export function EditDialog({ o, onClose, onDone }: { o: Order; onClose: () => vo
             </div>
           ))}
         </div>
-        <details className="edit-add"><summary className="btn btn-sm"><Plus size={14} /> أضف صنفاً</summary>
-          <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن صنف…" aria-label="ابحث عن صنف" />
+        <details className="edit-add"><summary className="btn btn-sm"><Plus size={14} /> أضف {identityOf(business.kind).item}</summary>
+          <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`ابحث عن ${identityOf(business.kind).item}…`} aria-label={`ابحث عن ${identityOf(business.kind).item}`} />
           {!menu ? <Spinner /> : <div className="pos-tiles pos-tiles-sm">{tiles.map((it) => (
             <button key={it.id} className="pos-tile" type="button" onClick={() => {
               const ex = added.find((x) => x.item === it.id);
@@ -200,7 +201,7 @@ export function EditDialog({ o, onClose, onDone }: { o: Order; onClose: () => vo
           ))}</div>}
         </details>
         <div className="row edit-total"><span>الإجمالي</span><span className="money">{fmtPrice(o.total)} ← <b>{fmtPrice(total)}</b></span></div>
-        <label className="field"><span>سبب التعديل{direct ? ' (اختياري)' : ''}</span><input className="input" maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="مثلاً: أضاف الزبون صنفاً" /></label>
+        <label className="field"><span>سبب التعديل{direct ? ' (اختياري)' : ''}</span><input className="input" maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="مثلاً: طلب الزبون إضافة" /></label>
         {err && <p className="form-error" role="alert">{err}</p>}
         <button className="btn btn-primary btn-block" type="button" disabled={busy} onClick={save}>{direct ? <><Save size={16} /> حفظ التعديل</> : <><Send size={16} /> إرسال للموافقة</>}</button>
       </div>
@@ -257,7 +258,7 @@ export function MoveDialog({ o, settings, onClose, onDone }: { o: Order; setting
           {!o.paid && <>
             <hr className="sep" />
             <h4>دمج مع طلب آخر (فاتورة واحدة)</h4>
-            <p className="muted small">تُضاف أصناف هذا الطلب إلى الطلب الذي تختاره، ويُغلق هذا الطلب. مفيد عندما تريد طاولتان الدفع معاً.</p>
+            <p className="muted small">تُضاف بنود هذا الطلب إلى الطلب الذي تختاره، ويُغلق هذا الطلب. مفيد عندما تريد طاولتان الدفع معاً.</p>
             {others.length ? <>
               <div className="mv-list" role="radiogroup" aria-label="الطلب الذي سيُضم إليه">
                 {others.map((x) => (
@@ -331,7 +332,7 @@ export function SettingsDialog({ settings, calls, onClose, onSaved, onNames }: {
         {dineIn && <label className="field"><span>عدد الطاولات</span><input className="input num" inputMode="numeric" dir="ltr" value={tables} onChange={(e) => setTables(e.target.value)} /></label>}
         <label className="switch-row"><input type="checkbox" checked={accepting} onChange={(e) => setAccepting(e.target.checked)} /><span><b>استقبال الطلبات من صفحة الزبائن</b><small className="muted">يطلب {profile.customer} من جواله، ويصلك الطلب هنا مع صوت.</small></span></label>
         <label className="switch-row"><input type="checkbox" checked={takeaway} onChange={(e) => setTakeaway(e.target.checked)} /><span><b>{dineIn ? 'الطلب السفري' : 'الطلب للاستلام أو التوصيل'} من صفحة الزبائن</b><small className="muted">بالاسم ورقم الجوال.</small></span></label>
-        <label className="switch-row"><input type="checkbox" checked={cashierPrice} onChange={(e) => setCashierPrice(e.target.checked)} /><span><b>يستطيع الكاشير تغيير سعر صنف وإضافة سطر يدوي</b><small className="muted">يُسجَّل كل تغيير في سجل التتبع.</small></span></label>
+        <label className="switch-row"><input type="checkbox" checked={cashierPrice} onChange={(e) => setCashierPrice(e.target.checked)} /><span><b>يستطيع الكاشير تغيير سعر البيع وإضافة سطر يدوي</b><small className="muted">يُسجَّل كل تغيير في سجل التتبع.</small></span></label>
         {dineIn && (
           <fieldset className="field-set"><legend>أزرار النداء في صفحة الطاولة</legend>
             <label className="check"><input type="checkbox" checked={cs.waiter} onChange={(e) => setCs({ ...cs, waiter: e.target.checked })} /> نداء الكرسون</label>

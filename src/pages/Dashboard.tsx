@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BellRing, CircleAlert, ReceiptText, Share2, Trophy, Wallet, Plus } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { change, fmtDate, fmtNum, fmtPrice, fmtTime, short } from '../lib/format';
+import { identityOf } from '../business/identity';
 import { useBusiness } from '../session/session';
 import type { BusinessProfile } from '../business/profiles';
 import { Bars, ColChart } from '../ui/charts';
@@ -120,7 +121,7 @@ export default function Dashboard() {
         <Link className="quick-item" to="/orders"><ReceiptText size={20} />{profile.sales} الجارية ({fmtNum(d.live)})</Link>
         <Link className="quick-item" to="/cash"><Wallet size={20} />{s ? 'الوردية والصندوق' : 'فتح وردية'}</Link>
         {d.approvals > 0 && <Link className="quick-item is-warn" to="/approvals"><BellRing size={20} />طلبات موافقة ({fmtNum(d.approvals)})</Link>}
-        <Link className="quick-item" to="/items"><Trophy size={20} />تقرير الأصناف</Link>
+        <Link className="quick-item" to="/items"><Trophy size={20} />تقرير {identityOf(business.kind).items}</Link>
       </div>
 
       {d.unpaid > 0 && (
@@ -170,7 +171,7 @@ export default function Dashboard() {
         <section className="card chart-card">
           <h3>الأكثر مبيعاً اليوم</h3>
           {d.top_items.length ? <Bars items={d.top_items.map((t) => ({ label: t.name, value: t.qty, text: `${fmtNum(t.qty)} · ${short(t.revenue)}` }))} />
-            : <p className="empty">لا توجد أصناف مبيعة اليوم بعد.</p>}
+            : <p className="empty">لا توجد {identityOf(business.kind).items} مبيعة اليوم بعد.</p>}
         </section>
         {d.low_stock.length > 0 && (
           <section className="card chart-card">

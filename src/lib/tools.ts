@@ -8,7 +8,8 @@ import {
   BadgePercent, DollarSign, Printer, History, BellRing, ScanEye, Users, Store, Ticket, Wifi, Nfc, DatabaseBackup,
   HandCoins, CalendarClock, Truck, GraduationCap, Settings, CircleHelp,
 } from 'lucide-react';
-import type { BusinessProfile } from '../business/profiles';
+import { identityOf } from '../business/identity';
+import type { BusinessKind, BusinessProfile } from '../business/profiles';
 import type { Business, Role } from '../session/types';
 
 export type Group = 'sell' | 'money' | 'stock' | 'admin';
@@ -24,6 +25,8 @@ export interface Tool {
   roles: Role[];
   /** للأنشطة ذات الطاولات والمطبخ فقط */
   dineIn?: boolean;
+  /** أنواع النشاط التي تناسبها الأداة (غيابها: كلها) */
+  kinds?: BusinessKind[];
   path: string;
 }
 
@@ -37,13 +40,13 @@ export const TOOLS: Tool[] = [
   { id: 'kitchen', group: 'sell', icon: ChefHat, label: () => 'شاشة المطبخ', module: 'kitchen', roles: ALL, dineIn: true, path: '/kitchen' },
   { id: 'preorders', group: 'sell', icon: CalendarClock, label: () => 'الطلبات المسبقة والتوصيل', module: 'preorders', roles: STAFF, path: '/preorders' },
   { id: 'loyalty', group: 'sell', icon: Ticket, label: () => 'بطاقة الولاء', module: 'loyalty', roles: STAFF, path: '/loyalty' },
-  { id: 'promo', group: 'sell', icon: BadgePercent, label: () => 'العروض والفعاليات', module: 'menu', roles: STAFF, path: '/promo' },
+  { id: 'promo', group: 'sell', icon: BadgePercent, label: () => 'العروض والفعاليات', module: 'menu', roles: STAFF, kinds: ['cafe', 'restaurant', 'shop', 'flowers'], path: '/promo' },
 
   { id: 'cash', group: 'money', icon: Wallet, label: () => 'الصندوق والورديات', module: 'accounting', roles: STAFF, path: '/cash' },
   { id: 'reports', group: 'money', icon: ChartColumn, label: () => 'التقارير', module: 'accounting', roles: BOSS, path: '/reports' },
-  { id: 'items', group: 'money', icon: Trophy, label: () => 'تقرير الأصناف', module: 'accounting', roles: BOSS, path: '/items' },
+  { id: 'items', group: 'money', icon: Trophy, label: (p) => `تقرير ${identityOf(p.kind).items}`, module: 'accounting', roles: BOSS, kinds: ['cafe', 'restaurant', 'shop', 'flowers', 'warehouse'], path: '/items' },
   { id: 'payroll', group: 'money', icon: BriefcaseBusiness, label: () => 'الرواتب', module: 'accounting', roles: STAFF, path: '/payroll' },
-  { id: 'school', group: 'money', icon: GraduationCap, label: () => 'الطلاب والأقساط', module: 'school', roles: STAFF, path: '/school' },
+  { id: 'school', group: 'money', icon: GraduationCap, label: () => 'الطلاب والأقساط', module: 'school', roles: STAFF, kinds: ['school'], path: '/school' },
   { id: 'credit', group: 'money', icon: HandCoins, label: () => 'العملاء والديون', module: 'credit', roles: STAFF, path: '/credit' },
   { id: 'fx', group: 'money', icon: DollarSign, label: () => 'سعر الدولار', module: 'menu', roles: ['owner'], path: '/fx' },
 
@@ -66,4 +69,4 @@ export const TOOLS: Tool[] = [
 
 /** الأدوات المفتوحة لهذا الحساب ولدوره ولنوع نشاطه */
 export const toolsFor = (b: Business, p: BusinessProfile) =>
-  TOOLS.filter((t) => (!t.module || b.modules?.[t.module]) && t.roles.includes(b.role) && (!t.dineIn || p.dineIn));
+  TOOLS.filter((t) => (!t.module || b.modules?.[t.module]) && t.roles.includes(b.role) && (!t.dineIn || p.dineIn) && (!t.kinds || t.kinds.includes(p.kind)));

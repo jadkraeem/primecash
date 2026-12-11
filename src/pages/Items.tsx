@@ -8,6 +8,7 @@ import { sb, errText } from '../lib/supabase';
 import { change, fmtNum, fmtPrice, fmtTime } from '../lib/format';
 import { dayOf, downloadCSV, fmtD, rangeDates, rangeTitle, type RangeKey } from '../lib/dates';
 import { useLatest } from '../lib/live';
+import { identityOf, the } from '../business/identity';
 import { useBusiness } from '../session/session';
 import { Kpi, PageHead, RangeBar } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
@@ -24,6 +25,7 @@ const lastSold = (t: string | null) => (t ? `${fmtD(dayOf(t))} ${fmtTime(t)}` : 
 
 export default function Items() {
   const { business, profile } = useBusiness();
+  const idn = identityOf(business.kind);
   const toast = useToast();
   const init = rangeDates('month')!;
   const [range, setRange] = useState<RangeKey>('month');
@@ -64,14 +66,14 @@ export default function Items() {
 
   function csv() {
     if (!data || !rows.length) { toast('لا يوجد ما يُنزَّل.'); return; }
-    downloadCSV(`تقرير-الأصناف-${data.from}-${data.to}`, [
-      ['الصنف', 'القسم', 'السعر', 'الكمية', 'الإيراد', 'النسبة من الإيراد ٪', 'خصومات', 'عدد العمليات', 'كمية الفترة السابقة', 'إيراد الفترة السابقة', 'آخر بيع'],
+    downloadCSV(`تقرير-${idn.items}-${data.from}-${data.to}`, [
+      [the(idn.item), the(idn.section), 'السعر', 'الكمية', 'الإيراد', 'النسبة من الإيراد ٪', 'خصومات', 'عدد العمليات', 'كمية الفترة السابقة', 'إيراد الفترة السابقة', 'آخر بيع'],
       ...rows.map((i) => [i.name, i.category, i.price ?? '', i.qty, i.revenue, share(i).toFixed(1), i.discount, i.orders, i.qty_prev, i.revenue_prev, i.last_sold ? lastSold(i.last_sold) : '']),
     ]);
   }
 
   const head = (
-    <PageHead title="تقرير الأصناف" sub={data ? `${rangeTitle(data.from, data.to)} · المقارنة مع: ${rangeTitle(data.prev_from, data.prev_to)}` : undefined}>
+    <PageHead title={`تقرير ${the(idn.items)}`} sub={data ? `${rangeTitle(data.from, data.to)} · المقارنة مع: ${rangeTitle(data.prev_from, data.prev_to)}` : undefined}>
       <button className="btn btn-sm" type="button" onClick={csv} disabled={!data}><Download size={16} /> تنزيل Excel</button>
     </PageHead>
   );
@@ -90,29 +92,29 @@ export default function Items() {
     <div>
       {head}{bar}
       <div className="kpis">
-        <Kpi label="إيراد الأصناف" value={fmtPrice(data.total_revenue)} tone="brand" wide>
+        <Kpi label={`إيراد ${idn.items}`} value={fmtPrice(data.total_revenue)} tone="brand" wide>
           <span className="kpi-vs">{ch ? `${ch.text} · ` : ''}قبلها: {fmtPrice(data.total_revenue_prev)}</span>
         </Kpi>
         <Kpi label="القطع المبيعة" value={fmtNum(data.total_qty)} />
-        <Kpi label="أصناف بيعت" value={fmtNum(sold)} tone="ok">{top?.qty ? <span className="kpi-vs">الأول: {top.name}</span> : null}</Kpi>
-        <Kpi label="أصناف لم تُبع أبداً" value={fmtNum(unsold)} tone={unsold ? 'warn' : undefined}>
+        <Kpi label={`${idn.items} بيعت`} value={fmtNum(sold)} tone="ok">{top?.qty ? <span className="kpi-vs">الأول: {top.name}</span> : null}</Kpi>
+        <Kpi label={`${idn.items} لم تُبع أبداً`} value={fmtNum(unsold)} tone={unsold ? 'warn' : undefined}>
           {unsold > 0 && <button className="kpi-link" type="button" onClick={() => { setOnlyUnsold(true); setSort('menu'); }}>اعرضها</button>}
         </Kpi>
         {discount > 0 && <Kpi label="خصومات الأسعار الخاصة" value={fmtPrice(discount)} tone="bad" />}
       </div>
       <div className="filters">
-        <select className="input input-sm" aria-label="القسم" value={cat} onChange={(e) => setCat(e.target.value)}>
+        <select className="input input-sm" aria-label={idn.section} value={cat} onChange={(e) => setCat(e.target.value)}>
           <option value="">كل الأقسام</option>{cats.map((c) => <option key={c}>{c}</option>)}
         </select>
         <select className="input input-sm" aria-label="الترتيب" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
           {SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
-        <label className="search"><Search size={16} aria-hidden /><input className="input input-sm" type="search" placeholder={`ابحث في ${profile.catalog}…`} aria-label="ابحث عن صنف" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+        <label className="search"><Search size={16} aria-hidden /><input className="input input-sm" type="search" placeholder={`ابحث في ${profile.catalog}…`} aria-label={`ابحث عن ${idn.item}`} value={q} onChange={(e) => setQ(e.target.value)} /></label>
         <label className="check"><input type="checkbox" checked={onlyUnsold} onChange={(e) => setOnlyUnsold(e.target.checked)} /> غير المبيعة فقط</label>
       </div>
-      {!rows.length ? <StateBox title="لا توجد أصناف"><p>جرّب فترة أو قسماً آخر، أو ألغِ التصفية.</p></StateBox> : (
+      {!rows.length ? <StateBox title={`لا توجد ${idn.items}`}><p>جرّب فترة أخرى، أو ألغِ التصفية.</p></StateBox> : (
         <div className="table-wrap"><table className="data">
-          <thead><tr><th>الصنف</th><th>الكمية</th><th>الإيراد</th><th>النسبة</th><th>عن الفترة السابقة</th><th>العمليات</th><th>آخر بيع</th></tr></thead>
+          <thead><tr><th>{the(idn.item)}</th><th>الكمية</th><th>الإيراد</th><th>النسبة</th><th>عن الفترة السابقة</th><th>العمليات</th><th>آخر بيع</th></tr></thead>
           <tbody>{rows.map((i) => {
             const c = change(i.qty, i.qty_prev);
             const pct = share(i);

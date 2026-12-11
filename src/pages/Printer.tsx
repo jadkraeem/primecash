@@ -8,18 +8,19 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Printer as PrinterIcon, RotateCcw, Save } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import {
-  LIMITS, PAPER_DEFAULT, RECEIPT_DEFAULT, RECEIPT_MAX, RECEIPT_STYLES, autoPrintOn, cleanPaper, getPaper, kitchenTpl, loadPrintSettings,
-  measureThermal, previewThermal, printThermal, receiptDesign, receiptTpl, sampleOrder, setAutoPrint, setPaper,
+  LIMITS, PAPER_DEFAULT, RECEIPT_MAX, RECEIPT_STYLES, autoPrintOn, cleanPaper, getPaper, kitchenTpl, loadPrintSettings,
+  measureThermal, previewThermal, printThermal, receiptDefault, receiptDesign, receiptTpl, sampleOrder, setAutoPrint, setPaper,
   type Paper, type PaperKind, type PrintSettings, type ReceiptDesign,
 } from '../lib/print';
+import { identityOf } from '../business/identity';
 import { useBusiness } from '../session/session';
 import { PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
 
-const KINDS: Record<'kitchen' | 'invoice', string> = { kitchen: 'ورقة المطبخ', invoice: 'فاتورة الزبون' };
+const KINDS: Record<'kitchen' | 'invoice', string> = { kitchen: 'ورقة المطبخ', invoice: 'الفاتورة' };
 const FIELDS: Record<keyof PaperKind, string> = { font: 'حجم الخط ٪', min: 'أقل طول للورقة (ملم)', extra: 'فراغ في آخر الورقة (ملم)' };
-const FLAGS: Array<[keyof ReceiptDesign, string]> = [['cup', 'رسمة الفنجان بجانب الاسم'], ['price', 'عمود سعر الوحدة'], ['count', 'عدد القطع'], ['totalDark', 'الإجمالي بخلفية سوداء']];
+const FLAGS: Array<[keyof ReceiptDesign, string]> = [['cup', 'رمز النشاط بجانب الاسم'], ['price', 'عمود سعر الوحدة'], ['count', 'عدد القطع'], ['totalDark', 'الإجمالي بخلفية سوداء']];
 
 function Preview({ tpl, paper }: { tpl: string; paper: Paper }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -33,7 +34,7 @@ export default function Printer() {
   const boss = business.role === 'owner' || business.role === 'manager';
   const [st, setSt] = useState<PrintSettings | null>(null);
   const [error, setError] = useState('');
-  const [design, setDesign] = useState<ReceiptDesign>(RECEIPT_DEFAULT);
+  const [design, setDesign] = useState<ReceiptDesign>(() => receiptDefault(business.kind));
   const [paper, setPaperState] = useState<Paper>(getPaper());
   const [raw, setRaw] = useState<Record<string, string>>({});
   const [auto, setAuto] = useState(autoPrintOn());
@@ -41,7 +42,7 @@ export default function Printer() {
   const [derr, setDerr] = useState('');
 
   useEffect(() => {
-    loadPrintSettings(business.id, true).then((s) => { setSt(s); setDesign(receiptDesign(s.receipt)); }).catch((e) => setError(errText(e)));
+    loadPrintSettings(business.id, true).then((s) => { setSt(s); setDesign(receiptDesign(s.receipt, s.kind)); }).catch((e) => setError(errText(e)));
   }, [business.id]);
 
   // القيم المكتوبة تُقرأ كما هي، وتُقصّ إلى حدودها عند الحفظ والقياس
@@ -50,8 +51,11 @@ export default function Printer() {
     kitchen: Object.fromEntries((Object.keys(FIELDS) as Array<keyof PaperKind>).map((f) => [f, raw[`kitchen_${f}`] ?? paper.kitchen[f]])) as unknown as PaperKind,
     invoice: Object.fromEntries((Object.keys(FIELDS) as Array<keyof PaperKind>).map((f) => [f, raw[`invoice_${f}`] ?? paper.invoice[f]])) as unknown as PaperKind,
   }), [paper, raw]);
-  const sample = useMemo(() => sampleOrder(), []);
-  const tplOf = (k: 'kitchen' | 'invoice') => (k === 'kitchen' ? kitchenTpl(sample) : receiptTpl(sample, st ? { cafe: st.cafe, receipt: design } : null));
+  const sample = useMemo(() => sampleOrder(business.kind), [business.kind]);
+  const id = identityOf(business.kind).receipt;
+  // ورقة المطبخ والطباعة التلقائية لها فقط من له مطبخ وطاولات
+  const kinds = (Object.keys(KINDS) as Array<'kitchen' | 'invoice'>).filter((k) => k === 'invoice' || profile.dineIn);
+  const tplOf = (k: 'kitchen' | 'invoice') => (k === 'kitchen' ? kitchenTpl(sample) : receiptTpl(sample, st ? { cafe: st.cafe, receipt: design, kind: st.kind } : null));
 
   if (error) return <StateBox title="تعذّر التحميل"><p>{error}</p></StateBox>;
   if (!st) return <Spinner />;
@@ -93,23 +97,23 @@ export default function Printer() {
             {text('footer', 'عبارة النهاية', '', 2)}
             {text('footer2', 'سطر صغير تحتها (اختياري)', 'مثلاً: تابعونا على إنستغرام', 2)}
             <div className="field"><span>ما يظهر في الفاتورة</span>
-              <div className="rc-flags">{FLAGS.map(([k, l]) => <label key={k} className="check"><input type="checkbox" checked={design[k] as boolean} onChange={(e) => setDesign({ ...design, [k]: e.target.checked })} /> {l}</label>)}</div></div>
+              <div className="rc-flags">{FLAGS.map(([k, l]) => <label key={k} className="check"><input type="checkbox" checked={design[k] as boolean} onChange={(e) => setDesign({ ...design, [k]: e.target.checked })} /> {k === 'count' ? id.countLabel : l}</label>)}</div></div>
             {derr && <p className="form-error" role="alert">{derr}</p>}
             <div className="row row-start">
               <button className="btn btn-primary" type="button" disabled={busy} onClick={saveDesign}><Save size={16} /> حفظ شكل الفاتورة</button>
               <button className="btn" type="button" onClick={() => printThermal(tplOf('invoice'))}><PrinterIcon size={16} /> اطبع تجربة</button>
-              <button className="btn btn-ghost" type="button" onClick={() => { setDesign({ ...RECEIPT_DEFAULT }); toast('عاد الشكل الأصلي في المعاينة. اضغط «حفظ» لتثبيته.'); }}><RotateCcw size={16} /> استعادة الأصل</button>
+              <button className="btn btn-ghost" type="button" onClick={() => { setDesign(receiptDefault(business.kind)); toast('عاد الشكل الأصلي في المعاينة. اضغط «حفظ» لتثبيته.'); }}><RotateCcw size={16} /> استعادة الأصل</button>
             </div>
           </div>
           <div className="rc-preview"><small className="muted">معاينة</small><Preview tpl={tplOf('invoice')} paper={draft} /></div>
         </section>
       )}
 
-      <section className="section">
+      {profile.dineIn && <section className="section">
         <h3>الطباعة التلقائية</h3>
         <label className="switch-row narrow"><input type="checkbox" checked={auto} onChange={(e) => { setAutoPrint(e.target.checked); setAuto(e.target.checked); toast(e.target.checked ? 'الطباعة التلقائية مفعّلة على هذا الجهاز' : 'أُوقفت الطباعة التلقائية على هذا الجهاز'); }} />
           <span><b>اطبع ورقة المطبخ تلقائياً لكل طلب جديد</b><small className="muted">تعمل على هذا الجهاز فقط عندما تكون شاشة الطلبات أو المطبخ مفتوحة. فعّلها على جهاز واحد فقط (الموصول بالطابعة) كي لا تُطبع الورقة مرتين.</small></span></label>
-      </section>
+      </section>}
 
       <section className="section narrow">
         <h3>قياس الورق</h3>
@@ -120,7 +124,7 @@ export default function Printer() {
               <option value={80}>80 ملم (العريض)</option><option value={58}>58 ملم (الضيق)</option></select></label>
         </div>
         <div className="grid-2">
-          {(Object.keys(KINDS) as Array<'kitchen' | 'invoice'>).map((k) => (
+          {kinds.map((k) => (
             <section key={k} className="card panel">
               <h3>{KINDS[k]}</h3>
               {(Object.keys(FIELDS) as Array<keyof PaperKind>).map((f) => (

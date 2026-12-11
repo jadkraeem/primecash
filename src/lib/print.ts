@@ -9,6 +9,7 @@ import { sb, errText } from './supabase';
 import { fmtNum, fmtPrice, parseNumber } from './format';
 import { fmtDT } from './dates';
 import { TZ } from './config';
+import { identityOf } from '../business/identity';
 
 const store = {
   get<T>(k: string, d: T): T { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return (v ?? d) as T; } catch { return d; } },
@@ -55,24 +56,28 @@ export const RECEIPT_DEFAULT: ReceiptDesign = {
   footer: 'شكراً لزيارتكم', footer2: '', cup: true, price: true, count: true, totalDark: false,
 };
 export const RECEIPT_MAX = { title: 40, header: 120, address: 120, phone: 40, footer: 200, footer2: 200 } as const;
-export function receiptDesign(raw: unknown): ReceiptDesign {
+/** الشكل الافتراضي لنوع النشاط: عبارة نهايته من هويته (فنجان القهوة وعبارة الزيارة ليسا لمحل الورد) */
+export const receiptDefault = (kind?: string | null): ReceiptDesign => ({ ...RECEIPT_DEFAULT, footer: identityOf(kind).receipt.footer });
+export function receiptDesign(raw: unknown, kind?: string | null): ReceiptDesign {
   const r = (raw || {}) as Record<string, unknown>;
-  const d = { ...RECEIPT_DEFAULT } as Record<string, unknown>;
+  const d = { ...receiptDefault(kind) } as Record<string, unknown>;
   Object.keys(d).forEach((k) => { if (typeof r[k] === typeof d[k]) d[k] = r[k]; });
+  // العبارة العامة القديمة كانت تُحفظ تلقائياً لكل الأنواع: تعدّ غير مكتوبة فتأخذ عبارة نوع النشاط
+  if (r.footer === RECEIPT_DEFAULT.footer) d.footer = identityOf(kind).receipt.footer;
   (Object.keys(RECEIPT_MAX) as Array<keyof typeof RECEIPT_MAX>).forEach((k) => { d[k] = String(d[k]).slice(0, RECEIPT_MAX[k]); });
   if (!(String(d.style) in RECEIPT_STYLES)) d.style = 'classic';
   if (d.titleSize !== 'big') d.titleSize = 'normal';
   return d as unknown as ReceiptDesign;
 }
 
-export interface PrintSettings { cafeId: string; cafe: string; role: string; receipt: ReceiptDesign }
+export interface PrintSettings { cafeId: string; cafe: string; role: string; kind: string; receipt: ReceiptDesign }
 let settings: PrintSettings | null = null;
 export async function loadPrintSettings(cafeId: string, force = false): Promise<PrintSettings> {
   if (settings && !force && settings.cafeId === cafeId) return settings;
   const { data, error } = await sb.rpc('print_settings', { p_cafe: cafeId });
   if (error) throw error;
-  const d = data as { cafe: string; role: string; receipt: unknown };
-  settings = { cafeId, cafe: d.cafe, role: d.role, receipt: receiptDesign(d.receipt) };
+  const d = data as { cafe: string; role: string; kind?: string; receipt: unknown };
+  settings = { cafeId, cafe: d.cafe, role: d.role, kind: d.kind || 'cafe', receipt: receiptDesign(d.receipt, d.kind) };
   return settings;
 }
 
@@ -85,7 +90,7 @@ export interface PrintOrder {
   ticket_at?: string | null; printed_at?: string | null; lines: PrintLine[];
 }
 const PAY: Record<string, string> = { cash: 'نقداً', card: 'بطاقة', transfer: 'تحويل' };
-const CUP = '<svg viewBox="0 0 24 24"><path d="M10 2v2M14 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1M6 2v2"/></svg>';
+const logoSvg = (inner: string) => `<svg viewBox="0 0 24 24">${inner}</svg>`;
 const textLines = (t: string, cls: string) => String(t || '').split('\n').map((x) => x.trim()).filter(Boolean).map((x) => `<div class="${cls}">${esc(x)}</div>`).join('');
 export const tableText = (no: number | null | undefined, label?: string | null) => `طاولة ${no ?? ''}${label ? ` — ${label}` : ''}`;
 /** مكان الطلب بلا رموز */
@@ -108,27 +113,30 @@ function groupLines(list: PrintLine[]) {
 }
 
 /** فاتورة الزبون (got/change إن كان الدفع نقداً مع حساب الباقي) */
-export function receiptTpl(o: PrintOrder, s: Pick<PrintSettings, 'cafe' | 'receipt'> | null = settings) {
-  const d = receiptDesign(s?.receipt);
+export function receiptTpl(o: PrintOrder, s: Pick<PrintSettings, 'cafe' | 'receipt' | 'kind'> | null = settings) {
+  const id = identityOf(s?.kind).receipt;
+  const d = receiptDesign(s?.receipt, s?.kind);
+  // المتجر والمستودع والمدرسة بلا طاولات: لا يُكتب «كاونتر»، ويُكتفى باسم الزبون إن وُجد
+  const place = id.place ? placeText(o) : o.kind === 'takeaway' ? placeText(o) : (o.name || '');
   const g = groupLines(o.lines);
   const count = (o.lines || []).reduce((a, l) => a + Number(l.qty), 0);
   return `<div class="receipt st-${d.style}${d.totalDark ? ' total-dark' : ''}">
-    <h1 class="${d.titleSize === 'big' ? 'huge' : ''}">${d.cup ? `<span class="cup">${CUP}</span> ` : ''}${esc(d.title || s?.cafe || '')}</h1>
+    <h1 class="${d.titleSize === 'big' ? 'huge' : ''}">${d.cup ? `<span class="cup">${logoSvg(id.icon)}</span> ` : ''}${esc(d.title || s?.cafe || '')}</h1>
     ${d.address ? `<div class="center small">${esc(d.address)}</div>` : ''}
     ${d.phone ? `<div class="center small" dir="ltr">${esc(d.phone)}</div>` : ''}
     ${textLines(d.header, 'center head-note')}
-    <div class="big place">${esc(placeText(o))}</div>
-    <div class="center small">فاتورة #${esc(o.no)} · ${esc(fmtDT(o.created_at || Date.now()))}</div>
+    ${place ? `<div class="big place">${esc(place)}</div>` : ''}
+    <div class="center small">${esc(id.doc)} #${esc(o.no)} · ${esc(fmtDT(o.created_at || Date.now()))}</div>
     ${o.phone ? `<div class="center small" dir="ltr">${esc(o.phone)}</div>` : ''}
     <hr>
     <table class="items">
-      <thead><tr><th>الصنف</th>${d.price ? '<th>السعر</th>' : ''}<th>العدد</th><th>الإجمالي</th></tr></thead>
+      <thead><tr><th>${esc(id.itemCol)}</th>${d.price ? '<th>السعر</th>' : ''}<th>العدد</th><th>الإجمالي</th></tr></thead>
       <tbody>${g.map((l) => `<tr><td>${esc(l.name)}${l.note ? `<div class="note">ملاحظة: ${esc(l.note)}</div>` : ''}</td>
         ${d.price ? `<td class="n">${esc(fmtNum(l.price))}</td>` : ''}<td class="n">${esc(fmtNum(l.qty))}</td><td class="n">${esc(fmtNum(l.price * l.qty))}</td></tr>`).join('')}</tbody>
     </table>
     <hr>
-    ${d.count ? `<div class="line"><span>عدد القطع</span><span>${esc(fmtNum(count))}</span></div>` : ''}
-    <div class="line total"><span>إجمالي الفاتورة</span><span>${esc(fmtPrice(o.total))}</span></div>
+    ${d.count ? `<div class="line"><span>${esc(id.countLabel)}</span><span>${esc(fmtNum(count))}</span></div>` : ''}
+    <div class="line total"><span>${esc(id.totalLabel)}</span><span>${esc(fmtPrice(o.total))}</span></div>
     ${o.paid && o.pay_method ? `<div class="line"><span>الدفع</span><span>${esc(PAY[o.pay_method] || o.pay_method)}</span></div>
       ${o.pay_method === 'cash' && o.got != null ? `<div class="line"><span>المستلم</span><span>${esc(fmtPrice(o.got))}</span></div>
         <div class="line"><span>الباقي</span><span>${esc(fmtPrice(o.change ?? 0))}</span></div>` : ''}`
@@ -375,7 +383,12 @@ export async function reprint(cafeId: string, row: LogRow) {
   logPrint(cafeId, row.kind, { order: row.order_id, doc_no: row.doc_no, total: row.total, snap: row.snapshot });
 }
 /** طلب تجربة (لا يُحفظ) */
-export const sampleOrder = (): PrintOrder => ({
-  no: 'تجربة', kind: 'table', table: 5, created_at: new Date().toISOString(), total: 23000, paid: true, pay_method: 'cash', got: 25000, change: 2000,
-  lines: [{ name: 'قهوة تركية', price: 6000, qty: 2, note: 'بلا سكر' }, { name: 'كرواسان', price: 11000, qty: 1, note: '' }],
-});
+export function sampleOrder(kind?: string | null): PrintOrder {
+  const s = identityOf(kind).receipt.sample;
+  const total = s.lines.reduce((t, l) => t + l.price * l.qty, 0);
+  const got = Math.ceil(total / 50000) * 50000;
+  return {
+    no: 'تجربة', kind: s.kind, table: s.table ?? null, name: s.name ?? '', created_at: new Date().toISOString(), total, paid: true, pay_method: 'cash', got, change: got - total,
+    lines: s.lines.map((l) => ({ ...l, note: l.note ?? '' })),
+  };
+}

@@ -12,6 +12,7 @@ import { fmtNum, fmtPrice, parseNumber } from '../lib/format';
 import { mediaUrl, removeImages, uploadImage } from '../lib/media';
 import { drawQr, qrMatrix, qrCard, printCards, downloadCanvas } from '../lib/qr';
 import { useCafeChanges } from '../lib/live';
+import { identityOf, the, type StatusKey } from '../business/identity';
 import { useBusiness } from '../session/session';
 import { Modal, useDialogs } from '../ui/dialog';
 import { PageHead } from '../ui/kit';
@@ -26,36 +27,21 @@ interface Item {
 }
 interface MenuData { can_edit: boolean; categories: Cat[]; items: Item[] }
 
-type Status = 'available' | 'sold_out' | 'soon' | 'custom' | 'hidden';
-const STATUS: Record<Status, { label: string; badge: string; hint: string }> = {
-  available: { label: 'متوفر', badge: 'is-ok', hint: '' },
-  sold_out: { label: 'نفد', badge: 'is-warn', hint: 'يظهر للزبون أنه نفد' },
-  soon: { label: 'قريباً', badge: 'is-gold', hint: 'يظهر «قريباً» ولا يُطلب' },
-  custom: { label: 'حالة تكتبها', badge: 'is-gold', hint: 'مثلاً: بعد الساعة 5' },
-  hidden: { label: 'مخفي', badge: 'is-bad', hint: 'لا يظهر للزبون أبداً' },
-};
+type Status = StatusKey;
+const BADGE: Record<Status, string> = { available: 'is-ok', sold_out: 'is-warn', soon: 'is-gold', custom: 'is-gold', hidden: 'is-bad' };
 const statusOf = (it: Item): Status => (it.available ? 'available' : it.hidden ? 'hidden' : it.off_label === 'قريباً' ? 'soon' : it.off_label ? 'custom' : 'sold_out');
-
-/** أقسام جاهزة بضغطة، حسب نوع النشاط */
-const QUICK: Record<string, string[]> = {
-  cafe: ['مشروبات ساخنة', 'مشروبات باردة', 'حلويات', 'وجبات خفيفة'],
-  restaurant: ['مقبلات', 'أطباق رئيسية', 'سلطات', 'مشروبات'],
-  shop: ['مواد غذائية', 'منظفات', 'مشروبات', 'متفرقات'],
-  flowers: ['باقات ورد', 'تنسيقات', 'هدايا', 'نباتات'],
-  warehouse: ['مواد أولية', 'مواد تعبئة', 'قطع', 'متفرقات'],
-  school: ['أقساط', 'كتب وقرطاسية', 'نقل', 'أنشطة'],
-};
 
 // ---------- نموذج الصنف ----------
 function ItemForm({ item, cats, defCat, onClose, onSaved }: { item: Item | null; cats: Cat[]; defCat: string; onClose: () => void; onSaved: (name: string) => void }) {
   const { business } = useBusiness();
+  const idn = identityOf(business.kind);
   const [name, setName] = useState(item?.name ?? '');
   const [cat, setCat] = useState(item ? String(item.category_id) : defCat);
   const [price, setPrice] = useState(item ? String(item.price) : '');
   const [desc, setDesc] = useState(item?.description ?? '');
   const [avail, setAvail] = useState(item?.available ?? true);
   const toast = useToast();
-  const hasBarcode = business.kind !== 'school';   // الباركود ميزة أساسية مجانية لكل الأنشطة عدا المدرسة
+  const hasBarcode = idn.barcode;   // الباركود ميزة أساسية مجانية لكل الأنشطة عدا المدرسة
   const [code, setCode] = useState(item?.barcode ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [dropImg, setDropImg] = useState(false);
@@ -67,8 +53,8 @@ function ItemForm({ item, cats, defCat, onClose, onSaved }: { item: Item | null;
   async function submit(e: FormEvent) {
     e.preventDefault();
     const p = parseNumber(price);
-    if (!name.trim()) { setErr('اكتب اسم الصنف.'); return; }
-    if (!cat) { setErr('اختر القسم.'); return; }
+    if (!name.trim()) { setErr(`اكتب اسم ${idn.item === 'مادة' ? 'المادة' : the(idn.item)}.`); return; }
+    if (!cat) { setErr(`اختر ${the(idn.section)}.`); return; }
     if (p === null) { setErr('اكتب السعر بالأرقام فقط، مثل 15000.'); return; }
     if (hasBarcode && code.trim() && !/^[0-9A-Za-z.\-٠-٩]{3,40}$/.test(code.trim())) { setErr('الباركود: أرقام وحروف إنجليزية فقط (3 إلى 40).'); return; }
     setErr(''); setBusy(true);
@@ -98,35 +84,35 @@ function ItemForm({ item, cats, defCat, onClose, onSaved }: { item: Item | null;
     }
   }
   return (
-    <Modal title={item ? `تعديل «${item.name}»` : 'صنف جديد'} onClose={onClose}>
+    <Modal title={item ? `تعديل «${item.name}»` : idn.newItem} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
-        <div className="img-pick">
+        {idn.image !== 'none' && <div className="img-pick">
           <span className="img-preview">{preview ? <img src={preview} alt="" /> : <Camera size={26} aria-hidden="true" />}</span>
           <div className="row row-start">
             <label className="btn btn-sm"><Camera size={14} /> {preview ? 'تغيير الصورة' : 'اختيار صورة'}
               <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setFile(f); setDropImg(false); } }} /></label>
             {preview && <button className="btn btn-ghost btn-sm" type="button" onClick={() => { setFile(null); setDropImg(true); }}><ImageOff size={14} /> بلا صورة</button>}
           </div>
-        </div>
-        <label className="field"><span>اسم الصنف</span><input className="input" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} autoFocus /></label>
+        </div>}
+        <label className="field"><span>اسم {the(idn.item)}</span><input className="input" maxLength={80} value={name} placeholder={idn.ph.name} onChange={(e) => setName(e.target.value)} autoFocus /></label>
         <div className="form-2">
-          <label className="field"><span>القسم</span>
+          <label className="field"><span>{the(idn.section)}</span>
             <select className="input" value={cat} onChange={(e) => setCat(e.target.value)}>
-              <option value="">اختر القسم</option>
+              <option value="">اختر {the(idn.section)}</option>
               {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select></label>
-          <label className="field"><span>السعر (ل.س)</span><input className="input num" inputMode="numeric" dir="ltr" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="15000" /></label>
+          <label className="field"><span>{idn.priceLabel}</span><input className="input num" inputMode="numeric" dir="ltr" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={idn.ph.price} /></label>
         </div>
-        <label className="field"><span>وصف قصير (اختياري)</span><input className="input" maxLength={300} value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
+        <label className="field"><span>{idn.descLabel}</span><input className="input" maxLength={300} value={desc} placeholder={idn.ph.desc} onChange={(e) => setDesc(e.target.value)} /></label>
         {hasBarcode && (
           <label className="field"><span>الباركود (اختياري)</span>
             <input className="input num" dir="ltr" maxLength={40} inputMode="text" autoComplete="off" value={code} placeholder="امسحه بالقارئ أو اكتبه"
               onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} />
             <small className="muted">ضع المؤشر هنا وامسح باركود العلبة بالقارئ، فيُكتب وحده.</small></label>
         )}
-        <label className="check"><input type="checkbox" checked={avail} onChange={(e) => setAvail(e.target.checked)} /> متوفر الآن</label>
+        <label className="check"><input type="checkbox" checked={avail} onChange={(e) => setAvail(e.target.checked)} /> {idn.availLabel}</label>
         {err && <p className="form-error" role="alert">{err}</p>}
-        <button className="btn btn-primary btn-block" type="submit" disabled={busy}>{busy ? 'جارٍ الحفظ…' : item ? 'حفظ التعديل' : 'إضافة الصنف'}</button>
+        <button className="btn btn-primary btn-block" type="submit" disabled={busy}>{busy ? 'جارٍ الحفظ…' : item ? 'حفظ التعديل' : idn.addAction}</button>
       </form>
     </Modal>
   );
@@ -135,13 +121,14 @@ function ItemForm({ item, cats, defCat, onClose, onSaved }: { item: Item | null;
 // ---------- الحالة: صنف واحد أو قسم كامل ----------
 function StatusForm({ items, title, onClose, onDone }: { items: Item[]; title: string; onClose: () => void; onDone: (s: Status, label: string | null) => void }) {
   const { business } = useBusiness();
+  const idn = identityOf(business.kind);
   const toast = useToast();
   const cur = items.length === 1 ? statusOf(items[0]) : null;
   const [custom, setCustom] = useState(cur === 'custom');
   const [label, setLabel] = useState(cur === 'custom' ? items[0].off_label ?? '' : '');
   const counts = items.length > 1
     ? Object.entries(items.reduce<Record<string, number>>((a, it) => { const s = statusOf(it); a[s] = (a[s] || 0) + 1; return a; }, {}))
-      .map(([s, n]) => `${STATUS[s as Status].label}: ${fmtNum(n)}`).join(' · ') : '';
+      .map(([s, n]) => `${idn.status[s as Status].label}: ${fmtNum(n)}`).join(' · ') : '';
   async function apply(s: Status, l: string | null = null) {
     if (items.length === 1 && s === cur && s !== 'custom') { onClose(); return; }
     const { error } = await sb.rpc('menu_set_status', { p_cafe: business.id, p_ids: items.map((i) => i.id), p_status: s, p_label: l });
@@ -151,17 +138,17 @@ function StatusForm({ items, title, onClose, onDone }: { items: Item[]; title: s
   return (
     <Modal title={title} onClose={onClose}>
       <div className="form">
-        {counts && <p className="muted small">{fmtNum(items.length)} صنف الآن: {counts}</p>}
+        {counts && <p className="muted small">{fmtNum(items.length)} {idn.items} الآن: {counts}</p>}
         <div className="role-pick">
-          {(Object.keys(STATUS) as Status[]).map((k) => (
+          {idn.allowed.map((k) => (
             <button key={k} type="button" className={`role-opt${cur === k ? ' is-on' : ''}`} onClick={() => (k === 'custom' ? setCustom(true) : apply(k))}>
-              <b>{STATUS[k].label}</b>{STATUS[k].hint && <small className="muted">{STATUS[k].hint}</small>}
+              <b>{idn.status[k].label}</b>{idn.status[k].hint && <small className="muted">{idn.status[k].hint}</small>}
             </button>
           ))}
         </div>
         {custom && (
           <form className="form" noValidate onSubmit={(e) => { e.preventDefault(); if (!label.trim()) { toast('اكتب الحالة.', true); return; } apply('custom', label.trim()); }}>
-            <label className="field"><span>الحالة التي تظهر للزبون (حتى 30 حرفاً)</span><input className="input" maxLength={30} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="مثلاً: بعد الساعة 5" autoFocus /></label>
+            <label className="field"><span>الحالة التي تظهر للزبون (حتى 30 حرفاً)</span><input className="input" maxLength={30} value={label} onChange={(e) => setLabel(e.target.value)} placeholder={idn.status.custom.hint || 'مثلاً: بعد الساعة 5'} autoFocus /></label>
             <button className="btn btn-primary" type="submit"><Save size={16} /> حفظ</button>
           </form>
         )}
@@ -173,6 +160,7 @@ function StatusForm({ items, title, onClose, onDone }: { items: Item[]; title: s
 // ---------- نافذة الأقسام ----------
 function CatsDialog({ data, quick, onClose, reload, move }: { data: MenuData; quick: string[]; onClose: () => void; reload: () => Promise<void>; move: (kind: 'cat', id: number, dir: number) => Promise<void> }) {
   const { business } = useBusiness();
+  const idn = identityOf(business.kind);
   const toast = useToast();
   const dialogs = useDialogs();
   const [names, setNames] = useState<Record<number, string>>({});
@@ -185,39 +173,39 @@ function CatsDialog({ data, quick, onClose, reload, move }: { data: MenuData; qu
     setBusy(false);
     if (error) { toast(errText(error), true); return false; }
     await reload();
-    toast(id ? 'عُدّل اسم القسم' : `أُضيف قسم «${name.trim()}»`);
+    toast(id ? `عُدّل اسم ${the(idn.section)}` : `أُضيف «${name.trim()}»`);
     return true;
   }
   async function del(c: Cat) {
     const n = data.items.filter((i) => i.category_id === c.id).length;
-    if (!await dialogs.confirm(n ? `حذف قسم «${c.name}» مع ${fmtNum(n)} صنف فيه؟ لا يمكن استرجاعها.` : `حذف قسم «${c.name}»؟`, { ok: 'حذف القسم' })) return;
+    if (!await dialogs.confirm(n ? `حذف ${the(idn.section)} «${c.name}» ${idn.sectionFem ? 'ومعها' : 'ومعه'} ${fmtNum(n)} من ${idn.items}؟ لا يمكن استرجاعها.` : `حذف ${the(idn.section)} «${c.name}»؟`, { ok: `حذف ${the(idn.section)}` })) return;
     const { data: paths, error } = await sb.rpc('menu_delete_category', { p_cafe: business.id, p_id: c.id });
     if (error) { toast(errText(error), true); return; }
     await removeImages((paths as string[]) || []);
-    toast('حُذف القسم'); await reload();
+    toast(`حُذف «${c.name}»`); await reload();
   }
   const cats = data.categories;
   return (
-    <Modal title="الأقسام" onClose={onClose}>
+    <Modal title={the(idn.sections)} onClose={onClose}>
       <div className="form">
         {cats.length ? (
           <div className="cat-list">
             {cats.map((c, i) => (
               <form key={c.id} className="cat-line" noValidate onSubmit={async (e) => { e.preventDefault(); if (await save(c.id, names[c.id] ?? c.name)) setNames((m) => { const n = { ...m }; delete n[c.id]; return n; }); }}>
-                <input className="input" maxLength={60} value={names[c.id] ?? c.name} onChange={(e) => setNames((m) => ({ ...m, [c.id]: e.target.value }))} aria-label="اسم القسم" />
-                <small className="muted nowrap">{fmtNum(data.items.filter((x) => x.category_id === c.id).length)} صنف</small>
+                <input className="input" maxLength={60} value={names[c.id] ?? c.name} onChange={(e) => setNames((m) => ({ ...m, [c.id]: e.target.value }))} aria-label={`اسم ${the(idn.section)}`} />
+                <small className="muted nowrap">{fmtNum(data.items.filter((x) => x.category_id === c.id).length)} {idn.item}</small>
                 <span className="row cat-acts">
                   {names[c.id] !== undefined && names[c.id] !== c.name && <button className="icon-btn icon-btn-sm" type="submit" aria-label="حفظ الاسم" disabled={busy}><Save size={16} /></button>}
                   <button className="icon-btn icon-btn-sm" type="button" disabled={i === 0} aria-label="إلى الأعلى" onClick={() => move('cat', c.id, -1)}><ArrowUp size={16} /></button>
                   <button className="icon-btn icon-btn-sm" type="button" disabled={i === cats.length - 1} aria-label="إلى الأسفل" onClick={() => move('cat', c.id, 1)}><ArrowDown size={16} /></button>
-                  <button className="icon-btn icon-btn-sm is-danger" type="button" aria-label="حذف القسم" onClick={() => del(c)}><Trash2 size={16} /></button>
+                  <button className="icon-btn icon-btn-sm is-danger" type="button" aria-label={`حذف ${the(idn.section)}`} onClick={() => del(c)}><Trash2 size={16} /></button>
                 </span>
               </form>
             ))}
           </div>
-        ) : <p className="muted">لا توجد أقسام بعد. ابدأ بقسم، أو اختر بضغطة:</p>}
+        ) : <p className="muted">لا توجد {idn.sections} بعد. {idn.empty}</p>}
         <form className="cat-line" noValidate onSubmit={async (e) => { e.preventDefault(); if (await save(null, fresh)) setFresh(''); }}>
-          <input className="input" maxLength={60} value={fresh} onChange={(e) => setFresh(e.target.value)} placeholder="اسم قسم جديد" aria-label="اسم قسم جديد" />
+          <input className="input" maxLength={60} value={fresh} onChange={(e) => setFresh(e.target.value)} placeholder={`اسم ${idn.section} ${idn.sectionFem ? 'جديدة' : 'جديد'}`} aria-label={`اسم ${idn.section} ${idn.sectionFem ? 'جديدة' : 'جديد'}`} />
           <button className="btn btn-primary btn-sm" type="submit" disabled={busy || !fresh.trim()}><Plus size={14} /> إضافة</button>
         </form>
         {!cats.length && <div className="chips">{quick.map((q) => <button key={q} className="chip" type="button" onClick={() => save(null, q)}>+ {q}</button>)}</div>}
@@ -227,7 +215,7 @@ function CatsDialog({ data, quick, onClose, reload, move }: { data: MenuData; qu
 }
 
 // ---------- الرابط والرمز ----------
-function SharePanel({ url, line, title = 'رابط صفحة الزبائن' }: { url: string; line: string; title?: string }) {
+function SharePanel({ url, line, title, what }: { url: string; line: string; title: string; what: string }) {
   const { business } = useBusiness();
   const toast = useToast();
   const ref = useRef<HTMLCanvasElement>(null);
@@ -238,7 +226,7 @@ function SharePanel({ url, line, title = 'رابط صفحة الزبائن' }: {
       <canvas ref={ref} width={220} height={220} role="img" aria-label="رمز QR لصفحة الزبائن" />
       <div className="cat-share-text">
         <h3>{title}</h3>
-        <p className="muted small">يفتح هذا الرابط قائمتك لدى زبائنك. أي تعديل هنا يصلهم فوراً.</p>
+        <p className="muted small">يفتح هذا الرابط {what} لدى زبائنك. أي تعديل هنا يصلهم فوراً.</p>
         <div className="copy-row"><code>{url}</code>
           <button className="icon-btn icon-btn-sm" type="button" aria-label="نسخ الرابط" onClick={async () => { try { await navigator.clipboard.writeText(url); toast('نُسخ الرابط'); } catch { toast('انسخ الرابط يدوياً', true); } }}><Copy size={15} /></button></div>
         <div className="row row-start">
@@ -270,7 +258,8 @@ export default function Catalog() {
   useCafeChanges(business.id, load);
 
   const url = `${PRIMEVIEW_SITE}m/?c=${encodeURIComponent(business.slug)}`;
-  const quick = QUICK[profile.kind] ?? QUICK.cafe;
+  const idn = identityOf(business.kind);
+  const quick = idn.quick;
   const catName = (id: number) => data?.categories.find((c) => c.id === id)?.name ?? '—';
 
   const ordered = useMemo(() => {
@@ -299,11 +288,11 @@ export default function Catalog() {
     const { data: path, error: e } = await sb.rpc('menu_delete_item', { p_cafe: business.id, p_id: it.id });
     if (e) { toast(errText(e), true); return; }
     await removeImages([path as string]);
-    toast('حُذف الصنف'); load();
+    toast(`حُذف «${it.name}»`); load();
   }
   async function quickCat(name: string) {
     const { error: e } = await sb.rpc('menu_save_category', { p_cafe: business.id, p_id: null, p_name: name });
-    if (e) toast(errText(e), true); else { toast(`أُضيف قسم «${name}»`); load(); }
+    if (e) toast(errText(e), true); else { toast(`أُضيف «${name}»`); load(); }
   }
 
   if (!data) return error ? <StateBox title="تعذّر التحميل"><p>{error}</p><button className="btn" type="button" onClick={load}>إعادة المحاولة</button></StateBox> : <Spinner />;
@@ -314,36 +303,36 @@ export default function Catalog() {
 
   return (
     <div>
-      <PageHead title={`إدارة ${profile.catalog}`} sub={edit ? 'أضف الأقسام والأصناف وأسعارها وصورها. ما تغيّره يظهر للزبائن فوراً.' : 'يمكنك تحديد الأصناف «نفد» أو «متوفر». تعديل الأسعار والأصناف من صلاحية المالك أو المدير.'}>
-        {edit && <button className="btn" type="button" onClick={() => setModal({ k: 'cats' })}><FolderTree size={16} /> الأقسام</button>}
-        {edit && <button className="btn btn-primary" type="button" disabled={!data.categories.length} onClick={() => setModal({ k: 'item', item: null })}><Plus size={16} /> صنف جديد</button>}
+      <PageHead title={`إدارة ${profile.catalog}`} sub={edit ? `أضف ${idn.sections} و${idn.items} وأسعارها${idn.image !== 'none' ? ' وصورها' : ''}.${idn.page ? ' ما تغيّره يظهر للزبائن فوراً.' : ''}` : `يمكنك تغيير حالة ${idn.items} («${idn.status.sold_out.label}» أو «${idn.status.available.label}»). تعديل الأسعار والإضافة من صلاحية المالك أو المدير.`}>
+        {edit && <button className="btn" type="button" onClick={() => setModal({ k: 'cats' })}><FolderTree size={16} /> {the(idn.sections)}</button>}
+        {edit && <button className="btn btn-primary" type="button" disabled={!data.categories.length} onClick={() => setModal({ k: 'item', item: null })}><Plus size={16} /> {idn.newItem}</button>}
       </PageHead>
 
-      <SharePanel url={url} title={profile.dineIn ? 'الرمز العام (للباب أو الكاونتر)' : undefined} line={profile.dineIn ? 'امسح الرمز لعرض المنيو' : `امسح الرمز لعرض ${profile.catalog}`} />
+      {idn.page && <SharePanel url={url} what={idn.page.name} title={profile.dineIn ? 'الرمز العام (للباب أو الكاونتر)' : idn.page.title} line={idn.page.line} />}
       {profile.dineIn && <TableCodes />}
 
       {!data.categories.length ? (
         <StateBox title={`${profile.catalog} فارغ بعد`}>
-          <p>{edit ? 'ابدأ بقسم، أو اختر أحد هذه الأقسام بضغطة:' : 'لم يُضف صاحب العمل أصنافاً بعد.'}</p>
+          <p>{edit ? idn.empty : `لم يُضف صاحب العمل ${idn.items} بعد.`}</p>
           {edit && <div className="chips">{quick.map((x) => <button key={x} className="chip" type="button" onClick={() => quickCat(x)}>+ {x}</button>)}</div>}
         </StateBox>
       ) : (
         <section className="section">
           <div className="filters">
-            <label className="search"><Search size={16} /><input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن صنف…" aria-label="بحث عن صنف" /></label>
-            <select className="input" value={fcat} onChange={(e) => setFcat(e.target.value)} aria-label="القسم">
-              <option value="all">كل الأقسام</option>
+            <label className="search"><Search size={16} /><input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`ابحث عن ${idn.item}…`} aria-label={`بحث عن ${idn.item}`} /></label>
+            <select className="input" value={fcat} onChange={(e) => setFcat(e.target.value)} aria-label={idn.section}>
+              <option value="all">كل {idn.sections}</option>
               {data.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
             {fcat !== 'all' && !term && shown.length > 0 && (
-              <button className="btn btn-sm" type="button" onClick={() => setModal({ k: 'status', ids: shown.map((i) => i.id), title: `حالة القسم كامل: ${catName(Number(fcat))}` })}>حالة القسم كامل</button>
+              <button className="btn btn-sm" type="button" onClick={() => setModal({ k: 'status', ids: shown.map((i) => i.id), title: `حالة كل ما في «${catName(Number(fcat))}»` })}>حالة كل ما في {the(idn.section)}</button>
             )}
           </div>
           <p className="muted small" style={{ marginBottom: 12 }}>
-            {fmtNum(data.categories.length)} {data.categories.length === 1 ? 'قسم' : 'أقسام'} · {fmtNum(data.items.length)} صنف{nOut ? ` · ${fmtNum(nOut)} غير متوفر` : ''}
+            {fmtNum(data.categories.length)} {data.categories.length === 1 ? idn.section : idn.sections} · {fmtNum(data.items.length)} {data.items.length === 1 ? idn.item : idn.items}{nOut ? ` · ${fmtNum(nOut)} ${idn.status.sold_out.label}` : ''}
           </p>
           {!shown.length ? (
-            <p className="empty">{data.items.length ? 'لا توجد نتائج' : edit ? 'لا توجد أصناف بعد. اضغط «صنف جديد».' : 'لا توجد أصناف بعد.'}</p>
+            <p className="empty">{data.items.length ? 'لا توجد نتائج' : edit ? `لا توجد ${idn.items} بعد. اضغط «${idn.newItem}».` : `لا توجد ${idn.items} بعد.`}</p>
           ) : (
             <div className="card-grid">
               {shown.map((it) => {
@@ -353,9 +342,9 @@ export default function Catalog() {
                 return (
                   <article key={it.id} className={`card item-card${it.available ? '' : ' is-off'}`}>
                     <div className="item-media">
-                      <span className="item-thumb">{it.image_path ? <img src={mediaUrl(it.image_path)} alt="" loading="lazy" /> : <Camera size={22} aria-hidden="true" />}</span>
+                      {idn.image !== 'none' && <span className="item-thumb">{it.image_path ? <img src={mediaUrl(it.image_path)} alt="" loading="lazy" /> : <Camera size={22} aria-hidden="true" />}</span>}
                       <div className="item-text">
-                        <header><b>{it.name}</b><span className={`badge ${STATUS[s].badge}`}>{s === 'custom' ? it.off_label : STATUS[s].label}</span></header>
+                        <header><b>{it.name}</b><span className={`badge ${BADGE[s]}`}>{s === 'custom' ? it.off_label : idn.status[s].label}</span></header>
                         <p className="muted small">{catName(it.category_id)}</p>
                         {it.description && <p className="small item-desc">{it.description}</p>}
                       </div>
@@ -387,7 +376,7 @@ export default function Catalog() {
       )}
       {modal?.k === 'status' && (
         <StatusForm items={data.items.filter((i) => modal.ids.includes(i.id))} title={modal.title} onClose={() => setModal(null)}
-          onDone={(s, l) => { setModal(null); toast(`${modal.ids.length > 1 ? `${fmtNum(modal.ids.length)} صنف` : 'الصنف'}: ${s === 'custom' ? l : STATUS[s].label}`); load(); }} />
+          onDone={(s, l) => { setModal(null); toast(`${modal.ids.length > 1 ? `${fmtNum(modal.ids.length)} ${idn.items}` : the(idn.item)}: ${s === 'custom' ? l : idn.status[s].label}`); load(); }} />
       )}
       {modal?.k === 'cats' && <CatsDialog data={data} quick={quick} onClose={() => setModal(null)} reload={load} move={(kind, id, dir) => move(kind, id, dir)} />}
     </div>

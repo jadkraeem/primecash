@@ -10,6 +10,7 @@ import { fmtNum, fmtPrice, parseNumber } from '../../lib/format';
 import { cacheGet, cacheSet, isNetError, placeOrder, type OutItem } from '../../lib/offline';
 import { searchSorted } from '../../lib/search';
 import { tablesOf, type BoardSettings, type Order, type OrderKind } from '../../lib/orders';
+import { identityOf } from '../../business/identity';
 import { useBusiness } from '../../session/session';
 import { Seg } from '../../ui/kit';
 import { Spinner } from '../../ui/states';
@@ -33,6 +34,7 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
   onSent: (o: Order, andPay: boolean) => void; onQueued: (it: OutItem) => void;
 }) {
   const { business, profile } = useBusiness();
+  const idn = identityOf(business.kind);
   const toast = useToast();
   const [menu, setMenu] = useState<Menu | null>(null);
   const [menuErr, setMenuErr] = useState('');
@@ -89,7 +91,7 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
       if (now - last > 60) buf = '';
       last = now;
       if (e.key === 'Enter') {
-        if (buf.length >= 3) { e.preventDefault(); if (!scan.current(buf)) toast(`لا يوجد صنف بالباركود ${buf}`, true); }
+        if (buf.length >= 3) { e.preventDefault(); if (!scan.current(buf)) toast(`لا يوجد ${idn.item} بالباركود ${buf}`, true); }
         buf = '';
       } else if (e.key.length === 1) buf += e.key;
     };
@@ -101,7 +103,7 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
   const custom = lines.some((l) => l.manual || l.price !== l.menuPrice);
 
   function add(it: MenuItem) {
-    if (qtyOf(it.id) >= 50) { toast('الحد الأقصى 50 من الصنف الواحد.', true); return; }
+    if (qtyOf(it.id) >= 50) { toast(`الحد الأقصى 50 من كل ${idn.item}.`, true); return; }
     const price = it.offer_price ?? it.price;
     setLines((ls) => {
       const l = ls.find((x) => x.id === it.id && !x.note && x.price === x.menuPrice);
@@ -130,7 +132,7 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
 
   async function send(andPay: boolean) {
     setErr('');
-    if (!lines.length) { setErr('أضف صنفاً واحداً على الأقل.'); return; }
+    if (!lines.length) { setErr(`أضف ${idn.oneItem} على الأقل.`); return; }
     if (kind === 'table' && !table) { setErr('اختر رقم الطاولة.'); return; }
     if (lines.length > 30) { setErr('الطلب كبير جداً (أكثر من 30 سطراً).'); return; }
     const payload = lines.map((l) => (l.manual
@@ -162,19 +164,19 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
         <div className="filters">
           <button className="btn btn-sm" type="button" onClick={onBack}><ArrowRight size={16} /> {profile.sales}</button>
           <label className="search"><Search size={16} aria-hidden />
-            <input ref={searchRef} className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={hasBarcode ? "ابحث أو امسح الباركود…" : "ابحث عن صنف…"} aria-label="ابحث عن صنف"
+            <input ref={searchRef} className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={hasBarcode ? "ابحث أو امسح الباركود…" : `ابحث عن ${idn.item}…`} aria-label={`ابحث عن ${idn.item}`}
               onKeyDown={(e) => {
                 if (e.key !== 'Enter') return;
                 e.preventDefault();
                 // باركود كامل: يُضاف صنفه وتُفرغ الخانة للمسح التالي
                 if (hasBarcode && scan.current(q)) { setQ(''); return; }
                 // باركود غير مسجّل: البحث المتسامح قد يجد رمزاً قريباً منه، فلا نضيف صنفاً خاطئاً
-                if (hasBarcode && looksLikeCode(q, shown[0]?.name)) { toast(`لا يوجد صنف بالباركود ${normCode(q)}`, true); (e.target as HTMLInputElement).select(); return; }
+                if (hasBarcode && looksLikeCode(q, shown[0]?.name)) { toast(`لا يوجد ${idn.item} بالباركود ${normCode(q)}`, true); (e.target as HTMLInputElement).select(); return; }
                 if (shown[0]) { add(shown[0]); (e.target as HTMLInputElement).select(); }
               }} />
           </label>
         </div>
-        {!menu ? (menuErr ? <p className="banner is-warn">{menuErr}</p> : <Spinner label="جارٍ تحميل الأصناف…" />) : <>
+        {!menu ? (menuErr ? <p className="banner is-warn">{menuErr}</p> : <Spinner label={`جارٍ تحميل ${idn.items}…`} />) : <>
           <div className="chips pos-cats">
             <button type="button" className={`chip${cat === 'all' && !q ? ' is-on' : ''}`} onClick={() => { setCat('all'); setQ(''); }}>الكل</button>
             {cats.map((c) => <button key={c.id} type="button" className={`chip${cat === c.id && !q ? ' is-on' : ''}`} onClick={() => { setCat(c.id); setQ(''); }}>{c.name}</button>)}
@@ -189,7 +191,7 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
                 </button>
               ))}
             </div>
-          ) : <p className="empty">{q ? 'لا يوجد صنف بهذا الاسم.' : 'لا توجد أصناف متوفرة.'}{q && canPrice ? ' يمكنك إضافته سطراً يدوياً في الطلب.' : ''}</p>}
+          ) : <p className="empty">{q ? `لا يوجد ${idn.item} بهذا الاسم.` : `لا توجد ${idn.items} متوفرة.`}{q && canPrice ? ' يمكنك إضافة سطر يدوي في الطلب.' : ''}</p>}
         </>}
       </section>
 
@@ -205,7 +207,7 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
         ) : <input className="input" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder={`اسم ${profile.customer} (اختياري)`} aria-label={`اسم ${profile.customer}`} />}
 
         <div className="pos-lines">
-          {!lines.length ? <p className="empty">اضغط على الأصناف لإضافتها</p> : lines.map((l) => {
+          {!lines.length ? <p className="empty">اضغط على {idn.items} لإضافتها</p> : lines.map((l) => {
             const special = !l.manual && l.price !== l.menuPrice;
             return (
               <div key={l.key} className="pos-line">
@@ -242,7 +244,7 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
             <input className="input input-sm num" inputMode="numeric" dir="ltr" value={manual.price} onChange={(e) => setManual({ ...manual, price: e.target.value })} placeholder="السعر" aria-label="السعر" />
             <button className="btn btn-sm btn-primary" type="submit">أضف</button>
           </form>
-        ) : <button className="btn btn-ghost btn-sm" type="button" onClick={() => setManual({ ...manual, open: true })}><Plus size={14} /> سطر يدوي (صنف غير موجود)</button>)}
+        ) : <button className="btn btn-ghost btn-sm" type="button" onClick={() => setManual({ ...manual, open: true })}><Plus size={14} /> سطر يدوي (بند غير مسجّل)</button>)}
         <input className="input" maxLength={MAX_NOTE} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`ملاحظة على ${profile.sale} (اختياري)`} aria-label="ملاحظة على الطلب" />
         <div className="pos-foot">
           {lines.length > 0 && <div className="pos-total"><span>الإجمالي{custom && <small className="muted"> (يتضمن سعراً خاصاً)</small>}</span><b className="money">{fmtPrice(total)}</b></div>}

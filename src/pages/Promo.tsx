@@ -13,6 +13,7 @@ import { fmtNum, fmtPrice, parseNumber } from '../lib/format';
 import { fmtDT, today } from '../lib/dates';
 import { useCafeChanges } from '../lib/live';
 import { TAPE_DEFAULT, TAPE_PRESETS, brandTape, tapeClean, tapeColors, tapeDur, type TapeStyle } from '../lib/tape';
+import { identityOf, the } from '../business/identity';
 import { useBusiness } from '../session/session';
 import { Modal, useDialogs } from '../ui/dialog';
 import { ConnDot, PageHead, Seg } from '../ui/kit';
@@ -79,6 +80,7 @@ function AdForm({ o, onClose, onDone }: { o: Offer; onClose: () => void; onDone:
 // ---------- العرض بخصم ----------
 function DiscountForm({ o, data, catalog, onClose, onDone }: { o: Offer | null; data: PromoData; catalog: string; onClose: () => void; onDone: (ad: boolean) => void }) {
   const { business } = useBusiness();
+  const idn = identityOf(business.kind);
   const { categories: cats, items } = data;
   const [scope, setScope] = useState<Scope>(o?.scope || 'all');
   const [cat, setCat] = useState<number>(o?.category_id ?? cats[0]?.id ?? 0);
@@ -108,12 +110,12 @@ function DiscountForm({ o, data, catalog, onClose, onDone }: { o: Offer | null; 
     if (v === null || v <= 0) { setErr('اكتب قيمة الخصم (رقم أكبر من صفر).'); return; }
     if (type === 'percent' && v > 100) { setErr('النسبة لا تتجاوز 100%.'); return; }
     if (start && end && end <= start) { setErr('تاريخ النهاية يجب أن يكون بعد البداية.'); return; }
-    if (!sel.size) { setErr('اختر صنفاً واحداً على الأقل.'); return; }
+    if (!sel.size) { setErr(`اختر ${idn.oneItem} على الأقل.`); return; }
     const ids = [...sel];
     let t = title.trim();
     if (!t) {
       if (showAd) { setErr('اكتب عنوان العرض (هو ما يظهر على الشريط).'); return; }
-      const where = scope === 'items' ? (ids.length === 1 ? items.find((i) => i.id === ids[0])?.name : `${fmtNum(ids.length)} أصناف`)
+      const where = scope === 'items' ? (ids.length === 1 ? items.find((i) => i.id === ids[0])?.name : `${fmtNum(ids.length)} ${idn.items}`)
         : scope === 'category' ? cats.find((c) => c.id === cat)?.name : `كل ${catalog}`;
       t = `خصم ${valueText({ discount_type: type, discount_value: v })} على ${where}`.slice(0, 200);
     }
@@ -143,15 +145,15 @@ function DiscountForm({ o, data, catalog, onClose, onDone }: { o: Offer | null; 
           <label className="field"><span>القيمة</span><input className="input num" inputMode="numeric" dir="ltr" value={val} onChange={(e) => setVal(e.target.value)} /></label>
         </div>
         <div className="field"><span>يُطبَّق على</span>
-          <Seg label="يُطبَّق على" value={scope} onChange={(s) => { setScope(s); reset(s, cat); }} options={[['all', `كل ${catalog}`], ['category', 'قسم'], ['items', 'أصناف أختارها']]} />
+          <Seg label="يُطبَّق على" value={scope} onChange={(s) => { setScope(s); reset(s, cat); }} options={[['all', `كل ${catalog}`], ['category', idn.section], ['items', `${idn.items} أختارها`]]} />
         </div>
         {scope === 'category' && (
-          <label className="field"><span>القسم</span><select className="input" value={cat} onChange={(e) => { const c = Number(e.target.value); setCat(c); reset(scope, c); }}>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+          <label className="field"><span>{the(idn.section)}</span><select className="input" value={cat} onChange={(e) => { const c = Number(e.target.value); setCat(c); reset(scope, c); }}>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         )}
         <div className="field">
-          <span className="row pick-title"><span>{scope === 'items' ? 'الأصناف المختارة' : 'الأصناف المشمولة بالخصم'}</span><span className="muted small">{total !== null ? `${fmtNum(sel.size)} من ${fmtNum(total)}` : `${fmtNum(sel.size)} مختار`}</span></span>
+          <span className="row pick-title"><span>{scope === 'items' ? `${the(idn.items)} المختارة` : `${the(idn.items)} المشمولة بالخصم`}</span><span className="muted small">{total !== null ? `${fmtNum(sel.size)} من ${fmtNum(total)}` : `${fmtNum(sel.size)} مختار`}</span></span>
           <span className="row pick-tools">
-            <label className="search"><Search size={16} aria-hidden /><input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث عن صنف…" aria-label="ابحث عن صنف" /></label>
+            <label className="search"><Search size={16} aria-hidden /><input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`ابحث عن ${idn.item}…`} aria-label={`ابحث عن ${idn.item}`} /></label>
             <button className="btn btn-sm" type="button" onClick={() => toggle(visible, true)}>تحديد الكل</button>
             <button className="btn btn-sm" type="button" onClick={() => toggle(visible, false)}>إلغاء الكل</button>
           </span>
@@ -170,9 +172,9 @@ function DiscountForm({ o, data, catalog, onClose, onDone }: { o: Offer | null; 
                 </div>
               );
             })}
-            {!visible.length && <p className="muted">لا يوجد صنف بهذا الاسم.</p>}
+            {!visible.length && <p className="muted">لا يوجد {idn.item} بهذا الاسم.</p>}
           </div>
-          <small className="muted">{scope === 'items' ? 'علّم الأصناف التي عليها الخصم، أو علّم قسماً كاملاً من عنوانه.' : 'كل الأصناف معلّمة. أزل العلامة عن أي صنف تريد استثناءه من الخصم.'}</small>
+          <small className="muted">{scope === 'items' ? `علّم ${idn.items} التي عليها الخصم، أو علّم عنوان ${the(idn.section)} لتحديد كل ما ${idn.sectionFem ? 'فيها' : 'فيه'}.` : `كل ${idn.items} معلّمة. أزل العلامة عن أي ${idn.item} تريد استثناءه من الخصم.`}</small>
         </div>
         <div className="form-2">
           <label className="field"><span>يبدأ (اختياري)</span><input className="input" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} /></label>
@@ -227,6 +229,8 @@ function EventForm({ ev, onClose, onDone }: { ev: Ev | null; onClose?: () => voi
 // ---------- مظهر الشريط ----------
 function TapePanel({ style, words, onSaved }: { style: Partial<TapeStyle> | null; words: string[]; onSaved: () => void }) {
   const { business } = useBusiness();
+  const idn = identityOf(business.kind);
+  const pg = idn.page?.name ?? 'المنيو';
   const toast = useToast();
   const [st, setSt] = useState<TapeStyle>(() => tapeClean(style));
   const [busy, setBusy] = useState(false);
@@ -242,7 +246,7 @@ function TapePanel({ style, words, onSaved }: { style: Partial<TapeStyle> | null
     setBusy(true);
     const { error } = await sb.rpc('tape_style_save', { p_cafe: business.id, p_style: st });
     setBusy(false);
-    if (error) toast(errText(error), true); else { toast('حُفظ وظهر على المنيو'); onSaved(); }
+    if (error) toast(errText(error), true); else { toast(`حُفظ وظهر على ${pg}`); onSaved(); }
   }
   const range = (k: 'tape_speed' | 'tape_bright' | 'tape_glow', l: string, min: number, max: number, shown: string) => (
     <label className="field"><span>{l} <b className="num">{shown}</b></span>
@@ -250,7 +254,7 @@ function TapePanel({ style, words, onSaved }: { style: Partial<TapeStyle> | null
   );
   return (
     <section className="card panel tape-panel">
-      <h3>مظهر الشريط في المنيو</h3>
+      <h3>مظهر الشريط في {pg}</h3>
       <p className="muted small">العروض والفعاليات تظهر داخل هذا الشريط. غيّر شكله ثم اضغط «حفظ ونشر».</p>
       <div className="tp-prev" aria-hidden>
         <div className="tp-tape" style={{ background: c.bg, boxShadow: c.shadow, ['--tape-text' as string]: c.text, ['--tape-star' as string]: c.star }}>
@@ -278,6 +282,8 @@ function TapePanel({ style, words, onSaved }: { style: Partial<TapeStyle> | null
 // ---------- الصفحة ----------
 export default function Promo() {
   const { business, profile } = useBusiness();
+  const idn = identityOf(business.kind);
+  const pg = idn.page?.name ?? 'المنيو';
   const toast = useToast();
   const dialogs = useDialogs();
   const [data, setData] = useState<PromoData | null>(null);
@@ -298,7 +304,7 @@ export default function Promo() {
   const words = useMemo(() => (data ? data.offers.filter((o) => o.active && o.show_ad && o.title).map((o) => o.title).concat(data.events.filter((e) => e.active).map((e) => e.title)) : []), [data]);
   const itemName = (id: number) => data?.items.find((x) => x.id === id)?.name;
   const names = (ids: number[]) => ids.map(itemName).filter(Boolean).join('، ');
-  const target = (o: Offer) => (o.scope === 'items' ? `الأصناف: ${names(o.item_ids)}` : o.scope === 'category' ? `القسم: ${data?.categories.find((c) => c.id === o.category_id)?.name ?? '—'}` : `كل ${profile.catalog}`)
+  const target = (o: Offer) => (o.scope === 'items' ? `${the(idn.items)}: ${names(o.item_ids)}` : o.scope === 'category' ? `${the(idn.section)}: ${data?.categories.find((c) => c.id === o.category_id)?.name ?? '—'}` : `كل ${profile.catalog}`)
     + (o.except_ids.length ? ` · عدا: ${names(o.except_ids)}` : '');
 
   async function postAd(e: FormEvent) {
@@ -308,7 +314,7 @@ export default function Promo() {
     const { error: er } = await sb.rpc('offer_save', { p_cafe: business.id, p_id: null, p_offer: { kind: 'ad', title: ad.trim() } });
     setBusy(false);
     if (er) { setAdErr(errText(er)); return; }
-    setAd(''); toast('ظهر الإعلان على المنيو'); load();
+    setAd(''); toast(`ظهر الإعلان على ${pg}`); load();
   }
   async function offerSet(o: Offer, action: 'on' | 'off' | 'remove') {
     if (action === 'remove' && !await dialogs.confirm(`حذف العرض «${o.title}»؟`, { ok: 'حذف' })) return;
@@ -322,7 +328,7 @@ export default function Promo() {
     if (er) { toast(errText(er), true); return; }
     load();
   }
-  const newDiscount = () => { if (!data?.items.length) { toast(`أضف أصنافاً إلى ${profile.catalog} أولاً.`, true); return; } setModal({ k: 'disc', o: null }); };
+  const newDiscount = () => { if (!data?.items.length) { toast(`أضف ${idn.items} إلى ${profile.catalog} أولاً.`, true); return; } setModal({ k: 'disc', o: null }); };
 
   if (!data) return error ? <StateBox title="تعذّر التحميل"><p>{error}</p><button className="btn" type="button" onClick={load}>إعادة المحاولة</button></StateBox> : <Spinner />;
   const day = today();
@@ -388,7 +394,7 @@ export default function Promo() {
       </section>
 
       {modal?.k === 'ad' && <AdForm o={modal.o} onClose={() => setModal(null)} onDone={() => { setModal(null); toast('حُفظ الإعلان'); load(); }} />}
-      {modal?.k === 'disc' && <DiscountForm o={modal.o} data={data} catalog={profile.catalog} onClose={() => setModal(null)} onDone={(adOn) => { setModal(null); toast(adOn ? 'حُفظ العرض وظهر على المنيو' : 'حُفظ الخصم (دون إعلان)'); load(); }} />}
+      {modal?.k === 'disc' && <DiscountForm o={modal.o} data={data} catalog={profile.catalog} onClose={() => setModal(null)} onDone={(adOn) => { setModal(null); toast(adOn ? `حُفظ العرض وظهر على ${pg}` : 'حُفظ الخصم (دون إعلان)'); load(); }} />}
       {modal?.k === 'ev' && <EventForm ev={modal.ev} onClose={() => setModal(null)} onDone={() => { setModal(null); toast('حُفظت الفعالية'); load(); }} />}
     </div>
   );

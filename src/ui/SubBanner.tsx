@@ -23,6 +23,7 @@ export function SubBanner() {
   const daysLeft = end ? Math.ceil((end.getTime() - Date.now()) / 864e5) : 0;
   const graceLeft = end ? Math.ceil((end.getTime() + b.grace_days * 864e5 - Date.now()) / 864e5) : 0;
 
+  if (b.suspended) return <div className="banner is-bad" role="alert"><span>تم إيقاف هذا الحساب مؤقتاً، وبياناتك كلها محفوظة. تواصل معنا لإعادة تشغيله.</span></div>;
   if (b.trial && b.ends_at) return <TrialBanner end={b.ends_at} />;
   if (b.state === 'active' && (daysLeft > 7 || !boss)) return null;
   if (!boss) {

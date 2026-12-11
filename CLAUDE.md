@@ -12,4 +12,5 @@ Accounting + POS product of PrimeView (برايم فيو). Sold to many business
 - Colors only from `src/styles/tokens.css`, both themes. Lucide icons, no emoji. PrimeView credit (`<Credit/>`) on every screen.
 - Check every screen at 320–1920 (doc width = viewport) in both themes before shipping; `npm run build` must pass (tsc strict).
 - Deploy = push to main (GitHub Actions → Pages). Commit only explicit files.
+- **Per-kind identity (2026-12-12):** never write cafe wording (صنف/قسم/منيو/طاولة/قهوة/فنجان) in a shared screen. Ask `identityOf(business.kind)` (src/business/identity.ts): item/section words, quick sections, allowed statuses, image/barcode rules, public page, receipt icon/labels/footer/sample. Receipt design defaults come from `receiptDefault(kind)`; `print_settings` and `public_menu` return `kind`. Tools that only fit some kinds carry `kinds: [...]` in tools.ts. New kind = one block in identity.ts + profiles.ts + tools.ts.
 - Inputs/selects/textareas must be ≥16px on touch (see the `pointer: coarse` block at the end of app.css): iPhone zooms the page on focus otherwise. Test mobile fit with Puppeteer `isMobile: true`.
