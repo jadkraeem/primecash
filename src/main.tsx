@@ -27,6 +27,8 @@ import Inventory from './pages/Inventory';
 import Orders from './pages/orders/Orders';
 import Kitchen from './pages/orders/Kitchen';
 import Printer from './pages/Printer';
+import Loyalty from './pages/Loyalty';
+import Promo from './pages/Promo';
 import PrintLog from './pages/PrintLog';
 import Signup from './pages/Signup';
 import Approvals from './pages/Approvals';
@@ -106,6 +108,8 @@ const router = createBrowserRouter([
       { path: 'kitchen', element: <ToolGate id="kitchen"><Kitchen /></ToolGate> },
       { path: 'printer', element: <ToolGate id="printer"><Printer /></ToolGate> },
       { path: 'printlog', element: <ToolGate id="printlog"><PrintLog /></ToolGate> },
+      { path: 'loyalty', element: <ToolGate id="loyalty"><Loyalty /></ToolGate> },
+      { path: 'promo', element: <ToolGate id="promo"><Promo /></ToolGate> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },
