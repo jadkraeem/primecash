@@ -72,7 +72,7 @@ function LoyaltyBox({ o }: { o: Order }) {
         <span className="row qty-row"><input className="input num" inputMode="tel" dir="ltr" maxLength={16} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09xxxxxxxx" />
           <button className="btn btn-sm" type="button" disabled={busy || !phone.trim()} onClick={() => find()}><Link2 size={14} /> ربط</button>
           <button className="btn btn-sm" type="button" disabled={busy} onClick={() => setScan(true)}><Camera size={14} /> مسح</button></span></label>
-      {scan && <CardScanner onClose={() => setScan(false)} onPhone={(ph) => { setPhone(ph); find(ph); }} />}
+      {scan && <CardScanner onClose={() => setScan(false)} onCard={(c) => { setPhone(c.phone); attach(c as Card); }} />}
       {state === 'ask' && <>
         <p className="muted small">ليست لديه بطاقة. هل ننشئ له واحدة؟</p>
         <span className="row qty-row"><input className="input" maxLength={40} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="اسم الزبون (اختياري)" aria-label="اسم الزبون" />

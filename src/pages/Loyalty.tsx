@@ -231,7 +231,7 @@ export default function Loyalty() {
 
   return (
     <div>
-      <PageHead title="بطاقة الولاء" sub={<>{LW.rule}{s.min_total ? ` (للطلب بقيمة ${fmtPrice(s.min_total)} فما فوق)` : ''} · <b>{fmtNum(s.needed)} {LW.many} = {s.reward}</b> <ConnDot conn={conn} /></>}>
+      <PageHead title="بطاقة الولاء" sub={<>{LW.rule}{s.min_total ? ` (للطلب بقيمة ${fmtPrice(s.min_total)} فما فوق)` : ''} · <b>{fmtNum(s.needed)} {LW.many}</b> <ConnDot conn={conn} /></>}>
         <button className="btn btn-primary" type="button" onClick={() => setModal({ k: 'new' })}><Plus size={16} /> بطاقة جديدة</button>
       </PageHead>
 
@@ -257,9 +257,9 @@ export default function Loyalty() {
             </header>
             <Stamps c={found} />
             {found.ready ? (
-              <div className="loy-reward"><Gift size={18} /> <span>لديه مكافأة جاهزة: <b>{found.reward}</b></span>
+              <div className="loy-reward"><Gift size={18} /> <span>لديه مكافأة جاهزة</span>
                 <button className="btn btn-primary btn-sm" type="button" onClick={redeem}>تسليم المكافأة</button></div>
-            ) : <p><b className="num">{fmtNum(found.stamps)}</b> من <b className="num">{fmtNum(found.needed)}</b> · يحتاج إلى <b className="num">{fmtNum(left)}</b> {stampWord(left)} للحصول على {found.reward}</p>}
+            ) : <p><b className="num">{fmtNum(found.stamps)}</b> من <b className="num">{fmtNum(found.needed)}</b> · يحتاج إلى <b className="num">{fmtNum(left)}</b> {stampWord(left)}</p>}
             <p className="muted small">حصل على {fmtNum(found.rewards)} {found.rewards === 1 ? 'مكافأة' : 'مكافآت'} · مجموع ما جمعه {fmtNum(found.earned)} · آخر حركة {fmtD(dayOf(found.last_at))}</p>
             <div className="row row-start">
               <a className="btn btn-sm btn-primary" href={waLink(business.name, business.slug, found)} target="_blank" rel="noopener"><Send size={14} /> إرسال البطاقة عبر واتساب</a>
@@ -325,7 +325,7 @@ export default function Loyalty() {
 
       {curTab === 'settings' && <Settings key={`${s.needed}-${s.reward}-${s.min_total}`} s={s} onSaved={load} />}
 
-      {scan && <CardScanner onClose={() => setScan(false)} onPhone={(ph) => { setPhone(ph); find(null, ph); }} />}
+      {scan && <CardScanner onClose={() => setScan(false)} onCard={(c) => { setPhone(c.phone); show(c as Card); }} />}
       {modal?.k === 'new' && <CardForm card={null} phone0={modal.phone} onClose={() => setModal(null)} onDone={saved} />}
       {modal?.k === 'edit' && found && <CardForm card={found} onClose={() => setModal(null)} onDone={saved} />}
       {modal?.k === 'adjust' && found && <AdjustForm card={found} onClose={() => setModal(null)} onDone={saved} />}

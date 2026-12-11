@@ -1,6 +1,6 @@
 // =========================================================
 // «مسح بطاقة الزبون»: يفتح كاميرا الجهاز ويقرأ رمز QR الموجود على بطاقة الولاء (رابط الصفحة العامة)،
-// ثم يعيد رقم جوال صاحب البطاقة بعد التحقق من أنها تخص هذا النشاط. لا يُحفظ أي تسجيل ولا صورة.
+// ثم يعيد بطاقة الزبون كاملة (تُبحث في هذا النشاط فقط، فلا تُقبل بطاقة نشاط آخر). لا يُحفظ أي تسجيل ولا صورة.
 // القراءة: BarcodeDetector إن وُجد في المتصفح، وإلا مكتبة jsQR (تُحمَّل عند أول استعمال فقط).
 // =========================================================
 import { useEffect, useRef, useState } from 'react';
@@ -16,7 +16,9 @@ const tokenOf = (text: string) => {
   return text.match(UUID)?.[0] ?? null;
 };
 
-export function CardScanner({ onPhone, onClose }: { onPhone: (phone: string) => void; onClose: () => void }) {
+export interface ScannedCard { id: number; name: string | null; phone: string; token: string; stamps: number; needed: number; reward: string; ready: boolean; rewards: number; earned: number; last_at: string; found?: boolean }
+
+export function CardScanner({ onCard, onClose }: { onCard: (card: ScannedCard) => void; onClose: () => void }) {
   const { business } = useBusiness();
   const video = useRef<HTMLVideoElement>(null);
   const [msg, setMsg] = useState('وجّه الكاميرا نحو رمز QR على بطاقة الزبون.');
@@ -54,11 +56,10 @@ export function CardScanner({ onPhone, onClose }: { onPhone: (phone: string) => 
     async function handle(text: string) {
       const token = tokenOf(text);
       if (!token) { setBad(true); setMsg('هذا الرمز ليس بطاقة ولاء. جرّب بطاقة الزبون.'); return; }
-      const { data } = await sb.rpc('public_loyalty_card', { p_token: token });
-      const c = data as { found?: boolean; phone?: string; cafe?: { slug?: string } } | null;
-      if (!c || c.found === false || !c.phone) { setBad(true); setMsg('لم نجد هذه البطاقة.'); return; }
-      if (c.cafe?.slug !== business.slug) { setBad(true); setMsg('هذه البطاقة تخص نشاطاً آخر.'); return; }
-      stop = true; onPhone(c.phone); onClose();
+      const { data } = await sb.rpc('loyalty_find_token', { p_cafe: business.id, p_token: token });
+      const c = data as ScannedCard | null;
+      if (!c || c.found === false) { setBad(true); setMsg('لم نجد هذه البطاقة في نشاطك. ربما تخص نشاطاً آخر.'); return; }
+      stop = true; onCard(c); onClose();
     }
     return () => { stop = true; window.clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

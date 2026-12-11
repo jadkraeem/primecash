@@ -282,7 +282,7 @@ export default function Payroll() {
       const { data: ps } = await sb.rpc('pin_status', { p_cafe: business.id });
       setPins(new Map(((ps || []) as Array<{ employee_id: number; kind: PinKind }>).map((p) => [p.employee_id, p.kind])));
     }
-  }, [business.id, month, hasPins]);
+  }, [begin, business.id, month, hasPins]);
   useEffect(() => { load(); }, [load]);
 
   if (!data) return error ? <StateBox title="تعذّر التحميل"><p>{error}</p><button className="btn" type="button" onClick={load}>إعادة المحاولة</button></StateBox> : <Spinner />;

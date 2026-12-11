@@ -23,7 +23,7 @@ const normCode = (s: string) => s.trim().replace(/[٠-٩]/g, (d) => String('٠١
 /** نص يشبه باركوداً (أرقام، أو حروف إنجليزية معها رقم) وليس جزءاً من اسم الصنف: لا يُقبل له «أقرب صنف» */
 const looksLikeCode = (raw: string, name = '') => {
   const c = normCode(raw).toLowerCase();
-  return /^[0-9a-z.\-]{3,}$/.test(c) && /\d/.test(c) && !normCode(name).toLowerCase().includes(c);
+  return /^[0-9a-z.-]{3,}$/.test(c) && /\d/.test(c) && !normCode(name).toLowerCase().includes(c);
 };
 interface Menu { categories: Array<{ id: number; name: string }>; items: MenuItem[] }
 interface Line { key: string; id: number | null; name: string; price: number; menuPrice: number; qty: number; note: string; manual: boolean }
@@ -98,7 +98,7 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hasBarcode, toast]);
+  }, [hasBarcode, toast, idn.item]);
   const qtyOf = (id: number) => lines.filter((l) => l.id === id).reduce((a, l) => a + l.qty, 0);
   const total = lines.reduce((a, l) => a + l.price * l.qty, 0);
   const custom = lines.some((l) => l.manual || l.price !== l.menuPrice);
