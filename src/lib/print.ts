@@ -152,9 +152,9 @@ export function kitchenTpl(o: PrintOrder) {
 export interface ShiftDoc {
   id: number; opened_at: string; opened_by: string | null; closed_at?: string | null; closed_by?: string | null;
   opening_cash: number; cash: number; card: number; transfer: number; sales: number; orders?: number;
-  drawer_expenses: number; expected_cash: number; counted_cash?: number | null; diff?: number | null; note?: string | null; copy?: boolean;
+  drawer_expenses: number; other_in?: number; expected_cash: number; counted_cash?: number | null; diff?: number | null; note?: string | null; copy?: boolean;
 }
-const SHIFT_KEYS: Array<keyof ShiftDoc> = ['id', 'opened_at', 'opened_by', 'closed_at', 'closed_by', 'opening_cash', 'cash', 'card', 'transfer', 'sales', 'orders', 'drawer_expenses', 'expected_cash', 'counted_cash', 'diff', 'note'];
+const SHIFT_KEYS: Array<keyof ShiftDoc> = ['id', 'opened_at', 'opened_by', 'closed_at', 'closed_by', 'opening_cash', 'cash', 'card', 'transfer', 'sales', 'orders', 'drawer_expenses', 'other_in', 'expected_cash', 'counted_cash', 'diff', 'note'];
 export function shiftTpl(sh: ShiftDoc, name = settings?.cafe || '') {
   const row = (l: string, v: string) => `<div class="line"><span>${l}</span><span>${v}</span></div>`;
   const p = (n: number | null | undefined) => esc(fmtPrice(n ?? 0));
@@ -162,7 +162,7 @@ export function shiftTpl(sh: ShiftDoc, name = settings?.cafe || '') {
     ${row('الفتح', esc(fmtDT(sh.opened_at)))}${row('فتحها', esc(sh.opened_by || '—'))}
     ${row('الإغلاق', sh.closed_at ? esc(fmtDT(sh.closed_at)) : '—')}${row('أغلقها', esc(sh.closed_by || '—'))}<hr>
     ${row('رصيد البداية', p(sh.opening_cash))}${row('مبيعات نقدية', p(sh.cash))}${row('بطاقة', p(sh.card))}${row('تحويل', p(sh.transfer))}
-    ${row('مجموع المبيعات', p(sh.sales))}${row('عدد الطلبات', esc(fmtNum(sh.orders ?? 0)))}${row('مصاريف من الدرج', p(sh.drawer_expenses))}<hr>
+    ${row('مجموع المبيعات', p(sh.sales))}${row('عدد الطلبات', esc(fmtNum(sh.orders ?? 0)))}${sh.other_in ? row('مقبوضات أخرى', p(sh.other_in)) : ''}${row('مصاريف من الدرج', p(sh.drawer_expenses))}<hr>
     ${row('المتوقع في الدرج', p(sh.expected_cash))}${row('المعدود', sh.counted_cash != null ? p(sh.counted_cash) : '—')}
     <div class="line total"><span>الفرق</span><span>${sh.diff != null ? `${sh.diff > 0 ? '+' : sh.diff < 0 ? '−' : ''}${p(Math.abs(sh.diff))}` : '—'}</span></div>
     ${sh.note ? `<p class="small">ملاحظة: ${esc(sh.note)}</p>` : ''}

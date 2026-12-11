@@ -44,7 +44,11 @@ function PreForm({ pre, flowers, onClose, onDone }: { pre: Pre | null; flowers: 
   });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+  // العربون النقدي يدخل درج الوردية المفتوحة (الفرق فقط عند التعديل)
+  const [shiftOpen, setShiftOpen] = useState(false);
+  const [cashIn, setCashIn] = useState(true);
+  useEffect(() => { sb.rpc('shift_current', { p_cafe: business.id }).then(({ data }) => setShiftOpen(!!(data as { shift?: unknown } | null)?.shift)); }, [business.id]);
+  const set =<K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (f.customer_name.trim().length < 2) { setErr('اكتب اسم الزبون.'); return; }
@@ -59,7 +63,7 @@ function PreForm({ pre, flowers, onClose, onDone }: { pre: Pre | null; flowers: 
     const { error } = await sb.rpc('preorder_save', { p_cafe: business.id, p_id: pre?.id ?? null, p: {
       customer_name: f.customer_name.trim(), phone: f.phone.trim(), due_at: `${f.date}T${f.time}:00${TZ_OFFSET}`, delivery: f.delivery,
       address: f.address.trim(), recipient: f.recipient.trim(), card_message: f.card_message.trim(), details: f.details.trim(),
-      total, deposit, note: f.note.trim() } });
+      total, deposit, deposit_cash: cashIn && shiftOpen, note: f.note.trim() } });
     setBusy(false);
     if (error) { setErr(errText(error)); return; }
     onDone(pre ? 'حُفظ الطلب ✓' : `سُجّل طلب ${f.customer_name.trim()} ليوم ${fmtD(f.date, { weekday: 'long', day: 'numeric', month: 'long' })} ✓`);
@@ -88,8 +92,12 @@ function PreForm({ pre, flowers, onClose, onDone }: { pre: Pre | null; flowers: 
           <label className="field"><span>المجموع (ل.س)</span><input className="input num" inputMode="numeric" dir="ltr" value={f.total} onChange={(e) => set('total', e.target.value)} /></label>
           <label className="field"><span>العربون المقبوض (ل.س)</span><input className="input num" inputMode="numeric" dir="ltr" value={f.deposit} onChange={(e) => set('deposit', e.target.value)} placeholder="0" /></label>
         </div>
+        {(f.deposit.trim() !== '' && f.deposit.trim() !== '0' || (pre?.deposit ?? 0) > 0) && (
+          <label className="switch-row"><input type="checkbox" checked={cashIn && shiftOpen} disabled={!shiftOpen} onChange={(e) => setCashIn(e.target.checked)} />
+            <span><b>العربون قُبض نقداً في الدرج</b><small className="muted">{shiftOpen ? (pre ? 'إذا غيّرت المبلغ، يدخل الفرق فقط إلى الدرج أو يخرج منه.' : 'يُضاف إلى المتوقع في الدرج لهذه الوردية. أزل العلامة إذا دُفع بتحويل.') : 'لا توجد وردية مفتوحة، لذا يُسجَّل خارج الدرج.'}</small></span></label>
+        )}
         <label className="field"><span>ملاحظة داخلية (اختياري)</span><input className="input" maxLength={300} value={f.note} onChange={(e) => set('note', e.target.value)} /></label>
-        <p className="muted small">العربون يُسجَّل هنا للمتابعة. عند التسليم سجّل الفاتورة الكاملة من شاشة البيع كالمعتاد.</p>
+        <p className="muted small">عند التسليم سجّل الفاتورة الكاملة من شاشة البيع كالمعتاد، ويُخصم العربون النقدي من المتوقع في الدرج تلقائياً لأنه قُبض سابقاً.</p>
         {err && <p className="form-error" role="alert">{err}</p>}
         <button className="btn btn-primary btn-block" type="submit" disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'حفظ'}</button>
       </form>

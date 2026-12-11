@@ -110,6 +110,7 @@ function CloseShift({ s, unpaid, onDone, onClose }: { s: OpenShift; unpaid: numb
         <ul className="mini-list">
           <li><span>رصيد البداية</span><b className="money">{fmtPrice(s.opening_cash)}</b></li>
           <li><span>+ مبيعات نقدية</span><b className="money">{fmtPrice(s.cash)}</b></li>
+          {!!s.other_in && <li><span>{s.other_in > 0 ? '+' : '−'} مقبوضات أخرى (تسديد ديون وعربون)</span><b className="money">{fmtPrice(Math.abs(s.other_in))}</b></li>}
           <li><span>− مصاريف من الدرج</span><b className="money">{fmtPrice(s.drawer_expenses)}</b></li>
           <li><b>المتوقع في الدرج</b><b className="money tone-brand">{fmtPrice(s.expected_cash)}</b></li>
         </ul>
@@ -207,6 +208,7 @@ export default function Cash() {
             <Kpi label="مبيعات نقدية" value={fmtPrice(s.cash)} tone="ok" />
             <Kpi label="بطاقة" value={fmtPrice(s.card)} />
             <Kpi label="تحويل" value={fmtPrice(s.transfer)} />
+            {!!s.other_in && <Kpi label="مقبوضات أخرى (تسديد ديون وعربون)" value={fmtPrice(s.other_in)} tone="ok" />}
             <Kpi label="مصاريف من الدرج" value={fmtPrice(s.drawer_expenses)} tone="bad" />
             <Kpi label="المتوقع في الدرج الآن" value={fmtPrice(s.expected_cash)} tone="brand" wide />
           </div>

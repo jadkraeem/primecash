@@ -84,6 +84,7 @@ function MoveForm({ mode, party, shiftOpen, first, onClose, onDone }: { mode: Mo
   const [note, setNote] = useState('');
   const [invoice, setInvoice] = useState('');
   const [drawer, setDrawer] = useState(false);
+  const [cashIn, setCashIn] = useState(true);   // سداد العميل نقداً يدخل درج الوردية المفتوحة
   const [print, setPrint] = useState(mode === 'credit');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -95,7 +96,7 @@ function MoveForm({ mode, party, shiftOpen, first, onClose, onDone }: { mode: Mo
     if (kind === c.minus && a > party.balance) { setErr(`المبلغ أكبر من ${c.balance} (${fmtPrice(party.balance)}).`); return; }
     setBusy(true);
     const args: Record<string, unknown> = mode === 'credit'
-      ? { p_ref: ref, p_cafe: business.id, p_customer: party.id, p_kind: kind, p_amount: a, p_note: note.trim() }
+      ? { p_ref: ref, p_cafe: business.id, p_customer: party.id, p_kind: kind, p_amount: a, p_note: note.trim(), p_cash: kind === 'payment' && cashIn && shiftOpen }
       : { p_ref: ref, p_cafe: business.id, p_supplier: party.id, p_kind: kind, p_amount: a, p_note: note.trim(), p_invoice: invoice.trim(), p_from_drawer: kind === 'payment' && drawer };
     const { data, error } = await sb.rpc(c.move, args);
     setBusy(false);
@@ -118,6 +119,10 @@ function MoveForm({ mode, party, shiftOpen, first, onClose, onDone }: { mode: Mo
         {mode === 'suppliers' && kind === 'payment' && (
           <label className="switch-row"><input type="checkbox" checked={drawer} disabled={!shiftOpen} onChange={(e) => setDrawer(e.target.checked)} />
             <span><b>دُفعت من درج النقد</b><small className="muted">{shiftOpen ? 'تُخصم من المتوقع في الدرج لهذه الوردية.' : 'لا توجد وردية مفتوحة، لذا تُسجَّل من خارج الدرج.'}</small></span></label>
+        )}
+        {mode === 'credit' && kind === 'payment' && (
+          <label className="switch-row"><input type="checkbox" checked={cashIn && shiftOpen} disabled={!shiftOpen} onChange={(e) => setCashIn(e.target.checked)} />
+            <span><b>قُبض نقداً في الدرج</b><small className="muted">{shiftOpen ? 'يُضاف إلى المتوقع في الدرج لهذه الوردية. أزل العلامة إذا دفع بتحويل أو بطاقة.' : 'لا توجد وردية مفتوحة، لذا يُسجَّل خارج الدرج.'}</small></span></label>
         )}
         {mode === 'credit' && kind === 'payment' && <label className="check"><input type="checkbox" checked={print} onChange={(e) => setPrint(e.target.checked)} /> اطبع إيصالاً للعميل</label>}
         {err && <p className="form-error" role="alert">{err}</p>}
@@ -179,7 +184,13 @@ export default function Ledger({ mode }: { mode: Mode }) {
   const load = useCallback(async () => {
     const { data: d, error: e } = await sb.rpc(c.list, { p_cafe: business.id });
     if (e) { setError(errText(e)); return; }
-    setError(''); setData(d as Data);
+    const v = d as Data;
+    // قائمة العملاء لا تعيد حالة الوردية: نسأل الصندوق مباشرة (لسداد الدين نقداً في الدرج)
+    if (v.shift_open === undefined) {
+      const { data: sc } = await sb.rpc('shift_current', { p_cafe: business.id });
+      v.shift_open = !!(sc as { shift?: unknown } | null)?.shift;
+    }
+    setError(''); setData(v);
   }, [business.id, c.list]);
   useEffect(() => { setData(null); load(); }, [load]);
 
