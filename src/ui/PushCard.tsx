@@ -2,9 +2,37 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BellRing, BellOff, Send } from 'lucide-react';
 import { isInstalled, isIOS, pushDisable, pushEnable, pushSetKinds, pushState, pushSupported, pushTest, type PushKind } from '../lib/push';
+import { errText, sb } from '../lib/supabase';
 import { useToast } from './toast';
 
 export type PushOption = [PushKind, string, string];
+const hourText = (h: number) => `${h % 12 || 12} ${h < 5 ? 'بعد منتصف الليل' : h < 12 ? 'صباحاً' : h < 16 ? 'ظهراً' : h < 19 ? 'عصراً' : 'مساءً'}`;
+
+/** موعد التقرير اليومي (لكل أجهزة المستخدم)، وإرساله الآن للتجربة */
+function ReportTime() {
+  const toast = useToast();
+  const [hour, setHour] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { sb.rpc('report_hour').then(({ data }) => { if (typeof data === 'number') setHour(data); }); }, []);
+  async function change(h: number) {
+    const old = hour; setHour(h);
+    const { error } = await sb.rpc('report_hour', { p_hour: h });
+    if (error) { setHour(old); toast(errText(error), true); } else toast(`يصلك التقرير كل يوم الساعة ${hourText(h)}`);
+  }
+  async function now() {
+    setBusy(true);
+    const { data, error } = await sb.rpc('report_now');
+    setBusy(false);
+    if (error) toast(errText(error), true); else toast(data ? 'أُرسل تقرير اليوم، يصلك خلال ثوانٍ' : 'لا توجد حركة اليوم بعد، ولذلك لا يوجد تقرير.');
+  }
+  if (hour === null) return null;
+  return (
+    <div className="push-time">
+      <label className="field field-inline"><span>موعد التقرير</span><select className="input input-sm" value={hour} onChange={(e) => change(Number(e.target.value))}>{Array.from({ length: 24 }, (_, i) => (i + 18) % 24).map((h) => <option key={h} value={h}>{hourText(h)}</option>)}</select></label>
+      <button className="btn btn-sm" type="button" disabled={busy} onClick={now}>أرسله الآن</button>
+    </div>
+  );
+}
 
 export function PushPanel({ options }: { options: PushOption[] }) {
   const toast = useToast();
@@ -44,6 +72,7 @@ export function PushPanel({ options }: { options: PushOption[] }) {
           <label key={k} className="switch-row"><input type="checkbox" checked={on.includes(k)} disabled={busy} onChange={(e) => { const next = e.target.checked ? [...on, k] : on.filter((x) => x !== k); run(() => pushSetKinds(next), () => setOn(next)); }} />
             <span><b>{l}</b><small className="muted">{hint}</small></span></label>
         ))}
+        {on.includes('report') && <ReportTime />}
       </div>
       {err && <p className="form-error" role="alert">{err}</p>}
       <div className="row row-start">

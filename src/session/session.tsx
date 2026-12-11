@@ -31,8 +31,8 @@ const Ctx = createContext<SessionValue | null>(null);
 
 const readActive = () => {
   // فُتح من إشعار يخص فرعاً بعينه (?b=): نبدأ به، وننظّف العنوان
-  const b = new URLSearchParams(location.search).get('b');
-  if (b && /^[0-9a-f-]{36}$/i.test(b)) { saveActive(b); history.replaceState(history.state, '', location.pathname); }
+  const q = new URLSearchParams(location.search), b = q.get('b');
+  if (b && /^[0-9a-f-]{36}$/i.test(b)) { saveActive(b); q.delete('b'); history.replaceState(history.state, '', `${location.pathname}${q.size ? `?${q}` : ''}`); }
   try { return localStorage.getItem(ACTIVE_CAFE_KEY) || ''; } catch { return ''; }
 };
 const saveActive = (id: string) => { try { localStorage.setItem(ACTIVE_CAFE_KEY, id); } catch { /* المتصفح يمنع التخزين: نكمل دونه */ } };

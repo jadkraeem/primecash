@@ -3,6 +3,7 @@
 // المبيعات = العمليات المدفوعة وغير الملغية، حسب يومها بتوقيت دمشق. الأرقام من القاعدة (report).
 // =========================================================
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { CircleAlert } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { fmtNum, fmtPrice, short } from '../lib/format';
@@ -27,12 +28,17 @@ const KINDS = { table: 'طاولات', takeaway: 'سفري', counter: 'كاون�
 
 export default function Reports() {
   const { business, profile } = useBusiness();
-  const init = rangeDates('week')!;
-  const [range, setRange] = useState<RangeKey>('week');
+  // من إشعار التقرير اليومي: ‎?day=2026-12-11 يفتح ذلك اليوم
+  const [params] = useSearchParams();
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(params.get('day') || '') ? params.get('day')! : '';
+  const init = day ? { from: day, to: day } : rangeDates('week')!;
+  const [range, setRange] = useState<RangeKey>(day ? 'custom' : 'week');
   const [from, setFrom] = useState(init.from);
   const [to, setTo] = useState(init.to);
   const [r, setR] = useState<Report | null>(null);
   const [error, setError] = useState('');
+
+  useEffect(() => { if (day) { setRange('custom'); setFrom(day); setTo(day); } }, [day]);
 
   const begin = useLatest();
   const load = useCallback(async () => {
@@ -47,7 +53,7 @@ export default function Reports() {
   return (
     <div>
       <PageHead title="التقارير" sub={r ? rangeTitle(r.from, r.to) : undefined} />
-      <RangeBar range={range} from={from} to={to} onChange={(k, f, t) => { setRange(k); setFrom(f); setTo(t); }} />
+      <RangeBar key={day} range={range} from={from} to={to} onChange={(k, f, t) => { setRange(k); setFrom(f); setTo(t); }} />
       {error ? <StateBox title="تعذّر التحميل"><p>{error}</p><button className="btn" type="button" onClick={load}>إعادة المحاولة</button></StateBox>
         : !r ? <Spinner label="جارٍ تجهيز التقرير…" /> : <Body r={r} sales={profile.sales} dineIn={profile.dineIn} />}
     </div>

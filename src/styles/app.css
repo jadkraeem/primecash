@@ -794,3 +794,5 @@ html { scrollbar-gutter: stable; }
 .push-hint { flex-wrap: nowrap; }
 .push-hint > span { flex: 1; min-width: 0; }
 .su-try { display: grid; justify-items: center; gap: 6px; }
+.push-time { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-inline-start: 12px; }
+.push-time .field { flex: 1 1 220px; }

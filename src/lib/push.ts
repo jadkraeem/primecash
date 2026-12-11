@@ -6,7 +6,7 @@
 import { PUSH_PUBLIC_KEY, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config';
 import { errText, sb } from './supabase';
 
-export type PushKind = 'order' | 'call' | 'approval';
+export type PushKind = 'order' | 'call' | 'approval' | 'report';
 const KEY = 'pc-push';   // { uid, kinds }: ما اختاره هذا المستخدم على هذا الجهاز
 
 export const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

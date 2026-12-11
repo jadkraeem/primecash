@@ -28,7 +28,9 @@ self.addEventListener('notificationclick', (e) => {
     const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => c.url.startsWith(BASE.href));
     // نافذة مفتوحة: ننبّهها لتفتح الشاشة دون إعادة تحميل (قد يكون فيها طلب لم يُرسل)
     if (open.length) { const c = open.find((x) => x.focused) || open[0]; await c.focus().catch(() => {}); c.postMessage({ type: 'pc-open', path, cafe }); return; }
-    await self.clients.openWindow(new URL(`${path || ''}${cafe ? `?b=${encodeURIComponent(cafe)}` : ''}`, BASE).href);
+    const to = new URL(path || '', BASE);
+    if (cafe) to.searchParams.set('b', cafe);
+    await self.clients.openWindow(to.href);
   })());
 });
 self.addEventListener('fetch', (e) => {

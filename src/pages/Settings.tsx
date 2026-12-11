@@ -244,6 +244,7 @@ function Notifications() {
   if (b.modules?.orders) options.push(['order', 'الطلبات الجديدة', 'كل طلب يرسله الزبون من صفحته']);
   if (tableBiz(b, profile.dineIn) && b.role !== 'kitchen') options.push(['call', 'نداءات الطاولات', 'الكرسون، والحساب، والفحم']);
   if (b.role !== 'kitchen') options.push(['approval', 'الموافقات', boss ? 'عندما يطلب الكاشير إلغاءً أو تعديلاً' : 'قرار المدير على طلباتك']);
+  if (boss && b.modules?.accounting) options.push(['report', 'التقرير اليومي', 'المبيعات والصافي وفرق الصندوق، في الموعد الذي تختاره']);
   if (!options.length) return null;
   return (
     <section className="card panel form set-card" id="push" aria-labelledby="set-push">
