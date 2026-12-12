@@ -74,10 +74,18 @@ function Identity() {
     if (!/^#[0-9a-f]{6}$/i.test(color)) { setErr('اختر لوناً صالحاً.'); return; }
     setBusy(true); setErr('');
     const { error } = await sb.rpc('update_my_cafe', { p_cafe: business.id, p_name: n, p_color: color });
+    if (!error && color.toLowerCase() !== (business.brand_color || '').toLowerCase()) {
+      // شريط العروض يتبع لون الهوية افتراضياً: نُعيد لونه إلى «لون الهوية» عند تغيير لون الواجهة، ونُبقي سرعته وإضاءته
+      try {
+        const { data: m } = await sb.rpc('public_menu', { p_slug: business.slug });
+        const ts = ((m as { tape_style?: Record<string, unknown> } | null)?.tape_style) || {};
+        await sb.rpc('tape_style_save', { p_cafe: business.id, p_style: { ...ts, tape_color: null } });
+      } catch { /* لا يمنع حفظ الهوية */ }
+    }
     setBusy(false);
     if (error) { setErr(errText(error)); return; }
     await refresh();
-    toast('حُفظت هوية النشاط، وظهرت للزبائن الآن');
+    toast('حُفظت هوية النشاط، وظهرت للزبائن الآن (وشريط العروض بلون الهوية)');
   }
   async function pickLogo(f: File | undefined) {
     if (!f) return;
