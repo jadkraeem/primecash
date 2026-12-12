@@ -18,7 +18,7 @@ type Weekly = Record<string, Day>;
 interface Block { id: number; kind: 'busy' | 'booked'; starts_at: string; ends_at: string; note: string }
 interface State { enabled: boolean; open: boolean; reason: 'closed' | 'busy' | 'booked' | null; message: string | null }
 interface Res { id: number; name: string; phone: string; party: number; starts_at: string; ends_at: string; status: 'pending' | 'confirmed' | 'cancelled' }
-interface ResData { enabled: boolean; minutes: number; tables: number; items: Res[] }
+interface ResData { enabled: boolean; minutes: number; tables: number; phone?: string | null; items: Res[] }
 interface Booking { id: number; no: number; name: string; phone: string; book_at: string; total: number }
 interface Data { enabled: boolean; weekly: Weekly; state: State; can_edit: boolean; blocks: Block[]; bookings: Booking[]; prep: number; capacity: number; always_book: boolean }
 
@@ -47,13 +47,14 @@ export default function Schedule() {
   const [res, setRes] = useState<ResData | null>(null);
   const [resOn, setResOn] = useState(false);
   const [resMin, setResMin] = useState('90');
+  const [resPhone, setResPhone] = useState('');
 
   const load = useCallback(async () => {
     const { data: d, error: e } = await sb.rpc('schedule_get', { p_cafe: business.id });
     if (e) { setError(errText(e)); return; }
     if (profile.dineIn) {
       const { data: rd } = await sb.rpc('table_res_list', { p_cafe: business.id });
-      if (rd) { const y = rd as ResData; setRes(y); setResOn(y.enabled); setResMin(String(y.minutes)); }
+      if (rd) { const y = rd as ResData; setRes(y); setResOn(y.enabled); setResMin(String(y.minutes)); setResPhone(y.phone ?? ''); }
     }
     const x = d as Data; setError(''); setData(x); setEnabled(x.enabled); setWeekly(x.weekly || {}); setPrep(String(x.prep)); setCap(String(x.capacity)); setAlways(x.always_book);
   }, [business.id, profile.dineIn]);
@@ -89,9 +90,13 @@ export default function Schedule() {
   async function saveRes() {
     const m = Number(resMin);
     if (!Number.isInteger(m) || m < 30 || m > 300) { toast('مدة الحجز من 30 إلى 300 دقيقة.', true); return; }
+    const ph = resPhone.replace(/[\s-]/g, '');
+    if (ph && !/^\+?[0-9]{7,15}$/.test(ph)) { toast('رقم تثبيت الحجز غير صحيح: أرقام فقط (7 إلى 15 رقمًا).', true); return; }
     setBusy(true);
     const { error: e } = await sb.rpc('schedule_reserve_save', { p_cafe: business.id, p_enabled: resOn, p_minutes: m });
+    const { error: e2 } = e ? { error: null } : await sb.rpc('schedule_reserve_phone_save', { p_cafe: business.id, p_phone: ph });
     setBusy(false);
+    if (e2) { toast(errText(e2), true); return; }
     if (e) { toast(errText(e), true); return; }
     toast(resOn ? 'حجز الطاولات مفعّل في صفحة الزبون' : 'حجز الطاولات متوقف'); load();
   }
@@ -209,6 +214,7 @@ export default function Schedule() {
         <p className="muted small">يحجز الزبون طاولة من صفحة {profile.place}: يختار عدد الأشخاص والموعد من دفتر يُظهر الأوقات الشاغرة والمحجوزة. عدد الطاولات المتاحة للحجز: <b className="num">{res.tables}</b> (من إعدادات الطلبات).</p>
         <label className="check check-wide"><input type="checkbox" checked={resOn} disabled={!edit} onChange={(e) => setResOn(e.target.checked)} /> <span>تفعيل حجز الطاولات في صفحة الزبون</span></label>
         <label className="field"><span>مدة الحجز الواحد (دقيقة)</span><input className="input num" inputMode="numeric" disabled={!edit} value={resMin} onChange={(e) => setResMin(e.target.value.replace(/\D/g, ''))} /></label>
+        <label className="field"><span>رقم تثبيت الحجز (اختياري)</span><input className="input num" type="tel" dir="ltr" inputMode="tel" placeholder="09xxxxxxxx" disabled={!edit} value={resPhone} onChange={(e) => setResPhone(e.target.value.replace(/[^\d+\s-]/g, ''))} /><small className="muted">يظهر للزبون بعد طلب الحجز ليتواصل مع الإدارة اتصالًا أو عبر واتساب لتثبيت الحجز.</small></label>
         {edit && <button className="btn" type="button" disabled={busy} onClick={saveRes}><Save size={16} /> حفظ حجز الطاولات</button>}
         <h3 className="section">الحجوزات القادمة</h3>
         {res.items.length ? res.items.map((x) => (

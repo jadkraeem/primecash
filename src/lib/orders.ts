@@ -16,6 +16,7 @@ export interface Order {
   status: OrderStatus; created_at: string; ready_at?: string | null; total: number; paid: boolean; pay_method: string | null;
   ticket_at: string | null; printed_at: string | null; cancel_reason?: string | null; merged_into?: number | null;
   card?: { name: string | null; phone: string; stamped?: boolean } | null; lines: OrderLine[];
+  location?: { lat?: number; lng?: number; acc?: number; note?: string } | null;
 }
 export interface TableRow { no: number; label: string | null; active: boolean }
 export interface BoardSettings { tables: number; accepting: boolean; takeaway: boolean; cashier_price?: boolean; can_price?: boolean; table_list?: TableRow[] }

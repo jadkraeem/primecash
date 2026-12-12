@@ -74,6 +74,10 @@ function OrderCard({ o, fresh, pending, canPay, boss, dineIn, kind, act }: {
         {o.note && <div className="order-line order-note">ملاحظة: {o.note}</div>}
         {o.card && <div className="order-line muted small">بطاقة الولاء: {o.card.name || o.card.phone}{o.card.stamped ? ' · خُتمت' : ''}</div>}
         {o.phone && <div className="order-line muted small">الجوال: <a href={`tel:${o.phone}`} dir="ltr">{o.phone}</a></div>}
+        {o.location && (o.location.lat != null || o.location.note) && <div className="order-line muted small">
+          الموقع: {o.location.lat != null && o.location.lng != null && <a href={`https://maps.google.com/?q=${o.location.lat},${o.location.lng}`} target="_blank" rel="noopener noreferrer">الموقع على الخريطة</a>}
+          {o.location.note && <span>{o.location.lat != null ? ' · ' : ''}{o.location.note}</span>}
+        </div>}
         {o.status === 'cancelled' && o.cancel_reason && <div className="order-line muted small">سبب الإلغاء: {o.cancel_reason}</div>}
         {o.status === 'cancelled' && o.merged_into && <div className="order-line muted small">ضُمّ إلى الطلب #{fmtNum(o.merged_into)}</div>}
         {pending && <div className="order-line pending-req"><Clock size={14} /> بانتظار الموافقة: {pending.summary} <small className="muted">· {pending.by}</small></div>}

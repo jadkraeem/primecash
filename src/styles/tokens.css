@@ -5,6 +5,7 @@
 :root {
   --emerald: #0e9f6e; --emerald-ink: #0a7552; --teal: #2bb3a3; --sky: #5bbfe9;
   --grad: linear-gradient(120deg, #0e9f6e 0%, #2bb3a3 50%, #5bbfe9 100%);
+  --pv-grad: linear-gradient(120deg, #0e9f6e 0%, #2bb3a3 50%, #5bbfe9 100%);   /* توقيع برايم فيو: ثابت لا يتغير بثيمة النشاط */
 
   --bg: #f6efe3;
   --bg-2: #efe5d4;

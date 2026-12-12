@@ -18,7 +18,7 @@
 .pv-credit img { width: 18px; height: 18px; }
 .pv-credit .pv-en { direction: ltr; unicode-bidi: isolate; }
 .pv-credit .pv-en b { font-weight: 800; }
-.pv-credit .pv-view { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; }
+.pv-credit .pv-view { background: var(--pv-grad); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; }
 
 /* شاشة الإقلاع والدخول */
 .boot, .login { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 20px; padding: 24px 16px; }
