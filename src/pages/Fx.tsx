@@ -1,18 +1,19 @@
 // =========================================================
 // «سعر الدولار» (للمالك فقط): سعر الصرف، وسعر بالدولار لبعض الأصناف.
-// عند الحفظ يحسب الخادم سعرها بالليرة (تقريب لأقرب 5 للأعلى). الزبون والكاشير يرون الليرة فقط.
+// عند الحفظ يحسب الخادم سعرها بالليرة (تقريب لأقرب 5 للأعلى). الكاشير والدفع بالليرة دائماً،
+// وصفحة الزبائن تعرض عملة واحدة يختارها المالك: الليرة (الافتراضي) أو الدولار.
 // =========================================================
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Save, Search } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { fmtNum, fmtPrice, parseDecimal } from '../lib/format';
 import { useBusiness } from '../session/session';
-import { PageHead } from '../ui/kit';
+import { PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
 
 interface Item { id: number; name: string; category: string; price: number; usd: number | null }
-interface Data { rate: number | null; updated_at: string | null; items: Item[] }
+interface Data { rate: number | null; updated_at: string | null; currency?: 'SYP' | 'USD'; items: Item[] }
 
 /** نفس حساب الخادم (الخادم هو المعتمد) */
 const sypPrice = (usd: number, rate: number) => Math.ceil(Number((usd * rate / 5).toFixed(6))) * 5;
@@ -41,6 +42,13 @@ export default function Fx() {
   }, [business.id]);
   useEffect(() => { load(); }, [load]);
 
+  async function setCurrency(c: 'SYP' | 'USD') {
+    if (!data || c === (data.currency || 'SYP')) return;
+    const { error: e } = await sb.rpc('fx_currency_save', { p_cafe: business.id, p_cur: c });
+    if (e) { toast(errText(e), true); return; }
+    setData({ ...data, currency: c });
+    toast(c === 'USD' ? 'صفحة الزبائن تعرض الأسعار بالدولار الآن' : 'صفحة الزبائن تعرض الأسعار بالليرة الآن');
+  }
   const r = parseMoney(rate);
   const linked = useMemo(() => Object.values(usd).filter((v) => { const n = parseMoney(v); return n != null && !Number.isNaN(n); }).length, [usd]);
 
@@ -82,12 +90,20 @@ export default function Fx() {
 
   return (
     <form onSubmit={submit} noValidate>
-      <PageHead title="سعر الدولار" sub="حدّد سعراً بالدولار للأصناف التي تتأثر بالصرف، وعند تغيير سعر الصرف تتحدّث أسعارها بالليرة وحدها (بالتقريب لأقرب 5 للأعلى). الزبون والكاشير يرون الليرة فقط." />
+      <PageHead title="سعر الدولار" sub="حدّد سعراً بالدولار للأصناف التي تتأثر بالصرف، وعند تغيير سعر الصرف تتحدّث أسعارها بالليرة وحدها (بالتقريب لأقرب 5 للأعلى). الكاشير والدفع بالليرة دائماً." />
       <section className="card panel fx-rate">
         <label className="field"><span>سعر صرف الدولار (ليرة لكل 1$)</span>
           <input className="input num" inputMode="decimal" dir="ltr" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="13000" /></label>
         {ok(r) && <small>1$ = <b className="money">{fmtPrice(r)}</b></small>}
         <small className="muted">{data.updated_at && data.rate != null ? `آخر تغيير: ${fmtDT(data.updated_at)}` : 'لم يُحدَّد سعر الصرف بعد.'}</small>
+      </section>
+      <section className="card panel fx-rate">
+        <div className="field"><span>عملة الأسعار في صفحة الزبائن</span>
+          <Seg label="عملة الأسعار في صفحة الزبائن" value={data.currency || 'SYP'} options={[['SYP', 'الليرة السورية'], ['USD', 'الدولار']]} onChange={setCurrency} /></div>
+        <small className="muted">{(data.currency || 'SYP') === 'USD'
+          ? 'يرى الزبون كل الأسعار بالدولار فقط، محسوبة من سعر الصرف. الطلب والدفع عند الكاشير بالليرة.'
+          : 'يرى الزبون كل الأسعار بالليرة السورية فقط، حتى الأصناف المسعّرة بالدولار.'}</small>
+        {data.rate == null && <small className="tone-warn">حدّد سعر الصرف واحفظه أولاً حتى تستطيع عرض الأسعار بالدولار.</small>}
       </section>
       {!data.items.length ? (
         <StateBox title="لا توجد أصناف"><p>أضف الأصناف أولاً، ثم عد إلى هنا لربط أسعارها بالدولار.</p></StateBox>

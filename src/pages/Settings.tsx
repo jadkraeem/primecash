@@ -5,10 +5,11 @@
 // - المظهر وحسابي (كلمة المرور والخروج): لكل مستخدم.
 // القفل الحقيقي في القاعدة (update_my_cafe وset_cafe_logo تتحققان من الدور).
 // =========================================================
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router';
-import { BellRing, ArrowLeft, Check, ImagePlus, KeyRound, LogOut, Monitor, Moon, Palette, ReceiptText, Save, ShieldCheck, Sun, Trash2, UserRound, } from 'lucide-react';
+import { BellRing, ArrowLeft, Check, ImagePlus, KeyRound, LogOut, MessageCircle, Monitor, Moon, Palette, ReceiptText, Save, ShieldCheck, Sun, Trash2, UserRound, } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
+import { SUPPORT_WHATSAPP } from '../lib/config';
 import { mediaUrl, removeImages, uploadImage } from '../lib/media';
 import { fmtDay } from '../lib/format';
 import { useProductSettings } from '../lib/settings';
@@ -64,6 +65,15 @@ function Identity() {
   const [busy, setBusy] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  // قفل لون الهوية: أول تغييرين مفتوحان، ثم مرة كل 60 يوماً (القفل الحقيقي في update_my_cafe)
+  const [lock, setLock] = useState<{ free_left: number; extra: number; next_at: string | null } | null>(null);
+  const loadLock = useCallback(async () => {
+    const { data } = await sb.rpc('theme_state', { p_cafe: business.id });
+    setLock((data as { free_left: number; extra: number; next_at: string | null } | null) || null);
+  }, [business.id]);
+  useEffect(() => { loadLock(); }, [loadLock]);
+  const locked = !!lock?.next_at;
+  const earlyWa = `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(`مرحباً برايم فيو\nأريد تغيير لون الهوية قبل الموعد (3$).\nالنشاط: ${business.name} (${business.slug.slice(-6).toUpperCase()})`)}`;
   // عند تبديل الفرع تُقرأ قيمه هو
   useEffect(() => { setName(business.name); setColor(business.brand_color || PRESETS[0]); setErr(''); }, [business.id, business.name, business.brand_color]);
   const canLogo = !!business.modules?.menu;
@@ -75,6 +85,13 @@ function Identity() {
     const n = name.trim();
     if (n.length < 2 || n.length > 80) { setErr('الاسم من حرفين إلى 80 حرفاً.'); return; }
     if (!/^#[0-9a-f]{6}$/i.test(color)) { setErr('اختر لوناً صالحاً.'); return; }
+    const colorChanged = color.toLowerCase() !== (business.brand_color || '').toLowerCase();
+    if (colorChanged && lock && !locked && lock.extra <= 0) {
+      const msg = lock.free_left > 1 ? 'لديك تغييران مجانيان للون الهوية، وبعدهما يمكن تغييره مرة كل 60 يوماً. هل تحفظ هذا اللون؟'
+        : lock.free_left === 1 ? 'هذا آخر تغيير مجاني للون الهوية، وبعده يمكن تغييره مرة كل 60 يوماً. هل تحفظ هذا اللون؟'
+        : 'بعد هذا التغيير لا يمكن تغيير لون الهوية قبل 60 يوماً. هل تحفظ هذا اللون؟';
+      if (!(await dialogs.confirm(msg, { ok: 'حفظ اللون' }))) return;
+    }
     setBusy(true); setErr('');
     const { error } = await sb.rpc('update_my_cafe', { p_cafe: business.id, p_name: n, p_color: color });
     if (!error && color.toLowerCase() !== (business.brand_color || '').toLowerCase()) {
@@ -86,6 +103,7 @@ function Identity() {
       } catch { /* لا يمنع حفظ الهوية */ }
     }
     setBusy(false);
+    loadLock();
     if (error) { setErr(errText(error)); return; }
     await refresh();
     toast('حُفظت هوية النشاط، وظهرت للزبائن الآن (وشريط العروض بلون الهوية)');
@@ -139,14 +157,20 @@ function Identity() {
           <span id="set-color">لون الهوية</span>
           <div className="set-colors" role="radiogroup" aria-labelledby="set-color">
             {PRESETS.map((c) => (
-              <button key={c} type="button" role="radio" aria-checked={color.toLowerCase() === c} aria-label={c} className="set-swatch" style={{ '--sw': c } as CSSProperties} onClick={() => setColor(c)}>
+              <button key={c} type="button" role="radio" aria-checked={color.toLowerCase() === c} aria-label={c} className="set-swatch" disabled={locked} style={{ '--sw': c } as CSSProperties} onClick={() => setColor(c)}>
                 {color.toLowerCase() === c && <Check size={16} aria-hidden />}
               </button>
             ))}
             <label className="set-swatch set-custom" title="لون آخر" style={{ '--sw': color } as CSSProperties}>
-              <input type="color" value={/^#[0-9a-f]{6}$/i.test(color) ? color : '#000000'} onChange={(e) => setColor(e.target.value)} aria-label="لون آخر" />
+              <input type="color" disabled={locked} value={/^#[0-9a-f]{6}$/i.test(color) ? color : '#000000'} onChange={(e) => setColor(e.target.value)} aria-label="لون آخر" />
             </label>
           </div>
+          {locked ? (
+            <div className="set-lock">
+              <small className="muted">يمكنك تغيير لون الهوية مرة أخرى بعد <b>{fmtDay(lock!.next_at!)}</b>. للتغيير قبل الموعد (3$) تواصل معنا.</small>
+              <a className="btn btn-sm" href={earlyWa} target="_blank" rel="noopener noreferrer"><MessageCircle size={15} /> تواصل عبر واتساب</a>
+            </div>
+          ) : lock && <small className="muted">{lock.extra > 0 ? 'لديك تغيير إضافي مفتوح من برايم فيو.' : lock.free_left > 0 ? `متبقٍّ لك ${lock.free_left === 1 ? 'تغيير مجاني واحد' : 'تغييران مجانيان'} للون، وبعدها مرة كل 60 يوماً.` : 'يمكن تغيير اللون مرة كل 60 يوماً.'}</small>}
           {tooLight(color) && <small className="tone-warn">هذا اللون فاتح: الكتابة البيضاء فوقه قد لا تُقرأ جيداً.</small>}
         </div>
         {err && <p className="form-error" role="alert">{err}</p>}

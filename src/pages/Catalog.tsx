@@ -8,14 +8,14 @@ import {
 } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { PRIMEVIEW_SITE } from '../lib/config';
-import { fmtNum, fmtPrice, parseNumber } from '../lib/format';
+import { fmtNum, fmtPrice, parseDecimal, parseNumber } from '../lib/format';
 import { mediaUrl, removeImages, uploadImage } from '../lib/media';
 import { drawQr, qrMatrix, qrCard, printCards, downloadCanvas } from '../lib/qr';
 import { useCafeChanges } from '../lib/live';
 import { identityOf, the, type StatusKey } from '../business/identity';
 import { useBusiness } from '../session/session';
 import { Modal, useDialogs } from '../ui/dialog';
-import { PageHead } from '../ui/kit';
+import { PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
 import { TableCodes } from './TableCodes';
@@ -23,21 +23,27 @@ import { TableCodes } from './TableCodes';
 interface Cat { id: number; name: string }
 interface Item {
   id: number; category_id: number; name: string; description: string | null; price: number; image_path: string | null;
-  available: boolean; hidden: boolean; off_label: string | null; offer_price: number | null; barcode?: string | null;
+  available: boolean; hidden: boolean; off_label: string | null; offer_price: number | null; barcode?: string | null; usd?: number | null;
 }
-interface MenuData { can_edit: boolean; categories: Cat[]; items: Item[] }
+interface MenuData { can_edit: boolean; categories: Cat[]; items: Item[]; rate?: number | null; currency?: 'SYP' | 'USD' }
+// نفس تقريب القاعدة (syp_from_usd): لأقرب 5 ليرات للأعلى
+const sypFromUsd = (usd: number, rate: number) => Math.ceil(Number((usd * rate / 5).toFixed(6))) * 5;
 
 type Status = StatusKey;
 const BADGE: Record<Status, string> = { available: 'is-ok', sold_out: 'is-warn', soon: 'is-gold', custom: 'is-gold', hidden: 'is-bad' };
 const statusOf = (it: Item): Status => (it.available ? 'available' : it.hidden ? 'hidden' : it.off_label === 'قريباً' ? 'soon' : it.off_label ? 'custom' : 'sold_out');
 
 // ---------- نموذج الصنف ----------
-function ItemForm({ item, cats, defCat, onClose, onSaved }: { item: Item | null; cats: Cat[]; defCat: string; onClose: () => void; onSaved: (name: string) => void }) {
+function ItemForm({ item, cats, defCat, rate, onClose, onSaved }: { item: Item | null; cats: Cat[]; defCat: string; rate: number | null; onClose: () => void; onSaved: (name: string) => void }) {
   const { business } = useBusiness();
   const idn = identityOf(business.kind);
   const [name, setName] = useState(item?.name ?? '');
   const [cat, setCat] = useState(item ? String(item.category_id) : defCat);
   const [price, setPrice] = useState(item ? String(item.price) : '');
+  // عملة السعر: بالليرة، أو بالدولار فيُحسب سعر الليرة من سعر الصرف ويتحدّث معه
+  const [cur, setCur] = useState<'SYP' | 'USD'>(item?.usd != null ? 'USD' : 'SYP');
+  const [usd, setUsd] = useState(item?.usd != null ? String(Number(item.usd)) : '');
+  const usdN = parseDecimal(usd);
   const [desc, setDesc] = useState(item?.description ?? '');
   const [avail, setAvail] = useState(item?.available ?? true);
   const toast = useToast();
@@ -52,7 +58,12 @@ function ItemForm({ item, cats, defCat, onClose, onSaved }: { item: Item | null;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const p = parseNumber(price);
+    const u = cur === 'USD' ? usdN : null;
+    if (cur === 'USD') {
+      if (!rate) { setErr('حدّد سعر صرف الدولار أولاً من صفحة «سعر الدولار»، أو اختر الليرة.'); return; }
+      if (u == null || Number.isNaN(u) || u <= 0 || u > 100000) { setErr('اكتب السعر بالدولار بالأرقام، مثل 2.5'); return; }
+    }
+    const p = cur === 'USD' && rate && u ? sypFromUsd(u, rate) : parseNumber(price);
     if (!name.trim()) { setErr(`اكتب اسم ${idn.item === 'مادة' ? 'المادة' : the(idn.item)}.`); return; }
     if (!cat) { setErr(`اختر ${the(idn.section)}.`); return; }
     if (p === null) { setErr('اكتب السعر بالأرقام فقط، مثل 15000.'); return; }
@@ -68,6 +79,11 @@ function ItemForm({ item, cats, defCat, onClose, onSaved }: { item: Item | null;
       const { data: id, error } = await sb.rpc('menu_save_item', { p_cafe: business.id, p_item: body });
       if (error) throw new Error(errText(error));
       if (old && old !== image_path) await removeImages([old]);
+      const wasUsd = item?.usd != null ? Number(item.usd) : null;
+      if ((u ?? null) !== wasUsd) {
+        const { error: e3 } = await sb.rpc('menu_item_usd', { p_cafe: business.id, p_id: Number(id), p_usd: u });
+        if (e3) throw new Error(`حُفظ الصنف، لكن سعر الدولار لم يُحفظ: ${errText(e3)}`);
+      }
       if (hasBarcode && code.trim() !== (item?.barcode ?? '')) {
         const { error: e2 } = await sb.rpc('menu_set_barcode', { p_cafe: business.id, p_id: Number(id), p_code: code.trim() });
         // الصنف حُفظ؛ الخطأ في الباركود فقط، فيبقى النموذج مفتوحاً لتصحيحه
@@ -101,7 +117,16 @@ function ItemForm({ item, cats, defCat, onClose, onSaved }: { item: Item | null;
               <option value="">اختر {the(idn.section)}</option>
               {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select></label>
-          <label className="field"><span>{idn.priceLabel}</span><input className="input num" inputMode="numeric" dir="ltr" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={idn.ph.price} /></label>
+          {cur === 'SYP'
+            ? <label className="field"><span>{idn.priceLabel} (ل.س)</span><input className="input num" inputMode="numeric" dir="ltr" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={idn.ph.price} /></label>
+            : <label className="field"><span>{idn.priceLabel} ($)</span><input className="input num" inputMode="decimal" dir="ltr" value={usd} onChange={(e) => setUsd(e.target.value)} placeholder="2.5" /></label>}
+        </div>
+        <div className="field item-cur">
+          <span>عملة التسعير</span>
+          <Seg label="عملة التسعير" value={cur} options={[['SYP', 'ليرة سورية'], ['USD', 'دولار']]} onChange={setCur} />
+          {cur === 'USD' && (rate
+            ? <small className="muted">{usdN != null && !Number.isNaN(usdN) && usdN > 0 ? <>يُباع بـ <b className="num">{fmtPrice(sypFromUsd(usdN, rate))}</b> حسب سعر الصرف {fmtNum(rate)}، ويتحدّث وحده عند تغيير سعر الصرف.</> : `سعر الصرف الحالي ${fmtNum(rate)} ل.س. يُحسب سعر الليرة وحده.`}</small>
+            : <small className="tone-warn">لم يُحدَّد سعر صرف الدولار بعد. حدّده من صفحة «سعر الدولار» (للمالك).</small>)}
         </div>
         <label className="field"><span>{idn.descLabel}</span><input className="input" maxLength={300} value={desc} placeholder={idn.ph.desc} onChange={(e) => setDesc(e.target.value)} /></label>
         {hasBarcode && (
@@ -351,6 +376,7 @@ export default function Catalog() {
                     </div>
                     <p className="money item-price">
                       {it.offer_price != null ? <>{fmtPrice(it.offer_price)} <s className="muted">{fmtNum(it.price)}</s> <span className="badge is-gold">عرض</span></> : fmtPrice(it.price)}
+                      {it.usd != null && <span className="badge" title="مسعّر بالدولار">{Number(it.usd)}$</span>}
                     </p>
                     <footer className="row row-start">
                       <button className="btn btn-sm" type="button" onClick={() => setModal({ k: 'status', ids: [it.id], title: `حالة «${it.name}»` })}>الحالة</button>
@@ -371,7 +397,7 @@ export default function Catalog() {
       )}
 
       {modal?.k === 'item' && (
-        <ItemForm item={modal.item} cats={data.categories} defCat={fcat !== 'all' ? fcat : data.categories.length === 1 ? String(data.categories[0].id) : ''}
+        <ItemForm item={modal.item} cats={data.categories} rate={data.rate != null ? Number(data.rate) : null} defCat={fcat !== 'all' ? fcat : data.categories.length === 1 ? String(data.categories[0].id) : ''}
           onClose={() => setModal(null)} onSaved={(n) => { setModal(null); toast(modal.item ? 'حُفظ التعديل' : `أُضيف «${n}»`); load(); }} />
       )}
       {modal?.k === 'status' && (

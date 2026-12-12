@@ -345,6 +345,8 @@ table.data td.wrap { min-width: 140px; }
 .su-addon.is-locked { cursor: default; }
 .su-check { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--line); color: var(--on-brand); transition: background .2s var(--ease), border-color .2s var(--ease); }
 .su-addon.is-on .su-check { background: var(--brand); border-color: var(--brand); }
+.set-lock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--card-2); }
+.set-swatch:disabled, .set-custom:has(input:disabled) { opacity: .45; cursor: not-allowed; }
 .su-custom { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 16px; border-style: dashed; border-color: var(--brand); }
 .su-custom-ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-sm); background: var(--card-2); color: var(--brand); }
 .su-custom-text { display: grid; gap: 2px; min-width: 0; }
