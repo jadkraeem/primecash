@@ -39,6 +39,7 @@ export const TOOLS: Tool[] = [
   { id: 'orders', group: 'sell', icon: ReceiptText, label: (p) => `${p.sales} والبيع`, module: 'orders', roles: STAFF, path: '/orders' },
   { id: 'kitchen', group: 'sell', icon: ChefHat, label: () => 'شاشة المطبخ', module: 'kitchen', roles: ALL, dineIn: true, path: '/kitchen' },
   { id: 'preorders', group: 'sell', icon: CalendarClock, label: () => 'الطلبات المسبقة والتوصيل', module: 'preorders', roles: STAFF, kinds: ['cafe', 'restaurant', 'shop', 'flowers'], path: '/preorders' },
+  { id: 'schedule', group: 'sell', icon: Clock, label: (p) => (p.dineIn ? 'المواعيد وحجز الطاولات' : 'المواعيد والحجوزات'), module: 'booking', roles: STAFF, kinds: ['cafe', 'restaurant', 'shop', 'flowers'], path: '/schedule' },
   { id: 'loyalty', group: 'sell', icon: Ticket, label: () => 'بطاقة الولاء', module: 'loyalty', roles: STAFF, kinds: ['cafe', 'restaurant', 'shop', 'flowers'], path: '/loyalty' },
   { id: 'promo', group: 'sell', icon: BadgePercent, label: () => 'العروض والفعاليات', module: 'menu', roles: STAFF, kinds: ['cafe', 'restaurant', 'shop', 'flowers'], path: '/promo' },
 
@@ -60,7 +61,6 @@ export const TOOLS: Tool[] = [
   { id: 'branches', group: 'admin', icon: Store, label: () => 'الفروع', module: 'branch', roles: ['owner'], path: '/branches' },
   { id: 'printer', group: 'admin', icon: Printer, label: () => 'إعدادات الطباعة', module: 'orders', roles: ALL, path: '/printer' },
   { id: 'printlog', group: 'admin', icon: History, label: () => 'سجل الطباعة', module: 'orders', roles: STAFF, path: '/printlog' },
-  { id: 'schedule', group: 'admin', icon: Clock, label: () => 'المواعيد', module: null, roles: STAFF, kinds: ['cafe', 'restaurant', 'shop', 'flowers'], path: '/schedule' },
   { id: 'wifi', group: 'admin', icon: Wifi, label: () => 'شبكة الواي فاي', module: 'orders', roles: STAFF, dineIn: true, path: '/wifi' },
   { id: 'nfc', group: 'admin', icon: Nfc, label: () => 'ملصقات NFC', module: 'nfc', roles: BOSS, dineIn: true, path: '/nfc' },
   { id: 'settings', group: 'admin', icon: Settings, label: () => 'الإعدادات', module: null, roles: ALL, path: '/settings' },

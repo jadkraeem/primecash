@@ -17,6 +17,8 @@ type Day = { open: string; close: string } | null;
 type Weekly = Record<string, Day>;
 interface Block { id: number; kind: 'busy' | 'booked'; starts_at: string; ends_at: string; note: string }
 interface State { enabled: boolean; open: boolean; reason: 'closed' | 'busy' | 'booked' | null; message: string | null }
+interface Res { id: number; name: string; phone: string; party: number; starts_at: string; ends_at: string; status: 'pending' | 'confirmed' | 'cancelled' }
+interface ResData { enabled: boolean; minutes: number; tables: number; items: Res[] }
 interface Booking { id: number; no: number; name: string; phone: string; book_at: string; total: number }
 interface Data { enabled: boolean; weekly: Weekly; state: State; can_edit: boolean; blocks: Block[]; bookings: Booking[]; prep: number; capacity: number; always_book: boolean }
 
@@ -42,12 +44,19 @@ export default function Schedule() {
   const [always, setAlways] = useState(false);
   const [f, setF] = useState({ kind: 'booked' as Block['kind'], date: today(), from: '12:00', to: '13:00', note: '' });
   const [err, setErr] = useState('');
+  const [res, setRes] = useState<ResData | null>(null);
+  const [resOn, setResOn] = useState(false);
+  const [resMin, setResMin] = useState('90');
 
   const load = useCallback(async () => {
     const { data: d, error: e } = await sb.rpc('schedule_get', { p_cafe: business.id });
     if (e) { setError(errText(e)); return; }
+    if (profile.dineIn) {
+      const { data: rd } = await sb.rpc('table_res_list', { p_cafe: business.id });
+      if (rd) { const y = rd as ResData; setRes(y); setResOn(y.enabled); setResMin(String(y.minutes)); }
+    }
     const x = d as Data; setError(''); setData(x); setEnabled(x.enabled); setWeekly(x.weekly || {}); setPrep(String(x.prep)); setCap(String(x.capacity)); setAlways(x.always_book);
-  }, [business.id]);
+  }, [business.id, profile.dineIn]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
 
@@ -76,6 +85,21 @@ export default function Schedule() {
     setBusy(false);
     if (e) { toast(errText(e), true); return; }
     toast('حُفظت إعدادات الحجز'); load();
+  }
+  async function saveRes() {
+    const m = Number(resMin);
+    if (!Number.isInteger(m) || m < 30 || m > 300) { toast('مدة الحجز من 30 إلى 300 دقيقة.', true); return; }
+    setBusy(true);
+    const { error: e } = await sb.rpc('schedule_reserve_save', { p_cafe: business.id, p_enabled: resOn, p_minutes: m });
+    setBusy(false);
+    if (e) { toast(errText(e), true); return; }
+    toast(resOn ? 'حجز الطاولات مفعّل في صفحة الزبون' : 'حجز الطاولات متوقف'); load();
+  }
+  async function setResStatus(x: Res, st: Res['status']) {
+    if (st === 'cancelled' && !await dialogs.confirm(`إلغاء حجز ${x.name} (${x.party} أشخاص) الساعة ${hm(x.starts_at)}؟`)) return;
+    const { error: e } = await sb.rpc('table_res_set', { p_cafe: business.id, p_id: x.id, p_status: st });
+    if (e) { toast(errText(e), true); return; }
+    toast(st === 'confirmed' ? 'أُكّد الحجز' : 'أُلغي الحجز'); load();
   }
   async function addBlock(kind: Block['kind'], starts: string, ends: string, note: string) {
     const { error: e } = await sb.rpc('schedule_block_add', { p_cafe: business.id, p_kind: kind, p_starts: starts, p_ends: ends, p_note: note });
@@ -179,6 +203,24 @@ export default function Schedule() {
         {err && <p className="tone-bad">{err}</p>}
         <button className="btn" type="submit" disabled={busy}>إضافة</button>
       </form>}
+
+      {profile.dineIn && res && <section className="card panel form section">
+        <h3><CalendarClock size={18} /> حجز الطاولات</h3>
+        <p className="muted small">يحجز الزبون طاولة من صفحة {profile.place}: يختار عدد الأشخاص والموعد من دفتر يُظهر الأوقات الشاغرة والمحجوزة. عدد الطاولات المتاحة للحجز: <b className="num">{res.tables}</b> (من إعدادات الطلبات).</p>
+        <label className="check"><input type="checkbox" checked={resOn} disabled={!edit} onChange={(e) => setResOn(e.target.checked)} /> <span>تفعيل حجز الطاولات في صفحة الزبون</span></label>
+        <label className="field"><span>مدة الحجز الواحد (دقيقة)</span><input className="input num" inputMode="numeric" disabled={!edit} value={resMin} onChange={(e) => setResMin(e.target.value.replace(/\D/g, ''))} /></label>
+        {edit && <button className="btn" type="button" disabled={busy} onClick={saveRes}><Save size={16} /> حفظ حجز الطاولات</button>}
+        <h3 className="section">الحجوزات القادمة</h3>
+        {res.items.length ? res.items.map((x) => (
+          <div key={x.id} className="sched-row">
+            <span className={`badge ${x.status === 'confirmed' ? 'is-ok' : 'is-warn'}`}>{x.status === 'confirmed' ? 'مؤكد' : 'جديد'}</span>
+            <span className="num" dir="ltr">{dayKey(x.starts_at)} {hm(x.starts_at)}</span>
+            <span className="muted">{x.name} · {x.party} أشخاص · <span dir="ltr">{x.phone}</span></span>
+            {x.status === 'pending' && <button className="btn btn-sm" type="button" onClick={() => setResStatus(x, 'confirmed')}>تأكيد</button>}
+            <button className="btn btn-ghost btn-sm" type="button" aria-label="إلغاء الحجز" onClick={() => setResStatus(x, 'cancelled')}><X size={14} /></button>
+          </div>
+        )) : <p className="muted">لا توجد حجوزات طاولات.</p>}
+      </section>}
 
       <section className="card panel section">
         <h3>حجوزات الزبائن</h3>
