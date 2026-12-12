@@ -97,6 +97,21 @@ export default function Shell() {
   const groups = [...new Set(tools.map((t) => t.group))] as Group[];
   const dock = tools.length > 1 ? dockOf(tools) : [];
   const dockOn = dock.findIndex((t) => t.path === loc.pathname);
+  // الجزيرة تنكمش عند النزول في الصفحة وتتمدد عند الصعود أو اللمس
+  const [mini, setMini] = useState(false);
+  useEffect(() => {
+    if (!dock.length) return;
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < 12) return;
+      setMini(y > last && y > 120);
+      last = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [dock.length]);
+  useEffect(() => { setMini(false); }, [loc.pathname]);
 
   useEffect(() => { setOpen(false); }, [loc.pathname]);
   // النسخة الاحتياطية التلقائية على جهاز المالك: عند الفتح، ثم كل 10 دقائق
@@ -167,8 +182,8 @@ export default function Shell() {
         </main>
       </div>
       {dock.length > 0 && (
-        <nav className="dock" aria-label="التنقل السريع" style={{ '--n': dock.length + 1, '--i': open ? dock.length : Math.max(dockOn, -1) } as CSSProperties} data-on={open || dockOn >= 0 ? '1' : '0'}>
-          <span className="dock-pill" aria-hidden />
+        <nav className={`dock${mini && !open ? ' is-mini' : ''}`} aria-label="التنقل السريع"
+          onClickCapture={(e) => { if (mini && !open) { e.preventDefault(); e.stopPropagation(); setMini(false); } }}>
           {dock.map((t) => {
             const Icon = t.icon;
             return (
@@ -177,7 +192,7 @@ export default function Shell() {
               </NavLink>
             );
           })}
-          <button type="button" className={`dock-btn dock-menu${open ? ' is-on' : ''}`} aria-label={open ? 'إغلاق القائمة' : 'كل الأدوات'} title={open ? 'إغلاق القائمة' : 'كل الأدوات'} aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button type="button" className={`dock-btn dock-menu${open ? ' is-on' : ''}${dockOn < 0 ? ' dock-keep' : ''}`} aria-label={open ? 'إغلاق القائمة' : 'كل الأدوات'} title={open ? 'إغلاق القائمة' : 'كل الأدوات'} aria-expanded={open} onClick={() => setOpen(!open)}>
             <span className="dock-ico"><Menu size={22} aria-hidden /></span>
             <span className="dock-ico dock-x"><X size={22} aria-hidden /></span>
           </button>

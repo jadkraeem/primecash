@@ -22,6 +22,7 @@
   --bad: #b3261e; --bad-soft: #d92d201a;
   --gold: #a06a00; --gold-soft: #e0a8241f;
   --overlay: #0c171980;
+  --island: #101415; --on-island: #f2f5f4; --island-muted: #8b9796;
   --shadow: 0 1px 2px #1b2b2c0f, 0 8px 24px #1b2b2c0d;
 
   --font: 'IBM Plex Sans Arabic', system-ui, sans-serif;
@@ -48,6 +49,7 @@
   --bad: #ff8a80; --bad-soft: #ff8a8022;
   --gold: #f0c35c; --gold-soft: #f0c35c22;
   --overlay: #000000a0;
+  --island: #000000; --on-island: #f2f5f4; --island-muted: #7d8988;
   --shadow: 0 1px 2px #0006, 0 10px 30px #0004;
   color-scheme: dark;
 }

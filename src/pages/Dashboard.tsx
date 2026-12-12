@@ -122,7 +122,7 @@ export default function Dashboard() {
         <Link className="quick-item" to="/orders"><ReceiptText size={20} />{profile.sales} الجارية ({fmtNum(d.live)})</Link>
         <Link className="quick-item" to="/cash"><Wallet size={20} />{s ? 'الوردية والصندوق' : 'فتح وردية'}</Link>
         {d.approvals > 0 && <Link className="quick-item is-warn" to="/approvals"><BellRing size={20} />طلبات موافقة ({fmtNum(d.approvals)})</Link>}
-        <Link className="quick-item" to="/items"><Trophy size={20} />تقرير {identityOf(business.kind).items}</Link>
+        <Link className="quick-item" to="/items"><Trophy size={20} />تقرير ال{identityOf(business.kind).items}</Link>
       </div>
 
       {d.unpaid > 0 && (
