@@ -146,7 +146,7 @@ export default function Printer() {
 
       <section className="card panel narrow">
         <h3>طباعة مباشرة دون نافذة (ويندوز)</h3>
-        <p className="muted small">تجعل الفواتير وأوراق المطبخ تُطبع مباشرة دون ظهور نافذة الطباعة. تُضبط مرة واحدة على الحاسوب الموصول بالطابعة، وتعمل مع التطبيق المثبّت.</p>
+        <p className="muted small">تجعل {profile.dineIn ? 'الفواتير وأوراق المطبخ' : 'الفواتير'} تُطبع مباشرة دون ظهور نافذة الطباعة. تُضبط مرة واحدة على الحاسوب الموصول بالطابعة، وتعمل مع التطبيق المثبّت.</p>
         <ol className="steps">
           <li>ثبّت التطبيق على الحاسوب (زر التثبيت في شريط عنوان Chrome أو Edge).</li>
           <li>نزّل الأداة: <a className="btn btn-sm" href={`${import.meta.env.BASE_URL}downloads/primecash-print.bat`} download><Download size={14} /> أداة الطباعة المباشرة</a></li>
