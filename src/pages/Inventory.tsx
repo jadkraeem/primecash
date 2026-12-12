@@ -181,7 +181,7 @@ function RecipeForm({ it, mats, onClose, onDone }: { it: InvItem; mats: Mat[]; o
     onDone();
   }
   return (
-    <Modal title={`وصفة ${it.name}`} onClose={onClose} wide>
+    <Modal title={`مقادير ${it.name} وكلفته`} onClose={onClose} wide>
       <div className="form">
         {rows.length ? rows.map((r, i) => (
           <div key={i} className="cat-line">
@@ -192,7 +192,7 @@ function RecipeForm({ it, mats, onClose, onDone }: { it: InvItem; mats: Mat[]; o
             <small className="muted nowrap">{UNITS[mat(r.material_id)?.unit ?? 'pc'].name}</small>
             <button className="icon-btn icon-btn-sm is-danger" type="button" aria-label="احذف المادة" onClick={() => setRows(rows.filter((_, j) => j !== i))}><X size={15} /></button>
           </div>
-        )) : <p className="muted">لا توجد مواد في هذه الوصفة بعد.</p>}
+        )) : <p className="muted">لم تُحدَّد مقادير بعد. اضغط «مادة» وأضف ما يدخل في الصنف وكميته.</p>}
         <div><button className="btn btn-sm" type="button" onClick={() => {
           const free = mats.find((m) => !rows.some((r) => r.material_id === m.id));
           if (!free) { toast('كل المواد موجودة في الوصفة.', true); return; }
@@ -205,7 +205,7 @@ function RecipeForm({ it, mats, onClose, onDone }: { it: InvItem; mats: Mat[]; o
           {rows.some((r) => !Number(mat(r.material_id)?.cost)) && <small className="muted">بعض المواد ليس لها كلفة بعد: سجّل شراءها لتظهر الكلفة صحيحة.</small>}
         </div>
         {err && <p className="form-error" role="alert">{err}</p>}
-        <button className="btn btn-primary btn-block" type="button" disabled={busy} onClick={save}>{busy ? 'جارٍ الحفظ…' : 'حفظ الوصفة'}</button>
+        <button className="btn btn-primary btn-block" type="button" disabled={busy} onClick={save}>{busy ? 'جارٍ الحفظ…' : 'حفظ المقادير'}</button>
       </div>
     </Modal>
   );
@@ -312,13 +312,17 @@ function ReportTab({ items }: { items: InvItem[] }) {
 }
 
 type Tab = 'materials' | 'recipes' | 'count' | 'moves' | 'report';
-export default function Inventory() {
+/** mode="recipes": أداة «المقادير والكلفة» المستقلة (المقهى والمطعم). mode="stock": المخزون والجرد */
+export default function Inventory({ mode = 'stock' }: { mode?: 'stock' | 'recipes' }) {
   const { business, profile } = useBusiness();
+  const rec = mode === 'recipes';
+  // في المقهى والمطعم تنتقل المقادير والكلفة إلى أداتها الخاصة، فلا تتكرر هنا
+  const split = !rec && ['cafe', 'restaurant'].includes(profile.kind);
   const toast = useToast();
   const dialogs = useDialogs();
   const [data, setData] = useState<InvData | null>(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<Tab>('materials');
+  const [tab, setTab] = useState<Tab>(rec ? 'recipes' : 'materials');
   const [q, setQ] = useState('');
   const [modal, setModal] = useState<null | { k: 'mat'; m: Mat | null } | { k: 'buy' | 'waste'; id: number } | { k: 'recipe'; it: InvItem }>(null);
   const boss = ['owner', 'manager'].includes(business.role);
@@ -333,8 +337,11 @@ export default function Inventory() {
   // أثناء الجرد لا نحدّث الجدول تحت يد المستخدم
   const conn = useCafeChanges(business.id, useCallback(() => { if (tab !== 'count' && !modal) load(); }, [tab, modal, load]));
 
-  const tabs = useMemo(() => ([['materials', 'المواد'], ['recipes', 'الوصفات', true], ['count', 'الجرد', true], ['moves', 'الحركات'], ['report', 'الكلفة والربح', true]] as Array<[Tab, string, boolean?]>)
-    .filter(([, , b]) => !b || boss), [boss]);
+  const tabs = useMemo(() => (rec
+    ? [['recipes', 'المقادير'], ['report', 'الكلفة والربح']] as Array<[Tab, string, boolean?]>
+    : ([['materials', 'المواد'], ['recipes', 'الوصفات', true], ['count', 'الجرد', true], ['moves', 'الحركات'], ['report', 'الكلفة والربح', true]] as Array<[Tab, string, boolean?]>)
+      .filter(([k]) => !split || (k !== 'recipes' && k !== 'report')))
+    .filter(([, , b]) => !b || boss), [boss, rec, split]);
 
   async function delMat(m: Mat) {
     if (!await dialogs.confirm(`حذف «${m.name}»؟ ستُحذف من كل الوصفات، وتبقى حركاتها القديمة في السجل.`, { ok: 'حذف' })) return;
@@ -354,11 +361,30 @@ export default function Inventory() {
 
   return (
     <div>
-      <PageHead title="المخزون والجرد" sub={<>المواد ورصيدها، وتُخصم تلقائياً مع كل بيع حسب الوصفة. <ConnDot conn={conn} /></>}>
+      {rec ? (
+        <PageHead title="المقادير والكلفة" sub={<>مقادير كل صنف من المواد، وكلفته وربحه. عند بيع الصنف تُخصم مقاديره من المخزون تلقائياً. <ConnDot conn={conn} /></>}>
+          {boss && <button className="btn" type="button" onClick={() => setModal({ k: 'mat', m: null })}><Plus size={16} /> مادة خام</button>}
+        </PageHead>
+      ) : (
+      <PageHead title="المخزون والجرد" sub={<>المواد ورصيدها، وتُخصم تلقائياً مع كل بيع حسب {split ? 'المقادير' : 'الوصفة'}. <ConnDot conn={conn} /></>}>
         {boss && <button className="btn btn-primary" type="button" onClick={() => setModal({ k: 'mat', m: null })}><Plus size={16} /> مادة</button>}
         {canBuy && <button className="btn" type="button" onClick={() => openMove('buy')}><ShoppingCart size={16} /> شراء</button>}
         <button className="btn" type="button" onClick={() => openMove('waste')}><Trash2 size={16} /> هدر</button>
       </PageHead>
+      )}
+      {rec && data.items.length > 0 && (() => {
+        const withR = data.items.filter((i) => i.recipe.length);
+        const avg = withR.length ? Math.round(withR.reduce((a, i) => a + marginOf(i).pct, 0) / withR.length) : 0;
+        const worst = withR.slice().sort((a, b) => marginOf(a).pct - marginOf(b).pct)[0];
+        return (
+          <div className="kpis">
+            <Kpi label="أصناف لها مقادير" value={`${fmtNum(withR.length)} / ${fmtNum(data.items.length)}`} tone={withR.length === data.items.length ? 'ok' : 'warn'} />
+            <Kpi label="متوسط نسبة الربح" value={withR.length ? `${fmtNum(avg)}٪` : '—'} tone={avg >= 60 ? 'ok' : avg >= 35 ? 'warn' : withR.length ? 'bad' : undefined} />
+            <Kpi label="أقل صنف ربحاً" value={worst ? `${worst.name} (${fmtNum(marginOf(worst).pct)}٪)` : '—'} />
+          </div>
+        );
+      })()}
+      {rec && !data.materials.length && <p className="banner is-warn">أضف أولاً المواد الخام (بن، حليب، سكر، لحم…) بزر «مادة خام»، ثم حدّد مقادير كل صنف. تُسجَّل كلفتها عند شرائها من «المخزون والجرد».</p>}
       {low.length > 0 && <p className="banner is-warn">{fmtNum(low.length)} {low.length === 1 ? 'مادة' : 'مواد'} نفدت أو قاربت على النفاد: {low.slice(0, 6).map((m) => m.name).join('، ')}{low.length > 6 ? '…' : ''}</p>}
       <div className="filters"><Seg label="القسم" value={tab} onChange={setTab} options={tabs.map(([k, l]) => [k, l])} /></div>
 
@@ -402,7 +428,7 @@ export default function Inventory() {
         <StateBox title={`لا توجد أصناف في ${profile.catalog}`}><p>أضف أصنافاً من «إدارة {profile.catalog}» أولاً.</p></StateBox>
       ) : (
         <>
-          <p className="muted small" style={{ marginBottom: 12 }}>الوصفة هي ما يدخل في الصنف الواحد. عند بيع الصنف تُخصم هذه الكميات من المخزون تلقائياً.{noRecipe ? <b> {fmtNum(noRecipe)} {noRecipe === 1 ? 'صنف' : 'أصناف'} بلا وصفة.</b> : null}</p>
+          <p className="muted small" style={{ marginBottom: 12 }}>{rec ? 'المقادير' : 'الوصفة'} هي ما يدخل في الصنف الواحد. عند بيع الصنف تُخصم هذه الكميات من المخزون تلقائياً.{noRecipe ? <b> {fmtNum(noRecipe)} {noRecipe === 1 ? 'صنف' : 'أصناف'} {rec ? 'بلا مقادير' : 'بلا وصفة'}.</b> : null}</p>
           {cats.map((c) => (
             <section key={c} className="section">
               <h3>{c}</h3>
@@ -416,8 +442,8 @@ export default function Inventory() {
                       {it.recipe.length ? <>
                         <p className="muted small">{text}</p>
                         <p className="small">الكلفة <b className="money">{fmtPrice(it.cost)}</b> · الربح <b className={`money ${pctTone(mg.pct)}`}>{fmtPrice(mg.amount)} ({fmtNum(mg.pct)}٪)</b></p>
-                      </> : <p className="small"><span className="badge is-warn">بلا وصفة</span> <span className="muted">لا يُخصم شيء عند بيعه</span></p>}
-                      <div className="row row-start"><button className="btn btn-sm" type="button" onClick={() => { if (!data.materials.length) { toast('أضف مواد أولاً من «المواد».', true); return; } setModal({ k: 'recipe', it }); }}><Pencil size={14} /> {it.recipe.length ? 'تعديل الوصفة' : 'أضف وصفة'}</button></div>
+                      </> : <p className="small"><span className="badge is-warn">{rec ? 'بلا مقادير' : 'بلا وصفة'}</span> <span className="muted">لا يُخصم شيء عند بيعه</span></p>}
+                      <div className="row row-start"><button className="btn btn-sm" type="button" onClick={() => { if (!data.materials.length) { toast(rec ? 'أضف مادة خام أولاً بزر «مادة خام».' : 'أضف مواد أولاً من «المواد».', true); return; } setModal({ k: 'recipe', it }); }}><Pencil size={14} /> {it.recipe.length ? (rec ? 'تعديل المقادير' : 'تعديل الوصفة') : (rec ? 'أضف المقادير' : 'أضف وصفة')}</button></div>
                     </article>
                   );
                 })}
