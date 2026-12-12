@@ -10,6 +10,7 @@ import { fmtWhen, today } from '../lib/dates';
 import { flushPrintLog, getPaper, loadPrintSettings, previewThermal, reprint, tableText, tplOf, type LogRow } from '../lib/print';
 import { useLatest } from '../lib/live';
 import { useBusiness } from '../session/session';
+import { flowOf } from '../business/identity';
 import { Modal } from '../ui/dialog';
 import { Kpi, PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
@@ -17,12 +18,12 @@ import { useToast } from '../ui/toast';
 
 type Row = LogRow & { copy: number };
 const KIND: Record<string, string> = { invoice: 'فاتورة', kitchen: 'ورقة مطبخ', shift: 'تقرير وردية' };
-const who = (r: Row) => {
+const who = (r: Row, biz?: string | null) => {
   const s = r.snapshot as Record<string, unknown>;
   if (r.kind === 'shift') return '';
   if (s?.title) return String(s.title);
   if (s?.kind === 'table') return tableText(s.table as number, s.table_label as string);
-  return (s?.name as string) || (s?.kind === 'takeaway' ? 'سفري' : 'كاونتر');
+  return (s?.name as string) || (s?.kind === 'takeaway' ? flowOf(biz).take : flowOf(biz).counter);
 };
 
 function View({ r, onClose, onAgain }: { r: Row; onClose: () => void; onAgain: () => void }) {
@@ -71,7 +72,7 @@ export default function PrintLog() {
   }
 
   const s = q.trim().toLowerCase();
-  const list = (rows || []).filter((r) => (!kind || r.kind === kind) && (!s || `${r.doc_no} ${who(r)} ${r.by}`.toLowerCase().includes(s)));
+  const list = (rows || []).filter((r) => (!kind || r.kind === kind) && (!s || `${r.doc_no} ${who(r, business?.kind)} ${r.by}`.toLowerCase().includes(s)));
   const copies = list.filter((r) => r.copy > 1).length;
   const sum = list.filter((r) => r.kind === 'invoice' && r.copy === 1).reduce((a, r) => a + Number(r.total || 0), 0);
 
@@ -100,7 +101,7 @@ export default function PrintLog() {
             <tr key={r.id}>
               <td className="nowrap" data-l="الوقت">{fmtWhen(r.at)}</td>
               <td data-l="النوع">{KIND[r.kind]}{r.copy > 1 && <> <span className="badge is-warn">نسخة {fmtNum(r.copy)}</span></>}</td>
-              <td className="cell-title"><b className="num">#{r.doc_no}</b>{who(r) && <><br /><small className="muted">{who(r)}</small></>}</td>
+              <td className="cell-title"><b className="num">#{r.doc_no}</b>{who(r, business?.kind) && <><br /><small className="muted">{who(r, business?.kind)}</small></>}</td>
               <td className="money" data-l="المبلغ">{r.total != null ? fmtPrice(r.total) : '—'}</td>
               <td data-l="الطابع">{r.by || '—'}</td>
               <td className="actions"><span className="row row-start acts">

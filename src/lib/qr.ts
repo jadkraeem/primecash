@@ -18,7 +18,7 @@ export function drawQr(ctx: CanvasRenderingContext2D, qr: Qr, x: number, y: numb
   }
 }
 /** بطاقة 1200×1600 للطباعة */
-export async function qrCard(biz: { name: string; brand_color: string }, url: string, { line = 'امسح الرمز لعرض المنيو', badge = '', sub = '' } = {}) {
+export async function qrCard(biz: { name: string; brand_color: string }, url: string, { line = 'امسح الرمز', badge = '', sub = '' } = {}) {
   await document.fonts?.ready;
   const W = 1200, H = 1600, cv = document.createElement('canvas');
   cv.width = W; cv.height = H;

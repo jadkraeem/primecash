@@ -9,7 +9,7 @@ import { sb, errText } from './supabase';
 import { fmtNum, fmtPrice, parseNumber } from './format';
 import { fmtDT } from './dates';
 import { TZ } from './config';
-import { identityOf } from '../business/identity';
+import { identityOf, flowOf } from '../business/identity';
 
 const store = {
   get<T>(k: string, d: T): T { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return (v ?? d) as T; } catch { return d; } },
@@ -94,10 +94,12 @@ const logoSvg = (inner: string) => `<svg viewBox="0 0 24 24">${inner}</svg>`;
 const textLines = (t: string, cls: string) => String(t || '').split('\n').map((x) => x.trim()).filter(Boolean).map((x) => `<div class="${cls}">${esc(x)}</div>`).join('');
 export const tableText = (no: number | null | undefined, label?: string | null) => `طاولة ${no ?? ''}${label ? ` — ${label}` : ''}`;
 /** مكان الطلب بلا رموز */
-export function placeText(o: Pick<PrintOrder, 'kind' | 'table' | 'table_label' | 'name'>) {
+export function placeText(o: Pick<PrintOrder, 'kind' | 'table' | 'table_label' | 'name'>, biz: string | null | undefined = settings?.kind) {
   if (o.kind === 'table') return tableText(o.table, o.table_label);
-  if (o.kind === 'takeaway') return `سفري${o.name ? ` · ${o.name}` : ''}`;
-  return `كاونتر${o.name ? ` · ${o.name}` : ''}`;
+  const f = flowOf(biz);
+  // كلمة المكان حسب نوع النشاط: «سفري» للمقهى والمطعم فقط، و«استلام» للمحلات
+  if (o.kind === 'takeaway') return `${f.take}${o.name ? ` · ${o.name}` : ''}`;
+  return `${f.counter}${o.name ? ` · ${o.name}` : ''}`;
 }
 /** نفس الصنف بنفس السعر في سطر واحد، والملاحظات المختلفة تحته */
 function groupLines(list: PrintLine[]) {
@@ -117,7 +119,7 @@ export function receiptTpl(o: PrintOrder, s: Pick<PrintSettings, 'cafe' | 'recei
   const id = identityOf(s?.kind).receipt;
   const d = receiptDesign(s?.receipt, s?.kind);
   // المتجر والمستودع والمدرسة بلا طاولات: لا يُكتب «كاونتر»، ويُكتفى باسم الزبون إن وُجد
-  const place = id.place ? placeText(o) : o.kind === 'takeaway' ? placeText(o) : (o.name || '');
+  const place = id.place ? placeText(o, s?.kind) : o.kind === 'takeaway' ? placeText(o, s?.kind) : (o.name || '');
   const g = groupLines(o.lines);
   const count = (o.lines || []).reduce((a, l) => a + Number(l.qty), 0);
   return `<div class="receipt st-${d.style}${d.totalDark ? ' total-dark' : ''}">

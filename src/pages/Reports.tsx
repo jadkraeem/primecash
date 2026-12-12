@@ -10,6 +10,7 @@ import { fmtNum, fmtPrice, short } from '../lib/format';
 import { fmtD, rangeDates, rangeTitle, type RangeKey } from '../lib/dates';
 import { useLatest } from '../lib/live';
 import { useBusiness } from '../session/session';
+import { flowOf } from '../business/identity';
 import { Bars, ColChart } from '../ui/charts';
 import { Kpi, PageHead, RangeBar } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
@@ -24,7 +25,11 @@ interface Report {
   expense_cats: Array<{ category: string; amount: number }>;
 }
 const METHODS = { cash: 'نقداً', card: 'بطاقة', transfer: 'تحويل' } as const;
-const KINDS = { table: 'طاولات', takeaway: 'سفري', counter: 'كاونتر' } as const;
+// أسماء أنواع البيع حسب النشاط (الطاولات للمقهى والمطعم فقط)
+const kindsOf = (biz: string | null | undefined, dineIn: boolean) => {
+  const f = flowOf(biz);
+  return { ...(dineIn ? { table: 'طاولات' } : {}), takeaway: f.take, counter: f.counter } as Record<'table' | 'takeaway' | 'counter', string>;
+};
 
 export default function Reports() {
   const { business, profile } = useBusiness();
@@ -55,12 +60,13 @@ export default function Reports() {
       <PageHead title="التقارير" sub={r ? rangeTitle(r.from, r.to) : undefined} />
       <RangeBar key={day} range={range} from={from} to={to} onChange={(k, f, t) => { setRange(k); setFrom(f); setTo(t); }} />
       {error ? <StateBox title="تعذّر التحميل"><p>{error}</p><button className="btn" type="button" onClick={load}>إعادة المحاولة</button></StateBox>
-        : !r ? <Spinner label="جارٍ تجهيز التقرير…" /> : <Body r={r} sales={profile.sales} dineIn={profile.dineIn} />}
+        : !r ? <Spinner label="جارٍ تجهيز التقرير…" /> : <Body r={r} sales={profile.sales} dineIn={profile.dineIn} biz={business?.kind} />}
     </div>
   );
 }
 
-function Body({ r, sales, dineIn }: { r: Report; sales: string; dineIn: boolean }) {
+function Body({ r, sales, dineIn, biz }: { r: Report; sales: string; dineIn: boolean; biz?: string | null }) {
+  const KINDS = kindsOf(biz, dineIn);
   const net = r.sales - r.expenses;
   const avg = r.orders ? Math.round(r.sales / r.orders) : 0;
   const many = r.by_day.length > 14;
@@ -92,7 +98,7 @@ function Body({ r, sales, dineIn }: { r: Report; sales: string; dineIn: boolean 
         </section>
         {dineIn && (
           <section className="card chart-card"><h3>حسب نوع الطلب</h3>
-            {r.sales ? <Bars items={(Object.keys(KINDS) as Array<keyof typeof KINDS>).map((k) => ({ label: KINDS[k], value: r.by_kind[k], text: fmtPrice(r.by_kind[k]) }))} /> : <p className="empty">لا توجد مبيعات.</p>}
+            {r.sales ? <Bars items={(Object.keys(KINDS) as Array<'table' | 'takeaway' | 'counter'>).map((k) => ({ label: KINDS[k], value: r.by_kind[k], text: fmtPrice(r.by_kind[k]) }))} /> : <p className="empty">لا توجد مبيعات.</p>}
           </section>
         )}
         <section className="card chart-card"><h3>الأكثر مبيعاً</h3>

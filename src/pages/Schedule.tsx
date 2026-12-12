@@ -143,7 +143,7 @@ export default function Schedule() {
         {st.open ? <span className="badge is-ok"><Clock size={12} /> مفتوح الآن</span> : <span className="badge is-warn"><Clock size={12} /> {st.reason === 'closed' ? 'مغلق' : st.reason === 'busy' ? 'مشغول' : 'محجوز'}</span>}
       </PageHead>
 
-      {!st.open && st.message && <p className="card panel tone-warn">{st.message}. تصل الطلبات من المنيو مع علامة «خارج الدوام»، ويختار الزبون موعد حجز.</p>}
+      {!st.open && st.message && <p className="card panel tone-warn">{st.message}. تصل طلبات الزبائن من {profile.catalog} مع علامة «خارج الدوام»، ويختار الزبون موعد حجز.</p>}
 
       {edit && <section className="card panel form section">
         <h3><CalendarClock size={18} /> أنا مشغول الآن</h3>
