@@ -58,7 +58,7 @@ function LoyaltyBox({ o }: { o: Order }) {
     setBusy(false);
   }
   if (typeof state === 'object') {
-    const msg = `أهلاً${state.name ? ` ${state.name}` : ''}\nهذه بطاقة الولاء الخاصة بك في ${business.name}: ${LW.rule}، و${fmtNum(state.needed)} ${LW.many} = ${state.reward}.\nافتحها من هنا واحفظها:\n${cardUrl(business.slug, state.token)}`;
+    const msg = `أهلاً${state.name ? ` ${state.name}` : ''}\nهذه بطاقة الولاء الخاصة بك في ${business.name}: ${LW.rule}، وعند اكتمال ${fmtNum(state.needed)} ${LW.many} تحصل على مكافأة.\nافتحها من هنا واحفظها:\n${cardUrl(business.slug, state.token)}`;
     return (
       <div className="loy-box">
         <p className="loy-linked"><b>{state.name || state.phone}</b> · {fmtNum(state.stamps)}/{fmtNum(state.needed)} {LW.one}، ويُضاف له {LW.one === 'ختم' ? 'ختم' : 'وردة'} عند الدفع{state.ready ? ' · لديه مكافأة جاهزة' : ''}</p>

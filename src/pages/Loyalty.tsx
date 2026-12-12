@@ -46,7 +46,7 @@ function Stamps({ c, small }: { c: Pick<Card, 'stamps' | 'needed'>; small?: bool
 }
 
 function waLink(bizName: string, slug: string, c: Card) {
-  const msg = `أهلاً${c.name ? ` ${c.name}` : ''}\nهذه بطاقة الولاء الخاصة بك في ${bizName}: ${LW.rule}، و${fmtNum(c.needed)} ${LW.many} = ${c.reward}.\nافتحها من هنا واحفظها:\n${cardUrl(slug, c.token)}`;
+  const msg = `أهلاً${c.name ? ` ${c.name}` : ''}\nهذه بطاقة الولاء الخاصة بك في ${bizName}: ${LW.rule}، وعند اكتمال ${fmtNum(c.needed)} ${LW.many} تحصل على مكافأة.\nافتحها من هنا واحفظها:\n${cardUrl(slug, c.token)}`;
   return `https://wa.me/963${String(c.phone).replace(/^0/, '')}?text=${encodeURIComponent(msg)}`;
 }
 
@@ -152,7 +152,7 @@ function Settings({ s, onSaved }: { s: LoyData['settings']; onSaved: () => void 
         <Seg label={`عدد ${LW.many}`} value={['5', '6', '8', '10', '12'].includes(needed) ? needed : ''} onChange={setNeeded} options={['5', '6', '8', '10', '12'].map((n) => [n, n])} />
         <input className="input num" inputMode="numeric" dir="ltr" value={needed} onChange={(e) => setNeeded(e.target.value)} aria-label={`عدد ${LW.many}`} style={{ maxWidth: 120 }} />
       </div>
-      <div className="field"><span>ما المكافأة؟</span>
+      <div className="field"><span>ما المكافأة؟ <small className="muted">(للإدارة فقط، لا تظهر للزبون ولا في أي بطاقة)</small></span>
         <input className="input" maxLength={60} value={reward} onChange={(e) => setReward(e.target.value)} aria-label="المكافأة" />
         <div className="chips">{LW.rewards.map((r) => <button key={r} className={`chip${reward === r ? ' is-on' : ''}`} type="button" onClick={() => setReward(r)}>{r}</button>)}</div>
       </div>
@@ -212,7 +212,7 @@ export default function Loyalty() {
   }
   async function redeem() {
     if (!found) return;
-    if (!await dialogs.confirm(`تسليم «${found.reward}» إلى ${label(found)}؟ سيُخصم من بطاقته ${fmtNum(found.needed)} ${LW.many}.`, { ok: 'تسليم المكافأة', danger: false })) return;
+    if (!await dialogs.confirm(`تسليم المكافأة إلى ${label(found)}؟ سيُخصم من بطاقته ${fmtNum(found.needed)} ${LW.many}.`, { ok: 'تسليم المكافأة', danger: false })) return;
     const { data: c, error: er } = await sb.rpc('loyalty_redeem', { p_cafe: business.id, p_card: found.id });
     if (er) { toast(errText(er), true); return; }
     setFound(c as Card); toast('سُلّمت المكافأة'); load();
