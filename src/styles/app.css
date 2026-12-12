@@ -864,7 +864,7 @@ html { scrollbar-gutter: stable; }
     width: max-content; height: 46px; padding: 4px; display: flex; align-items: center; gap: 2px;
     /* زجاج سائل: شفاف يُظهر ما خلفه مضبّباً، مع لمعة على الحافة العليا وظل ناعم */
     background: var(--glass); border: 1px solid var(--glass-edge); border-radius: var(--pill);
-    backdrop-filter: blur(20px) saturate(190%) brightness(1.05); -webkit-backdrop-filter: blur(20px) saturate(190%) brightness(1.05);
+    backdrop-filter: blur(20px) saturate(190%) brightness(1.05);
     box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 1px var(--glass-edge), 0 12px 32px var(--glass-shade);
     isolation: isolate;
     animation: dock-in .5s cubic-bezier(.2, .9, .3, 1.25) both;
