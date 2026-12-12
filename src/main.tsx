@@ -43,6 +43,7 @@ const Backup = lz(() => import('./pages/Backup'));
 const SettingsPage = lz(() => import('./pages/Settings'));
 const Nfc = lz(() => import('./pages/Nfc'));
 const Wifi = lz(() => import('./pages/Wifi'));
+const Schedule = lz(() => import('./pages/Schedule'));
 const Branches = lz(() => import('./pages/Branches'));
 const Promo = lz(() => import('./pages/Promo'));
 const PrintLog = lz(() => import('./pages/PrintLog'));
@@ -145,6 +146,7 @@ const router = createBrowserRouter([
       { path: 'help', element: <ToolGate id="help"><Help /></ToolGate> },
       { path: 'nfc', element: <ToolGate id="nfc"><Nfc /></ToolGate> },
       { path: 'wifi', element: <ToolGate id="wifi"><Wifi /></ToolGate> },
+      { path: 'schedule', element: <ToolGate id="schedule"><Schedule /></ToolGate> },
       { path: 'branches', element: <ToolGate id="branches"><Branches /></ToolGate> },
       { path: '*', element: <Navigate to="/" replace /> },
     ] }],

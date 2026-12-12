@@ -6,7 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard, ReceiptText, ChefHat, Wallet, ChartColumn, Trophy, BriefcaseBusiness, Package, BookOpen,
   BadgePercent, DollarSign, Printer, History, BellRing, ScanEye, Users, Store, Ticket, Wifi, Nfc, DatabaseBackup,
-  HandCoins, CalendarClock, Truck, GraduationCap, Settings, CircleHelp,
+  HandCoins, CalendarClock, Clock, Truck, GraduationCap, Settings, CircleHelp,
 } from 'lucide-react';
 import { identityOf } from '../business/identity';
 import type { BusinessKind, BusinessProfile } from '../business/profiles';
@@ -60,6 +60,7 @@ export const TOOLS: Tool[] = [
   { id: 'branches', group: 'admin', icon: Store, label: () => 'الفروع', module: 'branch', roles: ['owner'], path: '/branches' },
   { id: 'printer', group: 'admin', icon: Printer, label: () => 'إعدادات الطباعة', module: 'orders', roles: ALL, path: '/printer' },
   { id: 'printlog', group: 'admin', icon: History, label: () => 'سجل الطباعة', module: 'orders', roles: STAFF, path: '/printlog' },
+  { id: 'schedule', group: 'admin', icon: Clock, label: () => 'المواعيد', module: null, roles: STAFF, kinds: ['cafe', 'restaurant', 'shop', 'flowers'], path: '/schedule' },
   { id: 'wifi', group: 'admin', icon: Wifi, label: () => 'شبكة الواي فاي', module: 'orders', roles: STAFF, dineIn: true, path: '/wifi' },
   { id: 'nfc', group: 'admin', icon: Nfc, label: () => 'ملصقات NFC', module: 'nfc', roles: BOSS, dineIn: true, path: '/nfc' },
   { id: 'settings', group: 'admin', icon: Settings, label: () => 'الإعدادات', module: null, roles: ALL, path: '/settings' },
