@@ -90,7 +90,7 @@ function Identity() {
       const msg = lock.free_left > 1 ? 'لديك تغييران مجانيان للون الهوية، وبعدهما يمكن تغييره مرة كل 60 يوماً. هل تحفظ هذا اللون؟'
         : lock.free_left === 1 ? 'هذا آخر تغيير مجاني للون الهوية، وبعده يمكن تغييره مرة كل 60 يوماً. هل تحفظ هذا اللون؟'
         : 'بعد هذا التغيير لا يمكن تغيير لون الهوية قبل 60 يوماً. هل تحفظ هذا اللون؟';
-      if (!(await dialogs.confirm(msg, { ok: 'حفظ اللون' }))) return;
+      if (!(await dialogs.confirm(msg, { ok: 'حفظ اللون', danger: false }))) return;
     }
     setBusy(true); setErr('');
     const { error } = await sb.rpc('update_my_cafe', { p_cafe: business.id, p_name: n, p_color: color });
