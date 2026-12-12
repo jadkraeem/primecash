@@ -328,7 +328,10 @@ function say(text: string, kind: string): string {
     .replace(/صنفاً واحداً/g, id.oneItem).replace(/صنفاً/g, id.oneItem.split(" ")[0])
     .replace(/الصنف/g, A(id.item)).replace(/صنف/g, id.item)
     .replace(/المنيو/g, pr.catalog === 'المنيو' ? 'المنيو' : id.page ? id.page.name : pr.catalog)
-    .replace(/المقهى/g, pr.place).replace(/سفري/g, fl.take);
+    .replace(/\s*\(طاولة أو سفري\)/g, '')
+    .replace(/للمقهى/g, pr.place.startsWith('ال') ? `لل${pr.place.slice(2)}` : `ل${pr.place}`)
+    .replace(/المقهى/g, pr.place).replace(/مقهى/g, pr.place.replace(/^ال/, ''))
+    .replace(/سفري/g, fl.take);
 }
 
 /** تعليمات أداة لدور معيّن ونوع نشاط معيّن */
