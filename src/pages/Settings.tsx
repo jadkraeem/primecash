@@ -14,6 +14,8 @@ import { fmtDay } from '../lib/format';
 import { useProductSettings } from '../lib/settings';
 import { toolsFor } from '../lib/tools';
 import { useBusiness, useSession } from '../session/session';
+import { identityOf } from '../business/identity';
+import type { BusinessProfile } from '../business/profiles';
 import { ROLE_LABEL, type Business } from '../session/types';
 import { useDialogs } from '../ui/dialog';
 import { PageHead, Seg } from '../ui/kit';
@@ -38,11 +40,12 @@ const MODULE_LABEL: Record<string, string> = {
 };
 
 /** اختصارات بقية الإعدادات: تظهر فقط إن كانت الأداة مفتوحة لهذا الحساب ودوره */
-const SHORTCUTS: Array<{ id: string; hint: string; to?: string }> = [
-  { id: 'catalog', hint: 'رموز QR للطاولات ورابط صفحة الزبائن', to: '/catalog' },
+// التلميح نص ثابت، أو دالة تختار كلماته حسب نوع النشاط
+const SHORTCUTS: Array<{ id: string; hint: string | ((p: BusinessProfile) => string); to?: string }> = [
+  { id: 'catalog', hint: (p) => (p.dineIn ? 'رموز QR للطاولات ورابط صفحة الزبائن' : identityOf(p.kind).page ? `${p.catalog} ورابط صفحة الزبائن` : `${p.catalog} وأسعارها`), to: '/catalog' },
   { id: 'printer', hint: 'شكل الفاتورة والورق والطباعة التلقائية' },
   { id: 'wifi', hint: 'قفل الطلب على شبكة المحل' },
-  { id: 'loyalty', hint: 'عدد الأختام والمكافأة' },
+  { id: 'loyalty', hint: 'إعدادات بطاقة الأختام' },
   { id: 'fx', hint: 'سعر الدولار للأصناف' },
   { id: 'staff', hint: 'حسابات الموظفين وصلاحياتهم' },
   { id: 'branches', hint: 'إضافة فرع وإدارته' },
@@ -299,7 +302,7 @@ export default function Settings() {
               return (
                 <Link key={id} to={to || tool.path!} className="card set-link">
                   <span className="set-link-ico"><Icon size={18} aria-hidden /></span>
-                  <span className="set-link-text"><b>{tool.label(profile)}</b><small className="muted">{hint}</small></span>
+                  <span className="set-link-text"><b>{tool.label(profile)}</b><small className="muted">{typeof hint === 'function' ? hint(profile) : hint}</small></span>
                   <ArrowLeft size={16} className="set-link-go" aria-hidden />
                 </Link>
               );

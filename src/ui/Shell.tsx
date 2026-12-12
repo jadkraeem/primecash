@@ -6,7 +6,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { CircleHelp, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { useSession, useBusiness } from '../session/session';
 import { ROLE_LABEL, type Business } from '../session/types';
-import { GROUP_LABEL, toolsFor, type Group } from '../lib/tools';
+import { groupLabel, toolsFor, type Group } from '../lib/tools';
 import { SUPABASE_URL } from '../lib/config';
 import { Credit, Logo } from './brand';
 import { useTheme } from './theme';
@@ -108,7 +108,7 @@ export default function Shell() {
         <nav className="side-nav">
           {groups.map((g) => (
             <div className="side-group" key={g}>
-              <div className="side-title">{GROUP_LABEL[g]}</div>
+              <div className="side-title">{groupLabel(g, profile)}</div>
               {tools.filter((t) => t.group === g).map((t) => {
                 const Icon = t.icon;
                 return (

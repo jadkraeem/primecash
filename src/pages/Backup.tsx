@@ -8,6 +8,7 @@ import { Download, FolderOpen, Save, Share2 } from 'lucide-react';
 import { errText } from '../lib/supabase';
 import { fmtNum } from '../lib/format';
 import { DAYS, canPickFolder, forgetFolder, getFolder, getLog, getPlan, makeBackup, nextDue, pickFolder, setPlan, type Plan } from '../lib/backup';
+import { identityOf } from '../business/identity';
 import { useBusiness } from '../session/session';
 import { PageHead, Seg } from '../ui/kit';
 import { useToast } from '../ui/toast';
@@ -21,7 +22,8 @@ const fmtAt = (ts: string) => new Intl.DateTimeFormat('ar-SY-u-nu-latn', { weekd
 const fmtSize = (b: number) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} م.ب` : `${Math.max(1, Math.round(b / 1024))} ك.ب`);
 
 export default function Backup() {
-  const { business } = useBusiness();
+  const { business, profile } = useBusiness();
+  const idn = identityOf(business.kind);
   const toast = useToast();
   const [plan, setPlanState] = useState<Plan>(() => getPlan(business));
   const [log, setLog] = useState(() => getLog(business));
@@ -69,7 +71,7 @@ export default function Backup() {
   const due = saved.mode !== 'off' && nextDue(business);
   return (
     <div className="narrow">
-      <PageHead title="النسخة الاحتياطية" sub="بياناتك محفوظة دائماً على خوادمنا. النسخة الاحتياطية نسخة إضافية بين يديك: ملف واحد فيه الأصناف والطلبات والورديات والمصاريف والموظفون والرواتب والمخزون والولاء وسجل التتبع." />
+      <PageHead title="النسخة الاحتياطية" sub={`بياناتك محفوظة دائماً على خوادمنا. النسخة الاحتياطية نسخة إضافية بين يديك: ملف واحد فيه كل بيانات ${profile.place}: ال${idn.items} و${profile.sales} والورديات والمصاريف والموظفون والرواتب وسجل التتبع.`} />
       <p className="banner">لا يحتوي الملف على أسرار (لا رموز دخول ولا روابط سرّية). احفظه في مكان آمن، ولا ترسله لأحد غير موثوق.</p>
 
       <section className="section card panel form">

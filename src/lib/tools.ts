@@ -14,6 +14,9 @@ import type { Business, Role } from '../session/types';
 
 export type Group = 'sell' | 'money' | 'stock' | 'admin';
 export const GROUP_LABEL: Record<Group, string> = { sell: 'البيع', money: 'المحاسبة', stock: 'المخزون والأصناف', admin: 'الإدارة' };
+/** عنوان المجموعة حسب النوع: «المخزون والمنتجات» للمتجر، و«المشتريات» للمدرسة (بلا مخزون) */
+export const groupLabel = (g: Group, p: BusinessProfile) =>
+  g !== 'stock' ? GROUP_LABEL[g] : p.kind === 'school' ? 'المشتريات' : `المخزون وال${identityOf(p.kind).items}`;
 
 export interface Tool {
   id: string;

@@ -9,6 +9,7 @@ import { sb, errText } from '../lib/supabase';
 import { PRIMEVIEW_SITE } from '../lib/config';
 import { CAFE_BUCKET } from '../lib/media';
 import { fmtNum, fmtPrice, fmtTime } from '../lib/format';
+import { identityOf } from '../business/identity';
 import { useBusiness, useSession } from '../session/session';
 import { Modal, useDialogs } from '../ui/dialog';
 import { Kpi, PageHead } from '../ui/kit';
@@ -48,6 +49,7 @@ function LabelForm({ title, init, note, ok, onClose, save }: { title: string; in
 }
 
 function CopyMenu({ b, sources, catalog, onClose, onDone }: { b: Branch; sources: OvCafe[]; catalog: string; onClose: () => void; onDone: (msg: string, warn: boolean) => void }) {
+  const idn = identityOf(useBusiness().business.kind);
   const [from, setFrom] = useState(sources[0]?.id || '');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -64,7 +66,7 @@ function CopyMenu({ b, sources, catalog, onClose, onDone }: { b: Branch; sources
     }
     if (failed.length) await sb.rpc('branch_clear_images', { p_cafe: b.id, p_paths: failed });
     setBusy(false);
-    onDone(`نُسخ ${fmtNum(d.categories)} قسم و${fmtNum(d.items)} صنف${failed.length ? ` (تعذّر نسخ ${fmtNum(failed.length)} صورة، أضفها من «إدارة ${catalog}»)` : ''}`, failed.length > 0);
+    onDone(`نُسخ ${fmtNum(d.categories)} ${idn.section} و${fmtNum(d.items)} ${idn.item}${failed.length ? ` (تعذّر نسخ ${fmtNum(failed.length)} صورة، أضفها من «إدارة ${catalog}»)` : ''}`, failed.length > 0);
   }
   return (
     <Modal title={`نسخ ${catalog} إلى فرع ${b.label || b.name}`} onClose={onClose}>
@@ -154,7 +156,7 @@ export default function Branches() {
           <div className="card-grid">{list.branches.map((b) => (
             <article key={b.id} className="card staff-card">
               <header><b>فرع {b.label || b.name}</b></header>
-              <p className="muted small">{b.items ? `${fmtNum(b.categories)} قسم · ${fmtNum(b.items)} صنف` : `${profile.catalog} فارغ`} · {b.staff ? `${fmtNum(b.staff)} موظف` : 'لا موظفين بعد'}</p>
+              <p className="muted small">{b.items ? `${fmtNum(b.categories)} ${identityOf(business.kind).section} · ${fmtNum(b.items)} ${identityOf(business.kind).item}` : `${profile.catalog} فارغ`} · {b.staff ? `${fmtNum(b.staff)} موظف` : 'لا موظفين بعد'}</p>
               <div className="row row-start">
                 {!b.items && !b.categories && <button className="btn btn-sm btn-primary" type="button" onClick={() => setModal({ k: 'copy', b })}><ClipboardCopy size={14} /> نسخ {profile.catalog} إليه</button>}
                 <button className="btn btn-sm" type="button" onClick={() => copyLink(b.slug)}><Link2 size={14} /> رابط صفحة الزبائن</button>
