@@ -141,7 +141,7 @@ export default function Shell() {
           <button className="icon-btn burger" type="button" onClick={() => setOpen(true)} aria-label="فتح القائمة"><Menu size={20} /></button>
           <h1 className="top-title">{business.name}</h1>
           <span className="spacer" />
-          {loc.pathname !== '/help' && <Link className="icon-btn" to={`/help?t=${tools.find((t) => t.path === loc.pathname)?.id || 'home'}`} aria-label="تعليمات هذه الصفحة"><CircleHelp size={18} /></Link>}
+          {loc.pathname !== '/help' && business.role !== 'kitchen' && <Link className="icon-btn" to={`/help?t=${tools.find((t) => t.path === loc.pathname)?.id || 'home'}`} aria-label="تعليمات هذه الصفحة"><CircleHelp size={18} /></Link>}
           <button className="icon-btn" type="button" onClick={toggle} aria-label="تبديل الوضع الليلي والنهاري">
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>

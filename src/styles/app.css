@@ -834,3 +834,21 @@ html { scrollbar-gutter: stable; }
 .claim-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-block-end: 12px; }
 .claim-bar span { flex: 1 1 180px; }
 .pin-proj { text-align: center; letter-spacing: .25em; font-size: 22px; text-transform: uppercase; }
+
+/* رموز الموظفين ونداءات المنيو */
+.codes-empty { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 28px 18px; color: var(--muted); }
+.codes-empty h3 { color: var(--text); margin: 0; }
+.codes-empty p { max-width: 46ch; margin: 0 0 6px; }
+.role-opt b svg { vertical-align: -2px; color: var(--brand); }
+.staff-card header b svg { vertical-align: -3px; color: var(--brand); }
+.call-toggles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.call-toggle { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 16px; border-radius: var(--r); border: 1px solid var(--line); background: var(--card); cursor: pointer; transition: border-color .2s var(--ease), background .2s var(--ease); }
+.call-toggle.is-on { border-color: var(--brand); background: var(--brand-soft); }
+.call-toggle .ct-ico { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--bg-2); color: var(--muted); }
+.call-toggle.is-on .ct-ico { background: var(--brand); color: var(--on-brand); }
+.call-toggle span:not(.ct-ico) { display: grid; gap: 2px; }
+.call-toggle small { font-size: 12.5px; }
+.call-toggle input { width: 20px; height: 20px; accent-color: var(--brand); }
+.call-preview { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px; border-radius: var(--r); background: var(--bg-2); }
+.call-preview span { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: var(--pill); background: var(--card); border: 1px solid var(--line); font-size: 14px; }
+.call-preview svg { color: var(--brand); }

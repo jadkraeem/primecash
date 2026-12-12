@@ -1,7 +1,7 @@
 // =========================================================
 // الصفحة الأولى: لوحة اليوم لمن يملك صلاحيتها، وإلا بطاقات الأدوات المتاحة للموظف.
 // =========================================================
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { useBusiness } from '../session/session';
 import { toolsFor } from '../lib/tools';
 import { StateBox } from '../ui/states';
@@ -11,6 +11,8 @@ export default function Home() {
   const { business, profile } = useBusiness();
   const tools = toolsFor(business, profile);
   if (tools.some((t) => t.id === 'dashboard')) return <Dashboard />;
+  // أداة واحدة (المطبخ مثلاً): تُفتح مباشرة
+  if (tools.length === 1) return <Navigate to={tools[0].path} replace />;
   if (!tools.length) {
     return (
       <StateBox icon="lock" title="لا توجد أدوات متاحة لك حالياً">

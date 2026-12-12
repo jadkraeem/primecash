@@ -11,6 +11,9 @@ import { useBusiness } from '../session/session';
 import { ROLE_LABEL, type Role } from '../session/types';
 import { profileOf } from '../business/profiles';
 import { InstallNote, INSTALL_STEPS, QrImage, SendRow } from '../ui/StaffApp';
+import { type PinKind } from '../ui/PinCode';
+import { AddCodeForm } from './StaffCodes';
+import { Link } from 'react-router';
 import { Modal, useDialogs } from '../ui/dialog';
 import { PageHead } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
@@ -19,15 +22,22 @@ import { useToast } from '../ui/toast';
 interface Member { user_id: string; name: string; email: string; role: Role; since: string; me?: boolean }
 interface Invite { id: number; name: string; role: Role; expires_at: string }
 type StaffRole = 'manager' | 'cashier' | 'kitchen';
+type PickRole = StaffRole | 'waiter' | 'charcoal' | 'hall';
+const HALL: Array<[PickRole, string, string]> = [
+  ['waiter', 'كرسون', 'يدخل برمز، وتصله نداءات «الكرسون» و«الحساب» من الطاولات.'],
+  ['charcoal', 'أراكيل', 'يدخل برمز، وتصله نداءات «تغيير الفحم».'],
+  ['hall', 'عامل صالة (كرسون وأراكيل)', 'يدخل برمز، وتصله كل نداءات الطاولات.'],
+];
 const BADGE: Record<Role, string> = { owner: 'is-gold', manager: 'is-ok', cashier: 'is-warn', kitchen: '' };
 const day = (d: string) => fmtD(dayOf(d), { day: 'numeric', month: 'long', year: 'numeric' });
 
-function RolePick({ value, onChange, dineIn }: { value: StaffRole; onChange: (r: StaffRole) => void; dineIn: boolean }) {
-  const roles: Array<[StaffRole, string, string]> = [
+function RolePick<R extends PickRole>({ value, onChange, dineIn, hall = false }: { value: R; onChange: (r: R) => void; dineIn: boolean; hall?: boolean }) {
+  const roles = [
     ['manager', 'مدير', 'كل الأدوات: الأصناف والبيع والصندوق والتقارير والإعدادات، عدا إدارة الموظفين.'],
     ['cashier', 'كاشير', 'البيع والدفع والصندوق والمصاريف، ويستطيع تحديد الصنف «نفد».'],
-    ...(dineIn ? [['kitchen', 'مطبخ', 'شاشة المطبخ، ويستطيع تحديد الصنف «نفد».'] as [StaffRole, string, string]] : []),
-  ];
+    ...(dineIn ? [['kitchen', 'مطبخ', 'شاشة المطبخ فقط: تصله الطلبات وتُطبع ورقة المطبخ، ويحدد «قيد التحضير» و«جاهز».'] as [StaffRole, string, string]] : []),
+    ...(dineIn && hall ? HALL : []),
+  ] as Array<[R, string, string]>;
   return (
     <div className="role-pick" role="radiogroup" aria-label="الدور">
       {roles.map(([k, l, d]) => (
@@ -42,20 +52,24 @@ function RolePick({ value, onChange, dineIn }: { value: StaffRole; onChange: (r:
 function InviteForm({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const { business } = useBusiness();
   const dineIn = profileOf(business.kind).dineIn;
+  const hasHall = !!business.modules.orders;
   const [name, setName] = useState('');
-  const [role, setRole] = useState<StaffRole>('cashier');
+  const [role, setRole] = useState<PickRole>('cashier');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [hallOpen, setHallOpen] = useState(false);
   const [inv, setInv] = useState<{ name: string; role: Role; code: string } | null>(null);
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (name.trim().length < 2) { setErr('اكتب اسم الموظف.'); return; }
+    if (role === 'waiter' || role === 'charcoal' || role === 'hall') { setHallOpen(true); return; }
     setBusy(true);
     const { data, error } = await sb.rpc('staff_invite_create', { p_cafe: business.id, p_name: name.trim(), p_role: role });
     setBusy(false);
     if (error) { setErr(errText(error)); return; }
     setInv(data as { name: string; role: Role; code: string }); onDone();
   }
+  if (hallOpen) return <AddCodeForm kind0={role as PinKind} name0={name.trim()} onClose={onClose} onDone={onDone} />;
   if (inv) {
     const url = `${APP_URL}activate?staff=1`;
     const msg = `أهلاً ${inv.name}، هذا رمز حسابك في «${business.name}» (${ROLE_LABEL[inv.role]}):\n${inv.code}\n\n1) افتح الرابط وثبّت التطبيق على جوالك: ${url}\n2) أدخل الرمز وأنشئ حسابك ببريدك الإلكتروني وكلمة مرور. الرمز صالح 7 أيام ولمرة واحدة.\n3) فعّل الإشعارات لتصلك الطلبات والتطبيق مغلق.\n\n${INSTALL_STEPS}`;
@@ -76,7 +90,7 @@ function InviteForm({ onClose, onDone }: { onClose: () => void; onDone: () => vo
     <Modal title="موظف جديد" onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
         <label className="field"><span>اسم الموظف</span><input className="input" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="مثلاً: سامر" autoFocus /></label>
-        <div className="field"><span>الدور</span><RolePick value={role} onChange={setRole} dineIn={dineIn} /></div>
+        <div className="field"><span>الدور</span><RolePick value={role} onChange={setRole} dineIn={dineIn} hall={hasHall} /></div>
         {err && <p className="form-error" role="alert">{err}</p>}
         <button className="btn btn-primary btn-block" type="submit" disabled={busy}>{busy ? 'جارٍ الإنشاء…' : 'إنشاء الرمز'}</button>
       </form>
@@ -159,6 +173,14 @@ export default function Staff() {
           ))}
         </div>
       </section>
+      {profileOf(business.kind).dineIn && business.modules.orders && (
+        <section className="section">
+          <div className="card row" style={{ justifyContent: 'space-between' }}>
+            <span><b>الكرسون وعمّال الأراكيل والمطبخ</b><br /><small className="muted">يدخلون برمز دون بريد، ويرى كل منهم شاشة عمله فقط.</small></span>
+            <Link className="btn btn-sm" to="/codes">رموز الموظفين</Link>
+          </div>
+        </section>
+      )}
       {data.invites.length > 0 && (
         <section className="section">
           <h3>رموز لم تُفعَّل بعد</h3>
