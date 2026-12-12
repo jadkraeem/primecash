@@ -17,7 +17,8 @@ type Day = { open: string; close: string } | null;
 type Weekly = Record<string, Day>;
 interface Block { id: number; kind: 'busy' | 'booked'; starts_at: string; ends_at: string; note: string }
 interface State { enabled: boolean; open: boolean; reason: 'closed' | 'busy' | 'booked' | null; message: string | null }
-interface Data { enabled: boolean; weekly: Weekly; state: State; can_edit: boolean; blocks: Block[] }
+interface Booking { id: number; no: number; name: string; phone: string; book_at: string; total: number }
+interface Data { enabled: boolean; weekly: Weekly; state: State; can_edit: boolean; blocks: Block[]; bookings: Booking[]; prep: number; capacity: number; always_book: boolean }
 
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const KIND: Record<Block['kind'], string> = { busy: 'مشغول', booked: 'موعد محجوز' };
@@ -36,13 +37,16 @@ export default function Schedule() {
   const [enabled, setEnabled] = useState(false);
   const [weekly, setWeekly] = useState<Weekly>({});
   const [busy, setBusy] = useState(false);
+  const [prep, setPrep] = useState('30');
+  const [cap, setCap] = useState('1');
+  const [always, setAlways] = useState(false);
   const [f, setF] = useState({ kind: 'booked' as Block['kind'], date: today(), from: '12:00', to: '13:00', note: '' });
   const [err, setErr] = useState('');
 
   const load = useCallback(async () => {
     const { data: d, error: e } = await sb.rpc('schedule_get', { p_cafe: business.id });
     if (e) { setError(errText(e)); return; }
-    const x = d as Data; setError(''); setData(x); setEnabled(x.enabled); setWeekly(x.weekly || {});
+    const x = d as Data; setError(''); setData(x); setEnabled(x.enabled); setWeekly(x.weekly || {}); setPrep(String(x.prep)); setCap(String(x.capacity)); setAlways(x.always_book);
   }, [business.id]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
@@ -62,6 +66,16 @@ export default function Schedule() {
     setBusy(false);
     if (e) { toast(errText(e), true); return; }
     toast('حُفظت ساعات الدوام'); load();
+  }
+  async function saveSettings() {
+    const p = Number(prep), c = Number(cap);
+    if (!Number.isInteger(p) || p < 0 || p > 480) { toast('وقت التجهيز من 0 إلى 480 دقيقة.', true); return; }
+    if (!Number.isInteger(c) || c < 1 || c > 20) { toast('عدد الطلبات معاً من 1 إلى 20.', true); return; }
+    setBusy(true);
+    const { error: e } = await sb.rpc('schedule_settings_save', { p_cafe: business.id, p_prep: p, p_capacity: c, p_always: always });
+    setBusy(false);
+    if (e) { toast(errText(e), true); return; }
+    toast('حُفظت إعدادات الحجز'); load();
   }
   async function addBlock(kind: Block['kind'], starts: string, ends: string, note: string) {
     const { error: e } = await sb.rpc('schedule_block_add', { p_cafe: business.id, p_kind: kind, p_starts: starts, p_ends: ends, p_note: note });
@@ -138,6 +152,18 @@ export default function Schedule() {
         {edit && <button className="btn" type="button" disabled={busy} onClick={saveHours}><Save size={16} /> حفظ الساعات</button>}
       </section>
 
+      <section className="card panel form section">
+        <h3><CalendarClock size={18} /> إعدادات الحجز</h3>
+        <p className="muted small">عند الحجز يرى الزبون دفتراً فيه الأوقات المتاحة والأوقات المتحجرة (المحجوزة)، ويختار موعده بالدقيقة.</p>
+        <div className="grid2">
+          <label className="field"><span>وقت التجهيز (دقيقة)</span><input className="input num" inputMode="numeric" disabled={!edit} value={prep} onChange={(e) => setPrep(e.target.value.replace(/\D/g, ''))} /></label>
+          <label className="field"><span>عدد الطلبات معاً في الموعد</span><input className="input num" inputMode="numeric" disabled={!edit} value={cap} onChange={(e) => setCap(e.target.value.replace(/\D/g, ''))} /></label>
+        </div>
+        <p className="muted small">مثال: وقت التجهيز 60 دقيقة وطلب واحد: من حجز الساعة 11:30 لا يتاح موعد آخر قبل 12:30. وإن جعلت العدد 2 يُقبل طلبان في الوقت نفسه.</p>
+        <label className="check"><input type="checkbox" checked={always} disabled={!edit} onChange={(e) => setAlways(e.target.checked)} /> <span>اطلب من كل زبون (الطلب الخارجي) اختيار موعد حتى أثناء الدوام</span></label>
+        {edit && <button className="btn" type="button" disabled={busy} onClick={saveSettings}><Save size={16} /> حفظ إعدادات الحجز</button>}
+      </section>
+
       {edit && <form className="card panel form section" onSubmit={submitBlock}>
         <h3><Plus size={18} /> إضافة إلى الدفتر</h3>
         <div className="grid2">
@@ -153,6 +179,17 @@ export default function Schedule() {
         {err && <p className="tone-bad">{err}</p>}
         <button className="btn" type="submit" disabled={busy}>إضافة</button>
       </form>}
+
+      <section className="card panel section">
+        <h3>حجوزات الزبائن</h3>
+        {data.bookings.length ? data.bookings.map((b) => (
+          <div key={b.id} className="sched-row">
+            <span className="badge is-gold">طلب #{b.no}</span>
+            <span className="num" dir="ltr">{dayKey(b.book_at)} {hm(b.book_at)}</span>
+            <span className="muted">{b.name} {b.phone}</span>
+          </div>
+        )) : <p className="muted">لا توجد حجوزات من الزبائن.</p>}
+      </section>
 
       <section className="card panel section">
         <h3>الدفتر القادم</h3>
