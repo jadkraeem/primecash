@@ -23,6 +23,7 @@
   --gold: #a06a00; --gold-soft: #e0a8241f;
   --overlay: #0c171980;
   --island: #101415; --on-island: #f2f5f4; --island-muted: #8b9796;
+  --glass: #ffffff59; --glass-edge: #ffffffb3; --glass-hi: #ffffffcc; --glass-shade: #1b2b2c29; --glass-icon: #1b2b2cb3;
   --shadow: 0 1px 2px #1b2b2c0f, 0 8px 24px #1b2b2c0d;
 
   --font: 'IBM Plex Sans Arabic', system-ui, sans-serif;
@@ -50,6 +51,7 @@
   --gold: #f0c35c; --gold-soft: #f0c35c22;
   --overlay: #000000a0;
   --island: #000000; --on-island: #f2f5f4; --island-muted: #7d8988;
+  --glass: #ffffff14; --glass-edge: #ffffff2e; --glass-hi: #ffffff40; --glass-shade: #00000066; --glass-icon: #ffffffc7;
   --shadow: 0 1px 2px #0006, 0 10px 30px #0004;
   color-scheme: dark;
 }

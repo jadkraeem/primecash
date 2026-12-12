@@ -862,23 +862,32 @@ html { scrollbar-gutter: stable; }
   .dock {
     position: fixed; z-index: 60; inset-inline: 0; bottom: calc(14px + env(safe-area-inset-bottom)); margin-inline: auto;
     width: max-content; height: 46px; padding: 4px; display: flex; align-items: center; gap: 2px;
-    background: var(--island); border-radius: var(--pill); box-shadow: 0 10px 28px #0000004d;
+    /* زجاج سائل: شفاف يُظهر ما خلفه مضبّباً، مع لمعة على الحافة العليا وظل ناعم */
+    background: var(--glass); border: 1px solid var(--glass-edge); border-radius: var(--pill);
+    backdrop-filter: blur(20px) saturate(190%) brightness(1.05); -webkit-backdrop-filter: blur(20px) saturate(190%) brightness(1.05);
+    box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 1px var(--glass-edge), 0 12px 32px var(--glass-shade);
+    isolation: isolate;
     animation: dock-in .5s cubic-bezier(.2, .9, .3, 1.25) both;
     transition: padding .4s cubic-bezier(.3, 1.3, .5, 1), gap .4s var(--ease);
   }
   .dock-pill { display: none; }
+  .dock::before {   /* لمعة الزجاج */
+    content: ''; position: absolute; inset: 1px; z-index: -1; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(180deg, var(--glass-hi) 0%, transparent 46%), radial-gradient(120% 90% at 50% 120%, var(--glass-edge), transparent 60%);
+    opacity: .55;
+  }
   .dock-btn {
     position: relative; height: 38px; width: 42px; display: grid; place-items: center; border: 0; padding: 0;
-    background: transparent; color: var(--island-muted); border-radius: var(--pill); cursor: pointer; overflow: hidden;
+    background: transparent; color: var(--glass-icon); border-radius: var(--pill); cursor: pointer; overflow: hidden;
     -webkit-tap-highlight-color: transparent;
     transition: width .45s cubic-bezier(.3, 1.35, .5, 1), background .3s var(--ease), color .25s var(--ease), opacity .25s var(--ease), transform .2s var(--ease);
   }
   .dock-btn svg { width: 20px; height: 20px; }
   .dock-btn:active { transform: scale(.86); }
-  .dock-btn.is-on { width: 62px; background: var(--brand); color: var(--on-brand); }
+  .dock-btn.is-on { width: 62px; background: var(--brand); color: var(--on-brand); box-shadow: inset 0 1px 0 var(--glass-hi), 0 4px 14px var(--glass-shade); }
   .dock-btn.is-on svg { animation: dock-pop .45s cubic-bezier(.3, 1.6, .5, 1); }
   .dock-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .dock-menu { color: var(--on-island); }
+  .dock-menu { color: var(--glass-icon); }
   .dock-ico { grid-area: 1 / 1; display: grid; place-items: center; transition: transform .35s cubic-bezier(.3, 1.4, .5, 1), opacity .2s var(--ease); }
   .dock-x { opacity: 0; transform: rotate(-90deg) scale(.5); }
   .dock-menu.is-on .dock-ico:not(.dock-x) { opacity: 0; transform: rotate(90deg) scale(.5); }
@@ -906,5 +915,6 @@ html { scrollbar-gutter: stable; }
 @media (prefers-reduced-motion: reduce) {
   .dock, .dock-btn, .dock-btn svg, .dock-ico, .has-dock .side, .has-dock .side-group { animation: none !important; transition: none !important; }
 }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .dock { background: var(--card); } }
 @media print { .dock { display: none !important; } }
 .loy-stamp-btn { justify-self: start; min-height: 46px; padding-inline: 22px; }
