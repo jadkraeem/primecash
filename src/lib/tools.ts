@@ -50,7 +50,7 @@ export const TOOLS: Tool[] = [
   { id: 'credit', group: 'money', icon: HandCoins, label: () => 'العملاء والديون', module: 'credit', roles: STAFF, path: '/credit' },
   { id: 'fx', group: 'money', icon: DollarSign, label: () => 'سعر الدولار', module: 'menu', roles: ['owner'], kinds: ['cafe', 'restaurant', 'shop', 'flowers'], path: '/fx' },
 
-  { id: 'catalog', group: 'stock', icon: BookOpen, label: (p) => `إدارة ${p.catalog}`, module: 'menu', roles: ALL, path: '/catalog' },
+  { id: 'catalog', group: 'stock', icon: BookOpen, label: (p) => `إدارة ${p.catalog}`, module: 'menu', roles: ALL, kinds: ['cafe', 'restaurant', 'shop', 'flowers', 'warehouse'], path: '/catalog' },
   { id: 'suppliers', group: 'stock', icon: Truck, label: () => 'الموردون والمشتريات', module: 'suppliers', roles: BOSS, path: '/suppliers' },
   { id: 'inventory', group: 'stock', icon: Package, label: () => 'المخزون والجرد', module: 'inventory', roles: ALL, kinds: ['cafe', 'restaurant', 'shop', 'flowers', 'warehouse'], path: '/inventory' },
 

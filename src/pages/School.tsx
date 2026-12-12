@@ -3,7 +3,7 @@
 // وقبض الدفعات بإيصال مرقّم يُطبع، والمتأخرات. المالك والمدير يضيفان الطلاب ويلغيان الإيصالات،
 // والكاشير يقبض الدفعات فقط.
 // =========================================================
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Download, History, Pencil, Plus, Printer, Search, Wallet } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { fmtNum, fmtPrice, parseNumber } from '../lib/format';
@@ -11,7 +11,7 @@ import { downloadCSV, fmtDT } from '../lib/dates';
 import { printReceipt } from '../lib/print';
 import { useBusiness } from '../session/session';
 import { Modal, useDialogs } from '../ui/dialog';
-import { Kpi, PageHead } from '../ui/kit';
+import { Kpi, PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
 
@@ -150,7 +150,7 @@ function PaysView({ st, boss, onClose, onChanged }: { st: Student; boss: boolean
   );
 }
 
-export default function School() {
+function Students() {
   const { business } = useBusiness();
   const toast = useToast();
   const [data, setData] = useState<Data | null>(null);
@@ -228,6 +228,20 @@ export default function School() {
       {modal?.k === 'st' && <StudentForm st={modal.s} classes={classes} onClose={() => setModal(null)} onDone={done} />}
       {modal?.k === 'pay' && <PayForm st={modal.s} onClose={() => setModal(null)} onDone={done} />}
       {modal?.k === 'pays' && <PaysView st={modal.s} boss={boss} onClose={() => setModal(null)} onChanged={load} />}
+    </div>
+  );
+}
+
+// الرسوم والخدمات (قسط، كتب، نقل…) تُدار من هنا، ضمن «الطلاب والأقساط»، بدل بند منيو مستقل
+const Fees = lazy(() => import('./Catalog'));
+export default function School() {
+  const { business } = useBusiness();
+  const boss = business.role === 'owner' || business.role === 'manager';
+  const [tab, setTab] = useState<'students' | 'fees'>('students');
+  return (
+    <div>
+      {boss && <div className="row row-start" style={{ marginBottom: 14 }}><Seg label="القسم" value={tab} onChange={setTab} options={[['students', 'الطلاب والأقساط'], ['fees', 'الرسوم والخدمات']]} /></div>}
+      {tab === 'fees' && boss ? <Suspense fallback={<Spinner />}><Fees /></Suspense> : <Students />}
     </div>
   );
 }
