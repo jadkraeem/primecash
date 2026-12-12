@@ -907,3 +907,4 @@ html { scrollbar-gutter: stable; }
   .dock, .dock-btn, .dock-btn svg, .dock-ico, .has-dock .side, .has-dock .side-group { animation: none !important; transition: none !important; }
 }
 @media print { .dock { display: none !important; } }
+.loy-stamp-btn { justify-self: start; min-height: 46px; padding-inline: 22px; }

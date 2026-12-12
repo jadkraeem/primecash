@@ -4,7 +4,7 @@
 // الختم يُضاف تلقائياً عند دفع طلب مربوط ببطاقة (في القاعدة، pv_0009)؛ هنا الواجهة فقط.
 // =========================================================
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { BookOpen, Camera, Coffee, Copy, Flower2, Gift, Pill, Tag, Utensils, Pencil, Plus, QrCode, Search, Send, SlidersHorizontal, X } from 'lucide-react';
+import { BookOpen, Camera, Coffee, Copy, Flower2, Gift, Pill, Tag, Utensils, Pencil, Plus, QrCode, Search, Send, SlidersHorizontal, Stamp, X } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { PRIMEVIEW_SITE } from '../lib/config';
 import { fmtNum, fmtPrice, parseNumber } from '../lib/format';
@@ -217,6 +217,14 @@ export default function Loyalty() {
     if (er) { toast(errText(er), true); return; }
     setFound(c as Card); toast('سُلّمت المكافأة'); load();
   }
+  // ختم يدوي من الكاشير (مثلاً طلب دُفع دون ربط البطاقة). الحد للكاشير في القاعدة
+  async function stamp() {
+    if (!found) return;
+    if (!await dialogs.confirm(`إضافة ${LW.one} واحد إلى بطاقة ${label(found)}؟ يظهر عنده فوراً، ويُسجَّل باسمك في سجل التتبع.`, { ok: `إضافة ${LW.one}`, danger: false })) return;
+    const { data: c, error: er } = await sb.rpc('loyalty_stamp', { p_cafe: business.id, p_card: found.id, p_note: '' });
+    if (er) { toast(errText(er), true); return; }
+    setFound(c as Card); toast(`أُضيف ${LW.one} ✓`); load();
+  }
   async function copy() {
     if (!found) return;
     try { await navigator.clipboard.writeText(cardUrl(business.slug, found.token)); toast('نُسخ الرابط'); } catch { toast('تعذّر النسخ. استخدم زر واتساب.', true); }
@@ -260,6 +268,7 @@ export default function Loyalty() {
               <div className="loy-reward"><Gift size={18} /> <span>لديه مكافأة جاهزة</span>
                 <button className="btn btn-primary btn-sm" type="button" onClick={redeem}>تسليم المكافأة</button></div>
             ) : <p><b className="num">{fmtNum(found.stamps)}</b> من <b className="num">{fmtNum(found.needed)}</b> · يحتاج إلى <b className="num">{fmtNum(left)}</b> {stampWord(left)}</p>}
+            {!found.ready && <button className="btn btn-primary loy-stamp-btn" type="button" onClick={stamp}><Stamp size={18} /> إضافة {LW.one}</button>}
             <p className="muted small">حصل على {fmtNum(found.rewards)} {found.rewards === 1 ? 'مكافأة' : 'مكافآت'} · مجموع ما جمعه {fmtNum(found.earned)} · آخر حركة {fmtD(dayOf(found.last_at))}</p>
             <div className="row row-start">
               <a className="btn btn-sm btn-primary" href={waLink(business.name, business.slug, found)} target="_blank" rel="noopener"><Send size={14} /> إرسال البطاقة عبر واتساب</a>
