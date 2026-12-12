@@ -8,6 +8,8 @@ import { useSession, useBusiness } from '../session/session';
 import { ROLE_LABEL, type Business } from '../session/types';
 import { groupLabel, toolsFor, type Group } from '../lib/tools';
 import { SUPABASE_URL } from '../lib/config';
+import { ClaimAccount, PushAlways } from './StaffApp';
+import type { PushKind } from '../lib/push';
 import { applyBrand } from '../lib/brandTheme';
 import { Credit, Logo } from './brand';
 import { useTheme } from './theme';
@@ -78,6 +80,10 @@ export default function Shell() {
   const { signOut } = useSession();
   const { business, profile } = useBusiness();
   // اللوحة بلون هوية النشاط المختار في الإعدادات، وتعود للون الأصلي عند الخروج
+  // الكاشير والمطبخ: الإشعارات دائمة (تصل والتطبيق مغلق) ولا زر إيقاف لهم
+  const staffPush: PushKind[] = business.role === 'cashier'
+    ? [...(business.modules?.orders ? ['order' as const] : []), ...(business.modules?.orders && profile.dineIn ? ['call' as const] : []), 'approval' as const]
+    : business.role === 'kitchen' && business.modules?.orders ? ['order'] : [];
   useEffect(() => { applyBrand(business.brand_color); return () => applyBrand(null); }, [business.brand_color]);
   const { theme, toggle } = useTheme();
   const [open, setOpen] = useState(false);
@@ -141,6 +147,8 @@ export default function Shell() {
           </button>
         </header>
         <main className="page">
+          {staffPush.length > 0 && <PushAlways kinds={staffPush} />}
+          {business.role === 'kitchen' && <ClaimAccount />}
           {settings?.notice && <div className="banner is-info" role="status"><Megaphone size={18} /> {settings.notice}</div>}
           <SubBanner />
           <PushOpen />

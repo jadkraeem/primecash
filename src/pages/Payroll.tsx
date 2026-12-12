@@ -4,7 +4,7 @@
 // المدير والكاشير: يسجّلان «راتب» و«سلفة» للفترة الحالية فقط. الحساب والصلاحيات في القاعدة.
 // =========================================================
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Copy, Download, KeyRound, Pencil, Plus, Send, Shuffle, Trash2, Wallet } from 'lucide-react';
+import { Copy, Download, KeyRound, Pencil, Plus, Shuffle, Trash2, Wallet } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { APP_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../lib/config';
 import { fmtNum, fmtPrice, parseNumber } from '../lib/format';
@@ -12,6 +12,8 @@ import { addDays, dayOf, daysBetween, downloadCSV, fmtD } from '../lib/dates';
 import { useLatest } from '../lib/live';
 import { useBusiness } from '../session/session';
 import { ROLE_LABEL, type Role } from '../session/types';
+import { InstallNote, INSTALL_STEPS, QrImage, SendRow } from '../ui/StaffApp';
+import { projectCode } from '../lib/pin';
 import { Modal, useDialogs } from '../ui/dialog';
 import { Kpi, PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
@@ -215,22 +217,19 @@ function PinForm({ emp, has, onClose, onDone }: { emp: Emp; has: PinKind | undef
   }
 
   if (done) {
-    const text = `رمز دخولك إلى ${kind === 'kitchen' ? 'شاشة المطبخ' : 'شاشة الصالة'} في ${business.name}: ${done}\nافتح الرابط واكتب الرمز:\n${link}`;
+    const proj = projectCode(business.slug);
+    const text = `أهلاً ${emp.name}، هذا رمزك في ${business.name} (${PIN_KINDS[kind]}):\n${proj}-${done}\n\n1) افتح الرابط وثبّت التطبيق على جوالك:\n${link}\n2) ادخل برمزك: رمز المشروع ${proj} ثم رمزك الشخصي ${done}.\n3) فعّل الإشعارات لتصلك ${kind === 'kitchen' ? 'الطلبات' : 'النداءات'} والتطبيق مغلق، ويمكنك بعدها تسجيل بريدك وكلمة مرور.\n\n${INSTALL_STEPS}`;
     return (
       <Modal title="حُفظ الرمز" onClose={onClose}>
         <div className="form">
           <p>رمز <b>{emp.name}</b> ({PIN_KINDS[kind]}):</p>
-          <p className="pin-big num">{done}</p>
+          <p className="pin-big num" dir="ltr">{proj}-{done}</p>
+          <p className="muted small">رمز المشروع <b className="num">{proj}</b> يحدد {business.name} وحده، ثم رمزه الشخصي <b className="num">{done}</b>. يفهم التطبيق منه المشروع والدور والعمل المكلّف به.</p>
+          <div className="staff-qr-box"><QrImage text={link} size={180} label={`رمز QR لتحميل تطبيق ${business.name}`} /><InstallNote /></div>
           <p className="banner is-warn">احفظه أو أرسله الآن: لا يظهر الرمز مرة أخرى. إن نسيه الموظف فعيّن رمزاً جديداً.</p>
           <div className="copy-row"><code>{link}</code>
             <button className="btn btn-sm" type="button" onClick={async () => { try { await navigator.clipboard.writeText(link); toast('نُسخ الرابط ✓'); } catch { toast('انسخ الرابط يدوياً', true); } }}><Copy size={14} /> نسخ</button></div>
-          <div className="row row-start">
-            <button className="btn btn-primary" type="button" onClick={async () => {
-              if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; } }
-              window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-            }}><Send size={16} /> إرسال للموظف</button>
-            <button className="btn btn-ghost" type="button" onClick={onClose}>تم</button>
-          </div>
+          <SendRow text={text} onDone={onClose} />
         </div>
       </Modal>
     );

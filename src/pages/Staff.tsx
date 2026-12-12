@@ -3,13 +3,14 @@
 // المالك ينشئ «رمز موظف» ويرسله؛ الموظف يفتح الرابط وينشئ حسابه. الصلاحيات في القاعدة (pv_0007).
 // =========================================================
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Copy, Pencil, Send, UserPlus, UserX } from 'lucide-react';
+import { Pencil, UserPlus, UserX } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { APP_URL } from '../lib/config';
 import { dayOf, fmtD } from '../lib/dates';
 import { useBusiness } from '../session/session';
 import { ROLE_LABEL, type Role } from '../session/types';
 import { profileOf } from '../business/profiles';
+import { InstallNote, INSTALL_STEPS, QrImage, SendRow } from '../ui/StaffApp';
 import { Modal, useDialogs } from '../ui/dialog';
 import { PageHead } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
@@ -40,7 +41,6 @@ function RolePick({ value, onChange, dineIn }: { value: StaffRole; onChange: (r:
 
 function InviteForm({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const { business } = useBusiness();
-  const toast = useToast();
   const dineIn = profileOf(business.kind).dineIn;
   const [name, setName] = useState('');
   const [role, setRole] = useState<StaffRole>('cashier');
@@ -57,18 +57,17 @@ function InviteForm({ onClose, onDone }: { onClose: () => void; onDone: () => vo
     setInv(data as { name: string; role: Role; code: string }); onDone();
   }
   if (inv) {
-    const msg = `أهلاً ${inv.name}، هذا رمز حسابك في «${business.name}» (${ROLE_LABEL[inv.role]}):\n${inv.code}\n\nافتح الرابط: ${APP_URL}activate?staff=1\nأدخل الرمز وأنشئ حسابك ببريدك الإلكتروني وكلمة مرور. الرمز صالح 7 أيام ولمرة واحدة.`;
+    const url = `${APP_URL}activate?staff=1`;
+    const msg = `أهلاً ${inv.name}، هذا رمز حسابك في «${business.name}» (${ROLE_LABEL[inv.role]}):\n${inv.code}\n\n1) افتح الرابط وثبّت التطبيق على جوالك: ${url}\n2) أدخل الرمز وأنشئ حسابك ببريدك الإلكتروني وكلمة مرور. الرمز صالح 7 أيام ولمرة واحدة.\n3) فعّل الإشعارات لتصلك الطلبات والتطبيق مغلق.\n\n${INSTALL_STEPS}`;
     return (
       <Modal title="رمز الموظف" onClose={onClose}>
         <div className="form">
           <p className="muted">رمز {inv.name} ({ROLE_LABEL[inv.role]}):</p>
           <p className="pin-big num">{inv.code}</p>
           <p className="banner is-warn">يظهر الرمز الآن مرة واحدة فقط. انسخه أو أرسله إلى الموظف قبل الإغلاق.</p>
-          <div className="row row-start">
-            <button className="btn btn-primary" type="button" onClick={async () => { try { await navigator.clipboard.writeText(msg); toast('نُسخت الرسالة ✓'); } catch { toast('انسخ الرمز يدوياً', true); } }}><Copy size={16} /> نسخ الرسالة</button>
-            <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener"><Send size={16} /> واتساب</a>
-            <button className="btn btn-ghost" type="button" onClick={onClose}>تم</button>
-          </div>
+          <p className="muted small">يربط الرمز الموظف بـ{business.name} وحده وبدوره ({ROLE_LABEL[inv.role]})، فيفتح التطبيق على أدوات عمله فقط.</p>
+          <div className="staff-qr-box"><QrImage text={url} size={180} label={`رمز QR لتحميل تطبيق ${business.name}`} /><InstallNote /></div>
+          <SendRow text={msg} onDone={onClose} />
         </div>
       </Modal>
     );

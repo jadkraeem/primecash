@@ -65,7 +65,7 @@ export default function Login() {
         <Link to="/forgot">نسيت كلمة المرور؟</Link>
         <Link to="/activate">لديّ رمز تفعيل</Link>
       </div>
-      {pin && <Link className="btn btn-block" to={`/pin?c=${encodeURIComponent(pin)}`}><KeyRound size={16} /> دخول المطبخ والصالة برمز</Link>}
+      <Link className="btn btn-block" to={pin ? `/pin?c=${encodeURIComponent(pin)}` : '/pin'}><KeyRound size={16} /> دخول الموظفين برمز</Link>
       {settings?.trial.on && <Link className="btn btn-block" to="/trial">جرّب مجاناً {daysText(settings.trial.days)}</Link>}
       <Link className="btn btn-ghost btn-block login-new" to="/signup">ليس لديك حساب؟ اطلب برايم كاش لنشاطك</Link>
       <p className="legal-line">بالدخول، أنت توافق على <a href={`${PRIMEVIEW_SITE}terms.html`} target="_blank" rel="noopener">الشروط</a> و<a href={`${PRIMEVIEW_SITE}privacy.html`} target="_blank" rel="noopener">سياسة الخصوصية</a>.</p>

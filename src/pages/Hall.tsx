@@ -15,6 +15,8 @@ import { useSession } from '../session/session';
 import { Credit } from '../ui/brand';
 import { Modal } from '../ui/dialog';
 import { PushPanel } from '../ui/PushCard';
+import { ClaimAccount, PushAlways } from '../ui/StaffApp';
+import { applyBrand } from '../lib/brandTheme';
 import { ConnDot } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useTheme } from '../ui/theme';
@@ -76,6 +78,8 @@ function HallBoard({ me, onOut }: { me: Me; onOut: () => void }) {
   const [busy, setBusy] = useState<number | null>(null);
   const [push, setPush] = useState(false);
   useKeepAwake();
+  // ثيمة المشروع الذي أعطى الرمز
+  useEffect(() => { applyBrand(me.brand_color); return () => applyBrand(null); }, [me.brand_color]);
   useNow(15000);   // لون التأخير
   const out = useRef(onOut); out.current = onOut;
   const { calls, setCalls, reloadCalls, callsReady } = useCalls(me.id, true, (d, ids) => {
@@ -124,6 +128,8 @@ function HallBoard({ me, onOut }: { me: Me; onOut: () => void }) {
         <button className="icon-btn" type="button" onClick={onOut} aria-label="خروج"><LogOut size={18} /></button>
       </header>
       <main className="page">
+        <PushAlways kinds={['call']} />
+        <ClaimAccount />
         <div className="page-head">
           <div><h2>نداءات الطاولات</h2><p className="muted"><ConnDot conn={conn} /> {me.member_name} · {JOB[me.kind]}</p></div>
           <div className="row row-start"><SoundBtn /><button className="btn btn-sm" type="button" onClick={() => setPush(true)}><BellRing size={15} /> إشعارات الجوال</button></div>
@@ -151,7 +157,7 @@ function HallBoard({ me, onOut }: { me: Me; onOut: () => void }) {
         </>}
       </main>
       <Credit />
-      {push && <Modal title="إشعارات الجوال" onClose={() => setPush(false)}><div className="form"><PushPanel options={[['call', 'نداءات الطاولات', 'النداءات التي تخصّ عملك فقط']]} /></div></Modal>}
+      {push && <Modal title="إشعارات الجوال" onClose={() => setPush(false)}><div className="form"><PushPanel locked options={[['call', 'نداءات الطاولات', 'النداءات التي تخصّ عملك فقط']]} /></div></Modal>}
     </div>
   );
 }

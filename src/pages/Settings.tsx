@@ -263,7 +263,7 @@ function Notifications() {
   return (
     <section className="card panel form set-card" id="push" aria-labelledby="set-push">
       <h3 id="set-push"><BellRing size={18} /> إشعارات الجوال</h3>
-      <PushPanel options={options} />
+      <PushPanel options={options} locked={!boss} />
     </section>
   );
 }

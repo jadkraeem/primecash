@@ -820,3 +820,17 @@ html { scrollbar-gutter: stable; }
 .sched-book { margin-block: 12px; display: grid; gap: 6px; }
 .sched-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .sched-row .muted { flex: 1; min-width: 80px; }
+
+/* ===== تطبيق الموظفين: QR التحميل، الإشعارات الدائمة، تسجيل الحساب ===== */
+.staff-qr-box { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.staff-qr-box .staff-install { flex: 1 1 220px; margin: 0; }
+.staff-qr { border-radius: var(--r-sm); background: #fff; border: 1px solid var(--line); flex-shrink: 0; }
+.staff-install { display: flex; gap: 10px; align-items: flex-start; }
+.staff-install p { margin: 4px 0 0; }
+.push-always { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin-block-end: 12px; border-radius: var(--r-sm); background: var(--brand-soft); border: 1px solid var(--brand); color: var(--text); }
+.push-always > svg { color: var(--brand); flex-shrink: 0; }
+.push-always > div { flex: 1 1 200px; min-width: 0; }
+.push-always p { margin: 2px 0 0; }
+.claim-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-block-end: 12px; }
+.claim-bar span { flex: 1 1 180px; }
+.pin-proj { text-align: center; letter-spacing: .25em; font-size: 22px; text-transform: uppercase; }
