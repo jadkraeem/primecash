@@ -14,7 +14,6 @@ import Home from './pages/Home';
 import { DialogProvider } from './ui/dialog';
 import { ToolGate } from './ui/kit';
 import { RouteError } from './ui/RouteError';
-import { PRIMEVIEW_ADMIN } from './lib/config';
 import { sb } from './lib/supabase';
 import './styles/tokens.css';
 import './styles/base.css';
@@ -88,15 +87,12 @@ function Gate() {
     );
   }
   if (status === 'no-business') {
+    // حسابات إدارة PrimeView لا تدخل برايم كاش ولا نكشف نوع الحساب: خروج صامت ورسالة الخطأ العامة نفسها
+    if (who === 'admin') { try { sessionStorage.setItem('pc-deny', '1'); } catch { /* تجاهل */ } void signOut(); }
     if (who === 'hall') return <Navigate to="/hall" replace />;
     return (
       <div className="boot"><Logo size="lg" />
-        {who === 'wait' ? <Spinner /> : who === 'admin' ? (
-          <StateBox title="أهلاً بك، هذا حساب إدارة PrimeView">
-            <p>العملاء والطلبات والأسعار وإعدادات برايم كاش في لوحة إدارة الشركة.</p>
-            <div className="row"><a className="btn btn-primary" href={`${PRIMEVIEW_ADMIN}#/primecash`}>فتح لوحة برايم كاش</a><button className="btn btn-ghost" type="button" onClick={signOut}>خروج</button></div>
-          </StateBox>
-        ) : (
+        {who === 'wait' || who === 'admin' ? <Spinner /> : (
           <StateBox title="لا يوجد نشاط مرتبط بحسابك بعد">
             <p>أدخل رمز التفعيل الذي وصلك، أو رمز الموظف الذي أعطاك إياه صاحب العمل.</p>
             <div className="row"><Link className="btn btn-primary" to="/activate">لديّ رمز</Link><button className="btn btn-ghost" type="button" onClick={signOut}>خروج</button></div>

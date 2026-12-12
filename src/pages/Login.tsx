@@ -17,7 +17,7 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => { try { if (sessionStorage.getItem('pc-deny')) { sessionStorage.removeItem('pc-deny'); return 'البريد أو كلمة المرور غير صحيحة.'; } } catch { /* تجاهل */ } return ''; });
   const cap = useCaptcha();
   const settings = useProductSettings();
 
