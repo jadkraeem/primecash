@@ -49,7 +49,8 @@ function fetchSettings(): Promise<ProductSettings> {
           tagline: typeof p?.tagline === 'string' && p.tagline.trim() ? p.tagline.trim() : DEFAULT_SETTINGS.tagline,
           notice: typeof p?.notice === 'string' ? p.notice.trim() : '',
           kinds: p?.kinds && typeof p.kinds === 'object' ? p.kinds : DEFAULT_SETTINGS.kinds,
-          addons: Array.isArray(p?.addons) ? (p.addons as Addon[]).filter((a) => a && typeof a.id === 'string' && Array.isArray(a.kinds)) : [],
+          // إضافة ناقصة الحقول (مثل requires) لا تُسقط صفحة الاشتراك: تُكمَّل بقيم آمنة
+          addons: Array.isArray(p?.addons) ? (p.addons as Addon[]).filter((a) => a && typeof a.id === 'string' && Array.isArray(a.kinds)).map((a) => ({ ...a, requires: Array.isArray(a.requires) ? a.requires : [] })) : [],
           plans: Array.isArray(p?.plans) ? (p.plans as Plan[]).filter((x) => x && typeof x.id === 'string' && Array.isArray(x.kinds) && Array.isArray(x.modules)) : [],
           plans_note: typeof p?.plans_note === 'string' ? p.plans_note : '',
           trial: { on: p?.trial?.on === true, days: Math.min(30, Math.max(1, Math.round(Number(p?.trial?.days)) || 7)) },
