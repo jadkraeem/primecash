@@ -8,6 +8,7 @@ import { sb, errText } from '../lib/supabase';
 import { fmtNum, fmtPrice, parseDecimal, parseNumber } from '../lib/format';
 import { fmtWhen, rangeDates, type RangeKey } from '../lib/dates';
 import { useCafeChanges } from '../lib/live';
+import { examplesOf } from '../business/identity';
 import { useBusiness } from '../session/session';
 import { Modal, useDialogs } from '../ui/dialog';
 import { ConnDot, Kpi, PageHead, RangeBar, Seg } from '../ui/kit';
@@ -89,7 +90,7 @@ function MaterialForm({ m, onClose, onDone }: { m: Mat | null; onClose: () => vo
   return (
     <Modal title={m ? `تعديل ${m.name}` : 'مادة جديدة'} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
-        <label className="field"><span>الاسم</span><input className="input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="مثلاً: بن، حليب، أكواب، علب" autoFocus /></label>
+        <label className="field"><span>الاسم</span><input className="input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder={examplesOf(business.kind).mats} autoFocus /></label>
         <div className="field"><span>الوحدة</span>
           <Seg label="الوحدة" value={unit} onChange={(u) => { setUnit(u); setMult(UNITS[u].f); }} options={(Object.keys(UNITS) as Unit[]).map((k) => [k, `${UNITS[k].name}${UNITS[k].bigName ? ` / ${UNITS[k].bigName}` : ''}`])} />
         </div>
@@ -142,7 +143,7 @@ function MoveForm({ mode, mats, start, onClose, onDone }: { mode: 'buy' | 'waste
         {mode === 'buy' ? <>
           <label className="field"><span>السعر الكلي الذي دفعته</span><input className="input num" inputMode="numeric" dir="ltr" value={total} onChange={(e) => setTotal(e.target.value)} placeholder="200000" /></label>
           {q && t ? <p className="muted small">أي {fmtPrice(Math.round((t / q) * UNITS[m.unit].f))} لكل {UNITS[m.unit].bigName || 'قطعة'}</p> : null}
-          <label className="field"><span>ملاحظة (اختياري)</span><input className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً: من المورّد" /></label>
+          <label className="field"><span>ملاحظة (اختياري)</span><input className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder={examplesOf(business.kind).buy} /></label>
           {acc && <>
             <label className="switch-row"><input type="checkbox" checked={asExp} onChange={(e) => setAsExp(e.target.checked)} /><span><b>تسجيلها مصروفاً «مواد أولية»</b><small className="muted">تظهر في المصاريف والتقارير.</small></span></label>
             {asExp && <label className="switch-row"><input type="checkbox" checked={drawer} onChange={(e) => setDrawer(e.target.checked)} /><span><b>دُفعت من درج النقد</b><small className="muted">تُخصم من حساب الوردية المفتوحة.</small></span></label>}

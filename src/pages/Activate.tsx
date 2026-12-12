@@ -87,7 +87,7 @@ function ActivateForm() {
         <label className="field"><span>{staff ? 'رمز الموظف' : 'رمز التفعيل'}</span>
           <input className="input code-input" name="code" dir="ltr" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="A1B2-C3D4-E5F6" value={f.code} onChange={(e) => setF({ ...f, code: pretty(e.target.value) })} /></label>
         {!staff && <label className="field"><span>اسم النشاط</span>
-          <input className="input" name="name" maxLength={80} autoComplete="organization" placeholder="مثلاً: مقهى الياسمين" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>}
+          <input className="input" name="name" maxLength={80} autoComplete="organization" placeholder="مثلاً: اسم نشاطك" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>}
         {!inside && <>
           <label className="field"><span>البريد الإلكتروني</span>
             <input className="input" name="email" type="email" dir="ltr" autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>

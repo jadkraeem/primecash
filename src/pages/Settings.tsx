@@ -149,10 +149,13 @@ function Identity() {
 }
 
 function Subscription() {
-  const { business: b } = useBusiness();
+  const { business: b, profile } = useBusiness();
   const product = useProductSettings();
   const names = new Map((product?.addons || []).map((a) => [a.id, a.name]));
-  const open = Object.entries(b.modules || {}).filter(([, v]) => v).map(([k]) => names.get(k) || MODULE_LABEL[k] || k);
+  const kindTools = toolsFor(b, profile);
+  // الوحدات التي لا تناسب نوع النشاط (مطبخ للمتجر، طلاب للمقهى…) لا تُعرض ضمن «المفتوح»
+  const fits = (k: string) => kindTools.some((t) => t.module === k) || ['accounting', 'branch', 'ai', 'credit', 'suppliers'].includes(k);
+  const open = Object.entries(b.modules || {}).filter(([k, v]) => v && fits(k)).map(([k]) => names.get(k) || MODULE_LABEL[k] || k);
   const end = b.ends_at ? new Date(b.ends_at) : null;
   const days = end ? Math.ceil((end.getTime() - Date.now()) / 864e5) : 0;
   const state = b.suspended ? { cls: 'is-bad', t: 'موقوف' } : b.trial && b.state === 'active' ? { cls: 'is-gold', t: 'تجريبي' } : b.state === 'active' ? { cls: 'is-ok', t: 'فعّال' } : b.state === 'grace' ? { cls: 'is-warn', t: 'في مهلة التجديد' } : { cls: 'is-bad', t: 'منتهٍ' };

@@ -41,7 +41,7 @@ function Guide({ first }: { first: string }) {
   const word = q.trim();
   const label = (id: string) => (id === 'home' ? HELP.home.title : tools.find((t) => t.id === id)!.label(profile));
   const sets = (word ? ids : [cur]).map((id) => {
-    const h = helpFor(id, business.role)!;
+    const h = helpFor(id, business.role, profile.kind)!;
     return { id, h, items: h.items.filter((i) => !word || `${i.q} ${i.steps.join(' ')}`.includes(word)) };
   }).filter((s) => s.items.length);
   return (

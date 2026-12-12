@@ -209,3 +209,14 @@ export const LOYALTY: Record<BusinessKind, Loyalty> = {
   school: { one: 'ختم', many: 'أختام', manyIn: 'أختام', acc: 'ختماً', glyph: 'tag', rewards: ['خصم على القسط'], rule: 'كل دفعة = ختم' },
 };
 export const loyaltyOf = (kind?: string | null): Loyalty => LOYALTY[(kind as BusinessKind) in LOYALTY ? (kind as BusinessKind) : 'cafe'];
+
+/** أمثلة نصية خاصة بكل نشاط (للحقول الإرشادية) */
+export const EXAMPLES: Record<string, { offer: string; event: string; time: string; ad: string; mats: string; buy: string }> = {
+  cafe: { offer: 'مثال: خصم 20% على الحلويات', event: 'مثال: سهرة طرب وعود', time: 'مثال: 9:00 مساءً', ad: 'مثال: عصير طازج كل صباح!', mats: 'مثلاً: بن، حليب، أكواب، علب', buy: 'مثلاً: من المورّد' },
+  restaurant: { offer: 'مثال: خصم 15% على وجبات الغداء', event: 'مثال: سهرة عائلية وشواء مفتوح', time: 'مثال: 8:00 مساءً', ad: 'مثال: وجبة اليوم بسعر خاص!', mats: 'مثلاً: لحم، دجاج، أرز، زيت', buy: 'مثلاً: من المورّد' },
+  shop: { offer: 'مثال: تخفيضات نهاية الموسم 30%', event: 'مثال: افتتاح مجموعة جديدة', time: 'مثال: من الغد حتى الجمعة', ad: 'مثال: وصل حديثاً: مجموعة الشتاء!', mats: 'مثلاً: أكياس، علب تغليف، شماعات', buy: 'مثلاً: من تاجر الجملة' },
+  flowers: { offer: 'مثال: خصم 20% على باقات الورد', event: 'مثال: عرض عيد الأم', time: 'مثال: من 15 إلى 21 آذار', ad: 'مثال: ورد جوري طازج وصل اليوم!', mats: 'مثلاً: ورد جوري، أشرطة، ورق تغليف', buy: 'مثلاً: من مشتل الورد' },
+  warehouse: { offer: 'مثال: خصم على الكميات الكبيرة', event: 'مثال: وصول شحنة جديدة', time: 'مثال: بداية الأسبوع', ad: 'مثال: أسعار جملة جديدة!', mats: 'مثلاً: كراتين، منصّات، أكياس', buy: 'مثلاً: من المورّد' },
+  school: { offer: 'مثال: خصم 10% للأخوة', event: 'مثال: يوم مفتوح للأهالي', time: 'مثال: 10:00 صباحاً', ad: 'مثال: بدء التسجيل للعام الجديد!', mats: 'مثلاً: قرطاسية، كتب، أدوات', buy: 'مثلاً: من المكتبة' },
+};
+export const examplesOf = (kind?: string | null) => EXAMPLES[kind ?? 'cafe'] ?? EXAMPLES.cafe;

@@ -75,7 +75,7 @@ function TrialForm({ days, kinds }: { days: number; kinds: BusinessKind[] }) {
   return (
     <AuthPage title={`جرّب مجاناً ${daysText(days)}`} lead="كل أدوات نشاطك مفتوحة، دون دفع ولا بطاقة. تدخل فوراً، ويُقفل الحساب وحده عند انتهاء المدة.">
       <form ref={form} className="form" onSubmit={submit} onFocus={cap.prime} noValidate>
-        <label className="field"><span>اسم النشاط</span><input className="input" name="business" maxLength={80} autoComplete="organization" placeholder="مثلاً: مقهى الياسمين" value={f.business} onChange={put('business')} /></label>
+        <label className="field"><span>اسم النشاط</span><input className="input" name="business" maxLength={80} autoComplete="organization" placeholder={`مثلاً: ${({ cafe: 'مقهى الياسمين', restaurant: 'مطعم الأصيل', shop: 'متجر النور', flowers: 'زهور الياسمين', warehouse: 'مستودع الشام', school: 'مدرسة الأمل' } as Record<string, string>)[f.kind] || 'اسم نشاطك'}`} value={f.business} onChange={put('business')} /></label>
         <label className="field"><span>نوع النشاط</span><select className="input" value={f.kind} onChange={put('kind')}>{kinds.map((k) => <option key={k} value={k}>{PROFILES[k].label}</option>)}</select></label>
         <label className="field"><span>اسمك</span><input className="input" name="name" maxLength={80} autoComplete="name" value={f.name} onChange={put('name')} /></label>
         <label className="field"><span>رقم الجوال (واتساب)</span><input className="input" name="phone" dir="ltr" inputMode="tel" maxLength={30} autoComplete="tel" placeholder="09xx xxx xxx" value={f.phone} onChange={put('phone')} /></label>

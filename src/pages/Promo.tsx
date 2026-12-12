@@ -13,7 +13,7 @@ import { fmtNum, fmtPrice, parseNumber } from '../lib/format';
 import { fmtDT, today } from '../lib/dates';
 import { useCafeChanges } from '../lib/live';
 import { TAPE_DEFAULT, TAPE_PRESETS, brandTape, tapeClean, tapeColors, tapeDur, type TapeStyle } from '../lib/tape';
-import { identityOf, the } from '../business/identity';
+import { examplesOf, identityOf, the } from '../business/identity';
 import { useBusiness } from '../session/session';
 import { Modal, useDialogs } from '../ui/dialog';
 import { ConnDot, PageHead, Seg } from '../ui/kit';
@@ -81,6 +81,7 @@ function AdForm({ o, onClose, onDone }: { o: Offer; onClose: () => void; onDone:
 function DiscountForm({ o, data, catalog, onClose, onDone }: { o: Offer | null; data: PromoData; catalog: string; onClose: () => void; onDone: (ad: boolean) => void }) {
   const { business } = useBusiness();
   const idn = identityOf(business.kind);
+  const ex = examplesOf(business.kind);
   const { categories: cats, items } = data;
   const [scope, setScope] = useState<Scope>(o?.scope || 'all');
   const [cat, setCat] = useState<number>(o?.category_id ?? cats[0]?.id ?? 0);
@@ -138,7 +139,7 @@ function DiscountForm({ o, data, catalog, onClose, onDone }: { o: Offer | null; 
       <form className="form" onSubmit={submit} noValidate>
         <label className="switch-row"><input type="checkbox" checked={showAd} onChange={(e) => setShowAd(e.target.checked)} />
           <span><b>اعرضه على شريط العروض</b><small className="muted">{showAd ? 'يظهر العنوان على الشريط، والخصم على الأسعار.' : 'يظهر الخصم على الأسعار فقط، دون إعلان على الشريط.'}</small></span></label>
-        <label className="field"><span>عنوان العرض {showAd ? '' : '(اختياري)'}</span><input className="input" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="مثال: خصم 20% على الحلويات" /></label>
+        <label className="field"><span>عنوان العرض {showAd ? '' : '(اختياري)'}</span><input className="input" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={ex.offer} /></label>
         <label className="field"><span>وصف (اختياري)</span><input className="input" maxLength={300} value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
         <div className="form-2">
           <label className="field"><span>نوع الخصم</span><select className="input" value={type} onChange={(e) => setType(e.target.value === 'fixed' ? 'fixed' : 'percent')}><option value="percent">نسبة %</option><option value="fixed">مبلغ ثابت (ل.س)</option></select></label>
@@ -190,11 +191,12 @@ function DiscountForm({ o, data, catalog, onClose, onDone }: { o: Offer | null; 
 
 // ---------- الفعالية ----------
 function EventFields({ v, set }: { v: { title: string; desc: string; day: string }; set: (v: { title: string; desc: string; day: string }) => void }) {
+  const ex = examplesOf(useBusiness().business.kind);
   return (
     <>
-      <label className="field"><span>اسم الفعالية</span><input className="input" maxLength={80} value={v.title} onChange={(e) => set({ ...v, title: e.target.value })} placeholder="مثال: سهرة طرب وعود" /></label>
+      <label className="field"><span>اسم الفعالية</span><input className="input" maxLength={80} value={v.title} onChange={(e) => set({ ...v, title: e.target.value })} placeholder={ex.event} /></label>
       <div className="form-2">
-        <label className="field"><span>الوصف أو التوقيت</span><input className="input" maxLength={300} value={v.desc} onChange={(e) => set({ ...v, desc: e.target.value })} placeholder="مثال: 9:00 مساءً" /></label>
+        <label className="field"><span>الوصف أو التوقيت</span><input className="input" maxLength={300} value={v.desc} onChange={(e) => set({ ...v, desc: e.target.value })} placeholder={ex.time} /></label>
         <label className="field"><span>تاريخ الفعالية (اختياري)</span><input className="input" type="date" value={v.day} onChange={(e) => set({ ...v, day: e.target.value })} /></label>
       </div>
     </>
@@ -282,6 +284,7 @@ function TapePanel({ style, words, onSaved }: { style: Partial<TapeStyle> | null
 // ---------- الصفحة ----------
 export default function Promo() {
   const { business, profile } = useBusiness();
+  const ex = examplesOf(profile.kind);
   const idn = identityOf(business.kind);
   const pg = idn.page?.name ?? 'المنيو';
   const toast = useToast();
@@ -342,7 +345,7 @@ export default function Promo() {
       <TapePanel style={data.style} words={words} onSaved={load} />
 
       <form className="card panel form ad-form" onSubmit={postAd} noValidate>
-        <label className="field"><span>إعلان جديد على الشريط</span><input className="input" maxLength={200} value={ad} onChange={(e) => setAd(e.target.value)} placeholder="مثال: عصير طازج كل صباح!" /></label>
+        <label className="field"><span>إعلان جديد على الشريط</span><input className="input" maxLength={200} value={ad} onChange={(e) => setAd(e.target.value)} placeholder={ex.ad} /></label>
         {adErr && <p className="form-error" role="alert">{adErr}</p>}
         <button className="btn btn-primary" type="submit" disabled={busy}><Megaphone size={16} /> نشر الإعلان</button>
       </form>

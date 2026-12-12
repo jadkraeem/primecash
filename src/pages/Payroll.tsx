@@ -258,7 +258,7 @@ function PinForm({ emp, has, onClose, onDone }: { emp: Emp; has: PinKind | undef
 }
 
 export default function Payroll() {
-  const { business } = useBusiness();
+  const { business, profile } = useBusiness();
   const toast = useToast();
   const dialogs = useDialogs();
   const [data, setData] = useState<Data | null>(null);
@@ -267,7 +267,7 @@ export default function Payroll() {
   const [filter, setFilter] = useState<'all' | Period>('all');
   const [pins, setPins] = useState<Map<number, PinKind>>(new Map());
   const [modal, setModal] = useState<null | { kind: 'emp'; emp: Emp | null } | { kind: 'pay'; emp: Emp } | { kind: 'pin'; emp: Emp }>(null);
-  const hasPins = !!(business.modules.orders || business.modules.kitchen);
+  const hasPins = !!(business.modules.orders || business.modules.kitchen) && profile.dineIn;
 
   const begin = useLatest();
   const load = useCallback(async () => {

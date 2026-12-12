@@ -3,6 +3,9 @@
 // كل بند: q = السؤال، steps = الخطوات، roles = لمن (غيابها: لكل من يفتح الأداة).
 // عند تغيير اسم زر في البرنامج غيّره هنا أيضاً، ثم انشر المساعد (worker/README.md).
 // =========================================================
+import { flowOf, identityOf } from '../business/identity';
+import { PROFILES } from '../business/profiles';
+
 export interface HelpItem { q: string; steps: string[]; roles?: string[] }
 export interface HelpTopic { title: string; intro: string; items: HelpItem[] }
 
@@ -314,13 +317,34 @@ export const HELP: Record<string, HelpTopic> = {
   },
 };
 
-/** تعليمات أداة لدور معيّن */
-export function helpFor(tool: string, role: string): HelpTopic | null {
+/** مواضيع خاصة بالطاولات والمطبخ والصالة: لا تظهر إلا للمقهى والمطعم */
+const DINE_ONLY = /طاولة|الطاولات|طاولات|المطبخ|مطبخ|الكرسون|كرسون|الأراكيل|أراكيل|الفحم|الواي فاي|NFC|نداء|سفري|السفري/;
+/** عبارات المقهى تُستبدل بكلمات النشاط (صنف ← منتج، المنيو ← المعرض…) */
+function say(text: string, kind: string): string {
+  const id = identityOf(kind), pr = PROFILES[kind as keyof typeof PROFILES] ?? PROFILES.cafe, fl = flowOf(kind);
+  const A = (w: string) => `ال${w}`;
+  return text
+    .replace(/الأصناف/g, A(id.items)).replace(/أصناف/g, id.items)
+    .replace(/صنفاً واحداً/g, id.oneItem).replace(/صنفاً/g, id.oneItem.split(" ")[0])
+    .replace(/الصنف/g, A(id.item)).replace(/صنف/g, id.item)
+    .replace(/المنيو/g, pr.catalog === 'المنيو' ? 'المنيو' : id.page ? id.page.name : pr.catalog)
+    .replace(/المقهى/g, pr.place).replace(/سفري/g, fl.take);
+}
+
+/** تعليمات أداة لدور معيّن ونوع نشاط معيّن */
+export function helpFor(tool: string, role: string, kind = 'cafe'): HelpTopic | null {
   const h = HELP[tool];
-  return h ? { ...h, items: h.items.filter((i) => !i.roles || i.roles.includes(role)) } : null;
+  if (!h) return null;
+  const dine = !!PROFILES[kind as keyof typeof PROFILES]?.dineIn;
+  const plain = kind === 'cafe';
+  const items = h.items
+    .filter((i) => !i.roles || i.roles.includes(role))
+    .filter((i) => dine || !DINE_ONLY.test(`${i.q} ${i.steps.join(' ')}`))
+    .map((i) => (plain ? i : { ...i, q: say(i.q, kind), steps: i.steps.map((x) => say(x, kind)) }));
+  return { title: plain ? h.title : say(h.title, kind), intro: plain ? h.intro : say(h.intro, kind), items };
 }
 
 /** كل التعليمات كنص (للمساعد الذكي) */
-export function helpText(role: string): string {
-  return Object.keys(HELP).map((k) => { const h = helpFor(k, role)!; return `## ${h.title}\n${h.intro}\n${h.items.map((i) => `### ${i.q}\n${i.steps.map((s) => `- ${s}`).join('\n')}`).join('\n')}`; }).join('\n\n');
+export function helpText(role: string, kind = 'cafe'): string {
+  return Object.keys(HELP).map((k) => { const h = helpFor(k, role, kind)!; return `## ${h.title}\n${h.intro}\n${h.items.map((i) => `### ${i.q}\n${i.steps.map((s) => `- ${s}`).join('\n')}`).join('\n')}`; }).join('\n\n');
 }
