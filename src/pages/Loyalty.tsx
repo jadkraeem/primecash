@@ -4,7 +4,7 @@
 // الختم يُضاف تلقائياً عند دفع طلب مربوط ببطاقة (في القاعدة، pv_0009)؛ هنا الواجهة فقط.
 // =========================================================
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Camera, Coffee, Copy, Flower2, Gift, Tag, Utensils, Pencil, Plus, QrCode, Search, Send, SlidersHorizontal, X } from 'lucide-react';
+import { BookOpen, Camera, Coffee, Copy, Flower2, Gift, Pill, Tag, Utensils, Pencil, Plus, QrCode, Search, Send, SlidersHorizontal, X } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { PRIMEVIEW_SITE } from '../lib/config';
 import { fmtNum, fmtPrice, parseNumber } from '../lib/format';
@@ -31,7 +31,7 @@ type Tab = 'customers' | 'moves' | 'settings';
 const KIND = { stamp: ['ختم', 'is-ok'], unstamp: ['استرجاع ختم', ''], redeem: ['مكافأة', 'is-gold'], adjust: ['تعديل', 'is-warn'] } as const;
 // كلمات بطاقة النشاط الحالي (ختم أو وردة…) تُضبط عند عرض الصفحة وتقرؤها المكوّنات أدناه
 let LW = loyaltyOf('cafe');
-const GLYPH = { bean: Coffee, fork: Utensils, tag: Tag, flower: Flower2 } as const;
+const GLYPH = { bean: Coffee, fork: Utensils, tag: Tag, flower: Flower2, pill: Pill, book: BookOpen } as const;
 const label = (c: Pick<Card, 'name' | 'phone'>) => c.name || c.phone;
 const cardUrl = (slug: string, token: string) => `${PRIMEVIEW_SITE}m/?c=${encodeURIComponent(slug)}&card=${encodeURIComponent(token)}`;
 const stampWord = (n: number) => (n === 1 ? LW.one : LW.many);

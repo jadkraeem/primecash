@@ -1,9 +1,9 @@
 // =========================================================
 // أنواع النشاط: برايم كاش برنامج عام يُباع للمقاهي والمطاعم والمحلات ومحلات الورود
-// والمستودعات والمدارس. لكل نوع مصطلحاته وأدواته، والكود واحد للجميع.
+// والصيدليات والمكتبات والمستودعات والمدارس. لكل نوع مصطلحاته وأدواته، والكود واحد للجميع.
 // إضافة نوع جديد = إضافة سطر هنا (والأدوات الخاصة به في tools.ts).
 // =========================================================
-export type BusinessKind = 'cafe' | 'restaurant' | 'shop' | 'flowers' | 'warehouse' | 'school';
+export type BusinessKind = 'cafe' | 'restaurant' | 'shop' | 'flowers' | 'pharmacy' | 'library' | 'warehouse' | 'school';
 
 export interface BusinessProfile {
   kind: BusinessKind;
@@ -29,6 +29,8 @@ export const PROFILES: Record<BusinessKind, BusinessProfile> = {
   restaurant: { kind: 'restaurant', label: 'مطعم', place: 'المطعم', catalog: 'المنيو', customer: 'الزبون', sale: 'طلب', sales: 'الطلبات', dineIn: true, ready: true },
   shop: { kind: 'shop', label: 'محل تجاري', place: 'المحل', catalog: 'الأصناف', customer: 'الزبون', sale: 'فاتورة', sales: 'الفواتير', dineIn: false, ready: true },
   flowers: { kind: 'flowers', label: 'محل ورود وهدايا', place: 'المحل', catalog: 'الأصناف والتنسيقات', customer: 'الزبون', sale: 'فاتورة', sales: 'الفواتير', dineIn: false, ready: true },
+  pharmacy: { kind: 'pharmacy', label: 'صيدلية', place: 'الصيدلية', catalog: 'الأدوية والمنتجات', customer: 'الزبون', sale: 'فاتورة', sales: 'الفواتير', dineIn: false, ready: true },
+  library: { kind: 'library', label: 'مكتبة وقرطاسية', place: 'المكتبة', catalog: 'الكتب والقرطاسية', customer: 'الزبون', sale: 'فاتورة', sales: 'الفواتير', dineIn: false, ready: true },
   warehouse: { kind: 'warehouse', label: 'مستودع', place: 'المستودع', catalog: 'المواد', customer: 'الجهة', sale: 'حركة', sales: 'الحركات', dineIn: false, ready: true },
   school: { kind: 'school', label: 'مدرسة أو معهد', place: 'المدرسة', catalog: 'الرسوم والخدمات', customer: 'الطالب', sale: 'دفعة', sales: 'الدفعات', dineIn: false, ready: true },
 };

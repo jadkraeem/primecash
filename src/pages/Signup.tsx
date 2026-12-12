@@ -6,7 +6,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { PRIMEVIEW_SITE } from '../lib/config';
-import { ArrowRight, Check, Coffee, Flower2, GraduationCap, Lock, Moon, Send, ShoppingBag, Sun, UtensilsCrossed, Warehouse, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Check, Coffee, Flower2, GraduationCap, Lock, Moon, Send, ShoppingBag, Sun, UtensilsCrossed, Warehouse, type LucideIcon, Pill, BookOpen } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { daysText, useProductSettings, type Addon, type Plan } from '../lib/settings';
 import { PROFILES, type BusinessKind } from '../business/profiles';
@@ -14,12 +14,14 @@ import { Credit, Logo } from '../ui/brand';
 import { useTheme } from '../ui/theme';
 import { Spinner } from '../ui/states';
 
-const ICON: Record<BusinessKind, LucideIcon> = { cafe: Coffee, restaurant: UtensilsCrossed, shop: ShoppingBag, flowers: Flower2, warehouse: Warehouse, school: GraduationCap };
+const ICON: Record<BusinessKind, LucideIcon> = { cafe: Coffee, restaurant: UtensilsCrossed, shop: ShoppingBag, flowers: Flower2, pharmacy: Pill, library: BookOpen, warehouse: Warehouse, school: GraduationCap };
 const PITCH: Record<BusinessKind, string> = {
   cafe: 'منيو QR، طلبات الطاولات، المطبخ، الصندوق والتقارير',
   restaurant: 'الطاولات والسفري والمطبخ، والطلبات المسبقة',
   shop: 'بيع سريع، ديون العملاء، الموردون والمخزون',
   flowers: 'طلبات المناسبات بموعد، التوصيل وبطاقات الإهداء',
+  pharmacy: 'بيع الأدوية بالباركود، الموردون، المخزون وديون الزبائن',
+  library: 'الكتب والقرطاسية، القوائم المدرسية، التصوير والطباعة',
   warehouse: 'المواد والمخزون، الموردون، وحسابات الجهات',
   school: 'الطلاب والأقساط والإيصالات والمتأخرات',
 };
