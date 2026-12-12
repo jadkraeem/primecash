@@ -85,7 +85,7 @@ export function PushAlways({ kinds }: { kinds: PushKind[] }) {
       <BellRing size={20} aria-hidden />
       <div>
         <b>الإشعارات مطلوبة لعملك</b>
-        {need === 'ask' && <p className="small">فعّلها لتصلك الطلبات والنداءات حتى والتطبيق مغلق والشاشة مقفلة.</p>}
+        {need === 'ask' && <p className="small">فعّلها لتصلك {kinds.includes('call') && kinds.includes('order') ? 'الطلبات والنداءات' : kinds.includes('call') ? 'النداءات' : 'الطلبات'} حتى والتطبيق مغلق والشاشة مقفلة.</p>}
         {need === 'denied' && <p className="small">الإشعارات محظورة. اسمح بها من إعدادات الموقع (أيقونة القفل بجانب العنوان) ثم أعد فتح التطبيق.</p>}
         {need === 'ios' && <p className="small">على الآيفون: اضغط زر المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية»، وافتح التطبيق من أيقونته لتفعيل الإشعارات.</p>}
         {err && <p className="small form-error">{err}</p>}
