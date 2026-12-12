@@ -6,7 +6,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { CircleHelp, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { useSession, useBusiness } from '../session/session';
 import { ROLE_LABEL, type Business } from '../session/types';
-import { groupLabel, toolsFor, type Group } from '../lib/tools';
+import { groupLabel, toolsFor, type Group, type Tool } from '../lib/tools';
 import { SUPABASE_URL } from '../lib/config';
 import { ClaimAccount, PushAlways } from './StaffApp';
 import type { PushKind } from '../lib/push';
@@ -23,6 +23,10 @@ import { useOutbox } from '../lib/offline';
 import { PushHint } from './PushHint';
 
 const mediaUrl = (path: string) => `${SUPABASE_URL}/storage/v1/object/public/cafe-media/${path.split('/').map(encodeURIComponent).join('/')}`;
+// شريط التنقل السفلي (الجوال واللوحي): أهم ثلاث أدوات للدور، بالرموز فقط، وزر رابع يفتح القائمة كاملة
+const DOCK_ORDER = ['dashboard', 'orders', 'school', 'cash', 'calls', 'kitchen', 'catalog', 'inventory', 'reports', 'credit'];
+const dockOf = (tools: Tool[]) => DOCK_ORDER.map((id) => tools.find((t) => t.id === id)).filter((t): t is Tool => !!t).slice(0, 3);
+
 const branchLabel = (b: Business) => (b.parent_id ? `فرع ${b.branch_label || b.name}` : `${b.name} (الرئيسي)`);
 
 function BusinessCard() {
@@ -91,6 +95,8 @@ export default function Shell() {
   const loc = useLocation();
   const tools = toolsFor(business, profile);
   const groups = [...new Set(tools.map((t) => t.group))] as Group[];
+  const dock = tools.length > 1 ? dockOf(tools) : [];
+  const dockOn = dock.findIndex((t) => t.path === loc.pathname);
 
   useEffect(() => { setOpen(false); }, [loc.pathname]);
   // النسخة الاحتياطية التلقائية على جهاز المالك: عند الفتح، ثم كل 10 دقائق
@@ -107,7 +113,7 @@ export default function Shell() {
   }, []);
 
   return (
-    <div className={`shell${open ? ' side-open' : ''}`}>
+    <div className={`shell${open ? ' side-open' : ''}${dock.length ? ' has-dock' : ''}`}>
       <aside className="side" aria-label="القائمة">
         <div className="side-head">
           <Logo size="sm" sub={false} />
@@ -115,8 +121,8 @@ export default function Shell() {
         </div>
         <BusinessCard />
         <nav className="side-nav">
-          {groups.map((g) => (
-            <div className="side-group" key={g}>
+          {groups.map((g, gi) => (
+            <div className="side-group" key={g} style={{ '--d': gi } as CSSProperties}>
               <div className="side-title">{groupLabel(g, profile)}</div>
               {tools.filter((t) => t.group === g).map((t) => {
                 const Icon = t.icon;
@@ -160,6 +166,23 @@ export default function Shell() {
           </div>
         </main>
       </div>
+      {dock.length > 0 && (
+        <nav className="dock" aria-label="التنقل السريع" style={{ '--n': dock.length + 1, '--i': open ? dock.length : Math.max(dockOn, -1) } as CSSProperties} data-on={open || dockOn >= 0 ? '1' : '0'}>
+          <span className="dock-pill" aria-hidden />
+          {dock.map((t) => {
+            const Icon = t.icon;
+            return (
+              <NavLink key={t.id} to={t.path} end className={({ isActive }) => `dock-btn${isActive && !open ? ' is-on' : ''}`} aria-label={t.label(profile)} title={t.label(profile)} onClick={() => setOpen(false)}>
+                <Icon size={22} aria-hidden />
+              </NavLink>
+            );
+          })}
+          <button type="button" className={`dock-btn dock-menu${open ? ' is-on' : ''}`} aria-label={open ? 'إغلاق القائمة' : 'كل الأدوات'} title={open ? 'إغلاق القائمة' : 'كل الأدوات'} aria-expanded={open} onClick={() => setOpen(!open)}>
+            <span className="dock-ico"><Menu size={22} aria-hidden /></span>
+            <span className="dock-ico dock-x"><X size={22} aria-hidden /></span>
+          </button>
+        </nav>
+      )}
     </div>
   );
 }
