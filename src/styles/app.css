@@ -221,6 +221,9 @@
 .search svg { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .search .input { padding-inline-start: 38px; }
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; flex-wrap: wrap; }
+.check-wide { display: flex; flex-wrap: nowrap; align-items: flex-start; }
+.check-wide > input { margin-top: 3px; }
+.check-wide > span { flex: 1; min-width: 0; }
 .check input, .switch-row input { width: 18px; height: 18px; accent-color: var(--brand); flex-shrink: 0; }
 .switch-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border-radius: var(--r-sm); background: var(--bg-2); cursor: pointer; }
 .switch-row input { margin-top: 3px; }
@@ -808,7 +811,7 @@ html { scrollbar-gutter: stable; }
 .scan-frame { position: absolute; inset: 18%; border: 3px solid var(--brand); border-radius: 18px; box-shadow: 0 0 0 999px rgba(0, 0, 0, .35); pointer-events: none; }
 
 /* ===== المواعيد ===== */
-.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; max-width: 760px; }
 @media (max-width: 420px) { .grid2 { grid-template-columns: 1fr; } }
 .sched-days { display: grid; gap: 8px; margin-block: 12px; }
 .sched-day { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }

@@ -156,7 +156,7 @@ export default function Schedule() {
 
       <section className="card panel form section">
         <h3><Clock size={18} /> ساعات الدوام الأسبوعية</h3>
-        <label className="check"><input type="checkbox" checked={enabled} disabled={!edit} onChange={(e) => setEnabled(e.target.checked)} /> <span>تحديد ساعات دوام (إن أُوقف يبقى {profile.place} مفتوحاً دائماً)</span></label>
+        <label className="check check-wide"><input type="checkbox" checked={enabled} disabled={!edit} onChange={(e) => setEnabled(e.target.checked)} /> <span>تحديد ساعات دوام (إن أُوقف يبقى {profile.place} مفتوحاً دائماً)</span></label>
         {enabled && <div className="sched-days">
           {DAYS.map((n, i) => {
             const d = weekly[i];
@@ -184,7 +184,7 @@ export default function Schedule() {
           <label className="field"><span>عدد الطلبات معاً في الموعد</span><input className="input num" inputMode="numeric" disabled={!edit} value={cap} onChange={(e) => setCap(e.target.value.replace(/\D/g, ''))} /></label>
         </div>
         <p className="muted small">مثال: وقت التجهيز 60 دقيقة وطلب واحد: من حجز الساعة 11:30 لا يتاح موعد آخر قبل 12:30. وإن جعلت العدد 2 يُقبل طلبان في الوقت نفسه.</p>
-        <label className="check"><input type="checkbox" checked={always} disabled={!edit} onChange={(e) => setAlways(e.target.checked)} /> <span>اطلب من كل زبون (الطلب الخارجي) اختيار موعد حتى أثناء الدوام</span></label>
+        <label className="check check-wide"><input type="checkbox" checked={always} disabled={!edit} onChange={(e) => setAlways(e.target.checked)} /> <span>اطلب من كل زبون (الطلب الخارجي) اختيار موعد حتى أثناء الدوام</span></label>
         {edit && <button className="btn" type="button" disabled={busy} onClick={saveSettings}><Save size={16} /> حفظ إعدادات الحجز</button>}
       </section>
 
@@ -207,7 +207,7 @@ export default function Schedule() {
       {profile.dineIn && res && <section className="card panel form section">
         <h3><CalendarClock size={18} /> حجز الطاولات</h3>
         <p className="muted small">يحجز الزبون طاولة من صفحة {profile.place}: يختار عدد الأشخاص والموعد من دفتر يُظهر الأوقات الشاغرة والمحجوزة. عدد الطاولات المتاحة للحجز: <b className="num">{res.tables}</b> (من إعدادات الطلبات).</p>
-        <label className="check"><input type="checkbox" checked={resOn} disabled={!edit} onChange={(e) => setResOn(e.target.checked)} /> <span>تفعيل حجز الطاولات في صفحة الزبون</span></label>
+        <label className="check check-wide"><input type="checkbox" checked={resOn} disabled={!edit} onChange={(e) => setResOn(e.target.checked)} /> <span>تفعيل حجز الطاولات في صفحة الزبون</span></label>
         <label className="field"><span>مدة الحجز الواحد (دقيقة)</span><input className="input num" inputMode="numeric" disabled={!edit} value={resMin} onChange={(e) => setResMin(e.target.value.replace(/\D/g, ''))} /></label>
         {edit && <button className="btn" type="button" disabled={busy} onClick={saveRes}><Save size={16} /> حفظ حجز الطاولات</button>}
         <h3 className="section">الحجوزات القادمة</h3>
