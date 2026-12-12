@@ -8,6 +8,7 @@ import { useSession, useBusiness } from '../session/session';
 import { ROLE_LABEL, type Business } from '../session/types';
 import { groupLabel, toolsFor, type Group } from '../lib/tools';
 import { SUPABASE_URL } from '../lib/config';
+import { applyBrand } from '../lib/brandTheme';
 import { Credit, Logo } from './brand';
 import { useTheme } from './theme';
 import { SubBanner } from './SubBanner';
@@ -76,6 +77,8 @@ function PushOpen() {
 export default function Shell() {
   const { signOut } = useSession();
   const { business, profile } = useBusiness();
+  // اللوحة بلون هوية النشاط المختار في الإعدادات، وتعود للون الأصلي عند الخروج
+  useEffect(() => { applyBrand(business.brand_color); return () => applyBrand(null); }, [business.brand_color]);
   const { theme, toggle } = useTheme();
   const [open, setOpen] = useState(false);
   const settings = useProductSettings();
