@@ -5,8 +5,8 @@
 // =========================================================
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { PRIMEVIEW_SITE } from '../lib/config';
-import { ArrowRight, Check, Coffee, Flower2, GraduationCap, Lock, Moon, Send, ShoppingBag, Sun, UtensilsCrossed, Warehouse, type LucideIcon, Pill, BookOpen } from 'lucide-react';
+import { PRIMEVIEW_SITE, SUPPORT_WHATSAPP } from '../lib/config';
+import { ArrowRight, Check, Coffee, Flower2, GraduationCap, Lock, Moon, Send, ShoppingBag, Sun, UtensilsCrossed, Warehouse, type LucideIcon, Pill, BookOpen, MessageCircle, Sparkles } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { daysText, useProductSettings, type Addon, type Plan } from '../lib/settings';
 import { PROFILES, type BusinessKind } from '../business/profiles';
@@ -98,6 +98,13 @@ export default function Signup() {
     </header>
   );
 
+  /** رابط واتساب لطلب إضافة أو تخصيص غير موجود، مع نوع النشاط وما اختاره حتى الآن */
+  const customWa = () => {
+    const picked = [plan ? `باقة «${plan.name}»` : '', ...Object.keys(sel).map((id) => byId.get(id)?.name || '')].filter(Boolean);
+    const text = `مرحباً برايم فيو\nأريد إضافة أو تخصيصاً غير موجود في برايم كاش.\nنوع النشاط: ${kind ? PROFILES[kind].label : ''}${picked.length ? `\nاخترت: ${picked.join('، ')}` : ''}\nما أحتاجه: `;
+    return `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(text)}`;
+  };
+
   if (!settings) return <div className="boot"><Logo size="lg" /><Spinner /></div>;
 
   if (done) {
@@ -164,7 +171,7 @@ export default function Signup() {
                 <p className="muted small">{plan ? <>اخترت باقة «{plan.name}». أضف فوقها ما تريد، أو <button className="link-btn su-link" type="button" onClick={() => choose(null)}>اختر الأدوات منفردة</button>.</> : 'أو اختر الأدوات التي تحتاجها منفردة:'}</p>
               </section>
             )}
-            {!addons.length ? <p className="banner is-warn">لا توجد إضافات لهذا النوع حالياً. تواصل معنا مباشرة.</p> : groups.map((g) => (
+            {!addons.length ? <p className="banner is-warn">لا توجد إضافات لهذا النوع حالياً. اطلب ما تحتاجه عبر واتساب من البطاقة أدناه.</p> : groups.map((g) => (
               <section key={g} className="su-group">
                 <h2>{g}</h2>
                 {addons.filter((a) => a.group === g).map((a) => {
@@ -192,6 +199,14 @@ export default function Signup() {
                 })}
               </section>
             ))}
+            <section className="card su-custom">
+              <span className="su-custom-ico" aria-hidden><Sparkles size={22} /></span>
+              <span className="su-custom-text">
+                <b>تحتاج إضافة غير موجودة؟</b>
+                <small className="muted">أخبرنا بما يحتاجه نشاطك من أدوات أو تخصيص خاص، فنجهّزه لك ونرسل لك السعر.</small>
+              </span>
+              <a className="btn btn-primary btn-sm" href={customWa()} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} /> تواصل عبر واتساب</a>
+            </section>
           </div>
           <aside className="card su-side">
             <h2>طلبك</h2>

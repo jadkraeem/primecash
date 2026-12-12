@@ -14,6 +14,8 @@ export const TURNSTILE_SITEKEY: string = import.meta.env.VITE_TURNSTILE_SITEKEY 
 
 // الشركة الأم PrimeView: موقعها، ولوحة إدارتها (فيها قسم برايم كاش)
 export const PRIMEVIEW_SITE = 'https://jadkraeem.github.io/primeview/';
+// رقم واتساب برايم فيو للطلبات الخاصة (أرقام فقط، مع رمز الدولة)
+export const SUPPORT_WHATSAPP = '352681555332';
 export const PRIMEVIEW_ADMIN = `${PRIMEVIEW_SITE}admin/`;
 
 // برايم كاش نفسه: للروابط التي تُرسل إلى الموظفين (التفعيل، الدخول برمز)
