@@ -67,7 +67,9 @@ function useWho(userId?: string) {
     if (!userId) return;
     let alive = true;
     Promise.all([sb.from('pv_admins').select('user_id').eq('user_id', userId).maybeSingle(), sb.rpc('hall_me')])
-      .then(([a, h]) => { if (alive) setWho(a.data ? 'admin' : h.data ? 'hall' : 'none'); });
+      .then(([a, h]) => { if (alive) setWho(a.data ? 'admin' : h.data ? 'hall' : 'none'); })
+      // تعذّر الفحص (اتصال ضعيف): لا نترك الشاشة تدور بلا نهاية
+      .catch(() => { if (alive) setWho('none'); });
     return () => { alive = false; };
   }, [userId]);
   return who;
@@ -77,6 +79,12 @@ function useWho(userId?: string) {
 function Gate() {
   const { status, error, reload, signOut, session } = useSession();
   const who = useWho(status === 'no-business' ? session?.user.id : undefined);
+  // حسابات إدارة PrimeView لا تدخل برايم كاش ولا نكشف نوع الحساب: خروج صامت ورسالة الخطأ العامة نفسها
+  useEffect(() => {
+    if (status !== 'no-business' || who !== 'admin') return;
+    try { sessionStorage.setItem('pc-deny', '1'); } catch { /* تجاهل */ }
+    void signOut();
+  }, [status, who, signOut]);
   if (status === 'loading') return <div className="boot"><Logo size="lg" /><Spinner /></div>;
   if (status === 'signed-out') return <Login />;
   if (status === 'error') {
@@ -87,8 +95,6 @@ function Gate() {
     );
   }
   if (status === 'no-business') {
-    // حسابات إدارة PrimeView لا تدخل برايم كاش ولا نكشف نوع الحساب: خروج صامت ورسالة الخطأ العامة نفسها
-    if (who === 'admin') { try { sessionStorage.setItem('pc-deny', '1'); } catch { /* تجاهل */ } void signOut(); }
     if (who === 'hall') return <Navigate to="/hall" replace />;
     return (
       <div className="boot"><Logo size="lg" />
