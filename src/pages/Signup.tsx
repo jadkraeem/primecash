@@ -5,6 +5,7 @@
 // =========================================================
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
+import { PRIMEVIEW_SITE } from '../lib/config';
 import { ArrowRight, Check, Coffee, Flower2, GraduationCap, Lock, Moon, Send, ShoppingBag, Sun, UtensilsCrossed, Warehouse, type LucideIcon } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { daysText, useProductSettings, type Addon, type Plan } from '../lib/settings';
@@ -202,7 +203,7 @@ export default function Signup() {
               <label className="field"><span>ملاحظة (اختياري)</span><textarea className="input textarea" rows={2} maxLength={600} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="عدد الفروع، عدد الموظفين، أي طلب خاص" /></label>
               {err && <p className="form-error" role="alert">{err}</p>}
               <button className="btn btn-primary btn-block" type="submit" disabled={busy || !Object.keys(sel).length}><Send size={16} /> {busy ? 'جارٍ الإرسال…' : 'أرسل الطلب'}</button>
-              <p className="legal-line">بإرسال الطلب، أنت توافق على <a href="https://jadkraeem.github.io/primeview/terms.html" target="_blank" rel="noopener">الشروط</a> و<a href="https://jadkraeem.github.io/primeview/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>. نستعمل رقمك للتواصل بشأن طلبك فقط.</p>
+              <p className="legal-line">بإرسال الطلب، أنت توافق على <a href={`${PRIMEVIEW_SITE}terms.html`} target="_blank" rel="noopener">الشروط</a> و<a href={`${PRIMEVIEW_SITE}privacy.html`} target="_blank" rel="noopener">سياسة الخصوصية</a>. نستعمل رقمك للتواصل بشأن طلبك فقط.</p>
             </div>
           </aside>
         </form>

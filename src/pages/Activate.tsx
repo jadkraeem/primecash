@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { errText, sb } from '../lib/supabase';
-import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../lib/config';
+import { PRIMEVIEW_SITE, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../lib/config';
 import { CAPTCHA_FAIL } from '../lib/captcha';
 import { useSession } from '../session/session';
 import { AuthPage, EMAIL_RE, useCaptcha } from '../ui/auth';
@@ -102,6 +102,7 @@ function ActivateForm() {
         {inside ? <><Link to="/">العودة إلى البرنامج</Link><button className="link-btn" type="button" onClick={signOut}>الدخول بحساب آخر</button></>
           : <><Link to="/">لديّ حساب</Link><Link to="/signup">ليس لديّ رمز</Link></>}
       </div>
+      <p className="legal-line">بالتفعيل، أنت توافق على <a href={`${PRIMEVIEW_SITE}terms.html`} target="_blank" rel="noopener">الشروط</a> و<a href={`${PRIMEVIEW_SITE}privacy.html`} target="_blank" rel="noopener">سياسة الخصوصية</a>.</p>
     </AuthPage>
   );
 }
