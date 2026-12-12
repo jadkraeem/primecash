@@ -273,6 +273,7 @@ function TapePanel({ style, words, onSaved }: { style: Partial<TapeStyle> | null
         {TAPE_PRESETS.map(([n, hex]) => <button key={hex} type="button" className={`tp-sw${st.tape_color === hex ? ' is-on' : ''}`} style={{ background: hex }} title={n} aria-label={n} aria-pressed={st.tape_color === hex} onClick={() => set('tape_color', hex)} />)}
         <label className="tp-custom">لون خاص <input type="color" value={st.tape_color || base} onChange={(e) => set('tape_color', e.target.value)} /></label>
       </div>
+      <p className="muted small">اللون الافتراضي هو لون هوية {business.name}. عند تغيير الثيمة يعود الشريط تلقائياً إلى لون الثيمة الجديدة.</p>
       <div className="row row-start">
         <button type="button" className="btn btn-primary" disabled={busy} onClick={save}><Save size={16} /> {busy ? 'جارٍ الحفظ…' : 'حفظ ونشر'}</button>
         <button type="button" className="btn" onClick={() => { setSt({ ...TAPE_DEFAULT }); toast('عاد الافتراضي في المعاينة. اضغط «حفظ ونشر».'); }}><RotateCcw size={16} /> الافتراضي</button>
