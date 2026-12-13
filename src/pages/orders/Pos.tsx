@@ -17,7 +17,13 @@ import { Seg } from '../../ui/kit';
 import { Spinner } from '../../ui/states';
 import { useToast } from '../../ui/toast';
 
-interface MenuItem { id: number; category_id: number; name: string; price: number; offer_price: number | null; available: boolean; description?: string | null; barcode?: string | null }
+interface MenuItem {
+  id: number; category_id: number; name: string; price: number; offer_price: number | null; available: boolean; description?: string | null; barcode?: string | null;
+  price_out?: number | null; offer_out?: number | null;
+}
+/** سعر الصنف حسب نوع الطلب: الطاولة بسعرها، والسفري والكاونتر بسعرهما الخاص إن وُجد (نفس منطق الخادم) */
+const priceFor = (it: MenuItem, kind: OrderKind) =>
+  kind !== 'table' && it.price_out != null ? (it.offer_out ?? it.price_out) : (it.offer_price ?? it.price);
 /** الباركود كما يكتبه القارئ: أرقام عربية تُحوَّل، والمسافات تُحذف */
 const normCode = (s: string) => s.trim().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\s+/g, '');
 /** نص يشبه باركوداً (أرقام، أو حروف إنجليزية معها رقم) وليس جزءاً من اسم الصنف: لا يُقبل له «أقرب صنف» */
@@ -105,7 +111,7 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
 
   function add(it: MenuItem) {
     if (qtyOf(it.id) >= 50) { toast(`الحد الأقصى 50 من كل ${idn.item}.`, true); return; }
-    const price = it.offer_price ?? it.price;
+    const price = priceFor(it, kind);
     setLines((ls) => {
       const l = ls.find((x) => x.id === it.id && !x.note && x.price === x.menuPrice);
       if (l) return ls.map((x) => (x === l ? { ...x, qty: x.qty + 1 } : x));
@@ -113,6 +119,17 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
     });
   }
   addRef.current = add;
+  /** تغيير نوع الطلب يعيد تسعير الأسطر التي بقيت بسعر المنيو (لا يمسّ السعر المعدّل يدوياً) */
+  function changeKind(k: OrderKind) {
+    setKind(k);
+    const byId = new Map((menu?.items || []).map((i) => [i.id, i]));
+    setLines((ls) => ls.map((l) => {
+      const it = l.id != null && !l.manual ? byId.get(l.id) : undefined;
+      if (!it || l.price !== l.menuPrice) return l;
+      const p = priceFor(it, k);
+      return { ...l, price: p, menuPrice: p };
+    }));
+  }
   const upd = (key: string, f: (l: Line) => Line | null) => setLines((ls) => ls.flatMap((l) => (l.key === key ? (f(l) ?? []) : [l])));
 
   function savePrice(e: FormEvent, l: Line) {
@@ -189,7 +206,7 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
                 <button key={i.id} type="button" className="pos-tile" onClick={() => add(i)}>
                   {qtyOf(i.id) > 0 && <span className="in-cart num">{fmtNum(qtyOf(i.id))}</span>}
                   <b>{i.name}</b>
-                  <small className="money">{fmtPrice(i.offer_price ?? i.price)}{i.offer_price != null && <span className="badge is-gold">عرض</span>}</small>
+                  <small className="money">{fmtPrice(priceFor(i, kind))}{(kind !== 'table' && i.price_out != null ? i.offer_out != null : i.offer_price != null) && <span className="badge is-gold">عرض</span>}</small>
                 </button>
               ))}
             </div>
@@ -200,7 +217,7 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
       <aside ref={ticketRef} className="card pos-ticket" aria-label="الطلب الحالي">
         <div className="row pos-ticket-head"><h3>{profile.sale} جديد</h3>
           {lines.length > 0 && <button className="btn btn-ghost btn-sm" type="button" onClick={() => { setLines([]); setEditing(null); }}>تفريغ</button>}</div>
-        <Seg label="نوع الطلب" value={kind} onChange={setKind} options={kinds} />
+        <Seg label="نوع الطلب" value={kind} onChange={changeKind} options={kinds} />
         {kind === 'table' ? (
           <select className="input" value={table} onChange={(e) => setTable(e.target.value)} aria-label="رقم الطاولة">
             <option value="">اختر الطاولة</option>

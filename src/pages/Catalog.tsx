@@ -13,6 +13,7 @@ import { mediaUrl, removeImages, uploadImage } from '../lib/media';
 import { drawQr, qrMatrix, qrCard, printCards, downloadCanvas } from '../lib/qr';
 import { useCafeChanges } from '../lib/live';
 import { identityOf, the, type StatusKey } from '../business/identity';
+import { profileOf } from '../business/profiles';
 import { useBusiness } from '../session/session';
 import { Modal, useDialogs } from '../ui/dialog';
 import { PageHead, Seg } from '../ui/kit';
@@ -23,6 +24,8 @@ interface Cat { id: number; name: string }
 interface Item {
   id: number; category_id: number; name: string; description: string | null; price: number; image_path: string | null;
   available: boolean; hidden: boolean; off_label: string | null; offer_price: number | null; barcode?: string | null; usd?: number | null;
+  // سعر السفري والكاونتر (فارغ = نفس سعر الطاولة)
+  price_out?: number | null; usd_out?: number | null; offer_out?: number | null;
 }
 interface MenuData { can_edit: boolean; categories: Cat[]; items: Item[]; rate?: number | null; currency?: 'SYP' | 'USD' }
 // نفس تقريب القاعدة (syp_from_usd): لأقرب 5 ليرات للأعلى
@@ -43,6 +46,11 @@ function ItemForm({ item, cats, defCat, rate, onClose, onSaved }: { item: Item |
   const [cur, setCur] = useState<'SYP' | 'USD'>(item?.usd != null ? 'USD' : 'SYP');
   const [usd, setUsd] = useState(item?.usd != null ? String(Number(item.usd)) : '');
   const usdN = parseDecimal(usd);
+  // سعر ثانٍ للسفري والكاونتر (للأنشطة التي فيها طاولات فقط)؛ فارغ = نفس سعر الطاولة
+  const dine = profileOf(business.kind).dineIn;
+  const [priceOut, setPriceOut] = useState(item?.price_out != null ? String(item.price_out) : '');
+  const [usdOut, setUsdOut] = useState(item?.usd_out != null ? String(Number(item.usd_out)) : '');
+  const usdOutN = parseDecimal(usdOut);
   const [desc, setDesc] = useState(item?.description ?? '');
   const [avail, setAvail] = useState(item?.available ?? true);
   const toast = useToast();
@@ -66,6 +74,17 @@ function ItemForm({ item, cats, defCat, rate, onClose, onSaved }: { item: Item |
     if (!name.trim()) { setErr(`اكتب اسم ${idn.item === 'مادة' ? 'المادة' : the(idn.item)}.`); return; }
     if (!cat) { setErr(`اختر ${the(idn.section)}.`); return; }
     if (p === null) { setErr('اكتب السعر بالأرقام فقط، مثل 15000.'); return; }
+    // سعر السفري: فارغ = نفس سعر الطاولة
+    let uOut: number | null = null;
+    let pOut: number | null = null;
+    if (dine && cur === 'USD' && usdOut.trim()) {
+      if (usdOutN == null || Number.isNaN(usdOutN) || usdOutN <= 0 || usdOutN > 100000) { setErr('اكتب سعر السفري بالدولار بالأرقام، مثل 2، أو اتركه فارغاً.'); return; }
+      uOut = usdOutN;
+      pOut = rate ? sypFromUsd(usdOutN, rate) : null;
+    } else if (dine && cur === 'SYP' && priceOut.trim()) {
+      pOut = parseNumber(priceOut);
+      if (pOut === null) { setErr('اكتب سعر السفري بالأرقام فقط، مثل 12000، أو اتركه فارغاً.'); return; }
+    }
     if (hasBarcode && code.trim() && !/^[0-9A-Za-z.\-٠-٩]{3,40}$/.test(code.trim())) { setErr('الباركود: أرقام وحروف إنجليزية فقط (3 إلى 40).'); return; }
     setErr(''); setBusy(true);
     let newPath: string | null = null;
@@ -75,12 +94,14 @@ function ItemForm({ item, cats, defCat, rate, onClose, onSaved }: { item: Item |
       const image_path = newPath ?? (dropImg ? '' : old);
       const body: Record<string, unknown> = { category_id: Number(cat), name: name.trim(), description: desc.trim(), price: p, image_path, available: avail };
       if (item) body.id = item.id;
+      if (dine) body.price_out = pOut;
       const { data: id, error } = await sb.rpc('menu_save_item', { p_cafe: business.id, p_item: body });
       if (error) throw new Error(errText(error));
       if (old && old !== image_path) await removeImages([old]);
       const wasUsd = item?.usd != null ? Number(item.usd) : null;
-      if ((u ?? null) !== wasUsd) {
-        const { error: e3 } = await sb.rpc('menu_item_usd', { p_cafe: business.id, p_id: Number(id), p_usd: u });
+      const wasOut = item?.usd_out != null ? Number(item.usd_out) : null;
+      if ((u ?? null) !== wasUsd || (u != null && uOut !== wasOut)) {
+        const { error: e3 } = await sb.rpc('menu_item_usd', { p_cafe: business.id, p_id: Number(id), p_usd: u, p_usd_out: u != null ? uOut : null });
         if (e3) throw new Error(`حُفظ الصنف، لكن سعر الدولار لم يُحفظ: ${errText(e3)}`);
       }
       if (hasBarcode && code.trim() !== (item?.barcode ?? '')) {
@@ -117,9 +138,21 @@ function ItemForm({ item, cats, defCat, rate, onClose, onSaved }: { item: Item |
               {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select></label>
           {cur === 'SYP'
-            ? <label className="field"><span>{idn.priceLabel} (ل.س)</span><input className="input num" inputMode="numeric" dir="ltr" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={idn.ph.price} /></label>
-            : <label className="field"><span>{idn.priceLabel} ($)</span><input className="input num" inputMode="decimal" dir="ltr" value={usd} onChange={(e) => setUsd(e.target.value)} placeholder="2.5" /></label>}
+            ? <label className="field"><span>{dine ? 'سعر الطاولات' : idn.priceLabel} (ل.س)</span><input className="input num" inputMode="numeric" dir="ltr" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={idn.ph.price} /></label>
+            : <label className="field"><span>{dine ? 'سعر الطاولات' : idn.priceLabel} ($)</span><input className="input num" inputMode="decimal" dir="ltr" value={usd} onChange={(e) => setUsd(e.target.value)} placeholder="2.5" /></label>}
         </div>
+        {dine && (
+          <label className="field"><span>سعر السفري والكاونتر (اختياري) {cur === 'USD' ? '($)' : '(ل.س)'}</span>
+            {cur === 'SYP'
+              ? <input className="input num" inputMode="numeric" dir="ltr" value={priceOut} onChange={(e) => setPriceOut(e.target.value)} placeholder="نفس سعر الطاولات" />
+              : <input className="input num" inputMode="decimal" dir="ltr" value={usdOut} onChange={(e) => setUsdOut(e.target.value)} placeholder="نفس سعر الطاولات" />}
+            <small className="muted">
+              {cur === 'USD' && rate && usdOutN != null && !Number.isNaN(usdOutN) && usdOutN > 0
+                ? <>يُباع للسفري والكاونتر بـ <b className="num">{fmtPrice(sypFromUsd(usdOutN, rate))}</b>. </>
+                : null}
+              يُطبَّق على طلبات السفري والكاونتر ومنيو الزبون بلا رقم طاولة. اتركه فارغاً ليبقى السعر نفسه.
+            </small></label>
+        )}
         <div className="field item-cur">
           <span>عملة التسعير</span>
           <Seg label="عملة التسعير" value={cur} options={[['SYP', 'ليرة سورية'], ['USD', 'دولار']]} onChange={setCur} />
@@ -376,6 +409,7 @@ export default function Catalog() {
                       {it.offer_price != null ? <>{fmtPrice(it.offer_price)} <s className="muted">{fmtNum(it.price)}</s> <span className="badge is-gold">عرض</span></> : fmtPrice(it.price)}
                       {it.usd != null && <span className="badge" title="مسعّر بالدولار">{Number(it.usd)}$</span>}
                     </p>
+                    {it.price_out != null && <p className="small muted item-out">السفري والكاونتر: <b className="num">{fmtPrice(it.offer_out ?? it.price_out)}</b></p>}
                     <footer className="row row-start">
                       <button className="btn btn-sm" type="button" onClick={() => setModal({ k: 'status', ids: [it.id], title: `حالة «${it.name}»` })}>الحالة</button>
                       {edit && <>

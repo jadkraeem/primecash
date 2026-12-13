@@ -125,7 +125,9 @@ export function PayDialog({ o, onClose, onPaid }: { o: Order; onClose: () => voi
 }
 
 // ---------- تعديل الطلب ----------
-interface MenuItem { id: number; name: string; price: number; offer_price: number | null; available: boolean }
+interface MenuItem { id: number; name: string; price: number; offer_price: number | null; available: boolean; price_out?: number | null; offer_out?: number | null }
+// سعر الصنف حسب نوع الطلب (نفس منطق الخادم): السفري والكاونتر بسعرهما الخاص إن وُجد
+const kindPrice = (it: MenuItem, kind: string) => (kind !== 'table' && it.price_out != null ? (it.offer_out ?? it.price_out) : (it.offer_price ?? it.price));
 export function EditDialog({ o, onClose, onDone }: { o: Order; onClose: () => void; onDone: (d: Order | true) => void }) {
   const { business } = useBusiness();
   const toast = useToast();
@@ -203,8 +205,8 @@ export function EditDialog({ o, onClose, onDone }: { o: Order; onClose: () => vo
           {!menu ? <Spinner /> : <div className="pos-tiles pos-tiles-sm">{tiles.map((it) => (
             <button key={it.id} className="pos-tile" type="button" onClick={() => {
               const ex = added.find((x) => x.item === it.id);
-              setAdded(ex ? added.map((x) => (x === ex ? { ...x, qty: Math.min(50, x.qty + 1) } : x)) : [...added, { item: it.id, name: it.name, price: it.offer_price ?? it.price, qty: 1 }]);
-            }}><b>{it.name}</b><small className="money">{fmtPrice(it.offer_price ?? it.price)}</small></button>
+              setAdded(ex ? added.map((x) => (x === ex ? { ...x, qty: Math.min(50, x.qty + 1) } : x)) : [...added, { item: it.id, name: it.name, price: kindPrice(it, o.kind), qty: 1 }]);
+            }}><b>{it.name}</b><small className="money">{fmtPrice(kindPrice(it, o.kind))}</small></button>
           ))}</div>}
         </details>
         <div className="row edit-total"><span>الإجمالي</span><span className="money">{fmtPrice(o.total)} ← <b>{fmtPrice(total)}</b></span></div>
