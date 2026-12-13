@@ -54,6 +54,30 @@ const SHORTCUTS: Array<{ id: string; hint: string | ((p: BusinessProfile) => str
   { id: 'backup', hint: 'نسخة يدوية أو تلقائية لكل البيانات' },
 ];
 
+/** قفل تغييرات الهوية (من theme_state) */
+type Lock = { free_left: number; extra: number; next_at: string | null };
+/** تنبيه قبل استهلاك تغيير (فارغ إن كان التغيير الإضافي المدفوع مفتوحاً) */
+function lockWarn(l: Lock | null, what: string) {
+  if (!l || l.next_at || l.extra > 0) return '';
+  return l.free_left > 1 ? `لديك تغييران مجانيان ${what}، وبعدهما مرة كل 60 يوماً.`
+    : l.free_left === 1 ? `هذا آخر تغيير مجاني ${what}، وبعده مرة كل 60 يوماً.`
+    : `بعد هذا التغيير لا يمكن التغيير ${what} قبل 60 يوماً.`;
+}
+/** سطر الحالة تحت الحقل: المتبقّي، أو تاريخ التغيير التالي مع واتساب للتغيير المبكر (3$) */
+function LockNote({ lock, what, business }: { lock: Lock | null; what: string; business: Business }) {
+  if (!lock) return null;
+  if (lock.next_at) {
+    const wa = `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(`مرحباً برايم فيو\nأريد تغيير ${what} قبل الموعد (3$).\nالنشاط: ${business.name} (${business.slug.slice(-6).toUpperCase()})`)}`;
+    return (
+      <div className="set-lock">
+        <small className="muted">يمكنك تغيير {what} مرة أخرى بعد <b>{fmtDay(lock.next_at)}</b>. للتغيير قبل الموعد (3$) تواصل معنا.</small>
+        <a className="btn btn-sm" href={wa} target="_blank" rel="noopener noreferrer"><MessageCircle size={15} /> تواصل عبر واتساب</a>
+      </div>
+    );
+  }
+  return <small className="muted">{lock.extra > 0 ? `لديك تغيير إضافي مفتوح من برايم فيو (${what}).` : lock.free_left > 0 ? `${what}: متبقٍّ لك ${lock.free_left === 1 ? 'تغيير مجاني واحد' : 'تغييران مجانيان'}، وبعدها مرة كل 60 يوماً.` : `${what}: يمكن التغيير مرة كل 60 يوماً.`}</small>;
+}
+
 function Identity() {
   const { business } = useBusiness();
   const { refresh } = useSession();
@@ -65,15 +89,18 @@ function Identity() {
   const [busy, setBusy] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  // قفل لون الهوية: أول تغييرين مفتوحان، ثم مرة كل 60 يوماً (القفل الحقيقي في update_my_cafe)
-  const [lock, setLock] = useState<{ free_left: number; extra: number; next_at: string | null } | null>(null);
+  // قفلان مستقلان: لون الهوية، والاسم مع الشعار. أول تغييرين مفتوحان، ثم مرة كل 60 يوماً
+  // (القفل الحقيقي في update_my_cafe وset_cafe_logo، pv_0068 وpv_0069)
+  const [lock, setLock] = useState<Lock | null>(null);
+  const [ident, setIdent] = useState<Lock | null>(null);
   const loadLock = useCallback(async () => {
     const { data } = await sb.rpc('theme_state', { p_cafe: business.id });
-    setLock((data as { free_left: number; extra: number; next_at: string | null } | null) || null);
+    const d = data as (Lock & { ident?: Lock }) | null;
+    setLock(d); setIdent(d?.ident || null);
   }, [business.id]);
   useEffect(() => { loadLock(); }, [loadLock]);
   const locked = !!lock?.next_at;
-  const earlyWa = `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(`مرحباً برايم فيو\nأريد تغيير لون الهوية قبل الموعد (3$).\nالنشاط: ${business.name} (${business.slug.slice(-6).toUpperCase()})`)}`;
+  const identLocked = !!ident?.next_at;
   // عند تبديل الفرع تُقرأ قيمه هو
   useEffect(() => { setName(business.name); setColor(business.brand_color || PRESETS[0]); setErr(''); }, [business.id, business.name, business.brand_color]);
   const canLogo = !!business.modules?.menu;
@@ -86,12 +113,8 @@ function Identity() {
     if (n.length < 2 || n.length > 80) { setErr('الاسم من حرفين إلى 80 حرفاً.'); return; }
     if (!/^#[0-9a-f]{6}$/i.test(color)) { setErr('اختر لوناً صالحاً.'); return; }
     const colorChanged = color.toLowerCase() !== (business.brand_color || '').toLowerCase();
-    if (colorChanged && lock && !locked && lock.extra <= 0) {
-      const msg = lock.free_left > 1 ? 'لديك تغييران مجانيان للون الهوية، وبعدهما يمكن تغييره مرة كل 60 يوماً. هل تحفظ هذا اللون؟'
-        : lock.free_left === 1 ? 'هذا آخر تغيير مجاني للون الهوية، وبعده يمكن تغييره مرة كل 60 يوماً. هل تحفظ هذا اللون؟'
-        : 'بعد هذا التغيير لا يمكن تغيير لون الهوية قبل 60 يوماً. هل تحفظ هذا اللون؟';
-      if (!(await dialogs.confirm(msg, { ok: 'حفظ اللون', danger: false }))) return;
-    }
+    const notes = [colorChanged && lockWarn(lock, 'للون الهوية'), n !== business.name && lockWarn(ident, 'للاسم والشعار')].filter(Boolean);
+    if (notes.length && !(await dialogs.confirm(`${notes.join(' ')} هل تحفظ؟`, { ok: 'حفظ', danger: false }))) return;
     setBusy(true); setErr('');
     const { error } = await sb.rpc('update_my_cafe', { p_cafe: business.id, p_name: n, p_color: color });
     if (!error && color.toLowerCase() !== (business.brand_color || '').toLowerCase()) {
@@ -111,6 +134,9 @@ function Identity() {
   async function pickLogo(f: File | undefined) {
     if (!f) return;
     if (!/^image\/(png|jpe?g|webp)$/.test(f.type)) { toast('اختر صورة PNG أو JPG أو WEBP.', true); return; }
+    // رفع أول شعار مجاني؛ تغييره يُحسب من تغييرات الاسم والشعار
+    const warn = business.logo_url ? lockWarn(ident, 'للاسم والشعار') : '';
+    if (warn && !(await dialogs.confirm(`${warn} هل تغيّر الشعار؟`, { ok: 'تغيير الشعار', danger: false }))) return;
     setLogoBusy(true);
     try {
       const path = await uploadImage(business.id, f, 512);
@@ -123,7 +149,8 @@ function Identity() {
     setLogoBusy(false);
   }
   async function dropLogo() {
-    if (!(await dialogs.confirm('حذف الشعار؟ يظهر الحرف الأول من الاسم مكانه.', { ok: 'حذف', danger: true }))) return;
+    const warn = lockWarn(ident, 'للاسم والشعار');
+    if (!(await dialogs.confirm(`حذف الشعار؟ يظهر الحرف الأول من الاسم مكانه.${warn ? ` ${warn}` : ''}`, { ok: 'حذف', danger: true }))) return;
     setLogoBusy(true);
     const { data: prev, error } = await sb.rpc('set_cafe_logo', { p_cafe: business.id, p_path: '' });
     if (error) toast(errText(error), true);
@@ -144,15 +171,16 @@ function Identity() {
         {canLogo && (
           <div className="row row-start">
             <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { pickLogo(e.target.files?.[0]); e.target.value = ''; }} />
-            <button className="btn btn-sm" type="button" disabled={logoBusy} onClick={() => file.current?.click()}><ImagePlus size={15} /> {logoBusy ? 'جارٍ الرفع…' : business.logo_url ? 'تغيير الشعار' : 'رفع شعار'}</button>
-            {business.logo_url && <button className="btn btn-sm btn-ghost" type="button" disabled={logoBusy} onClick={dropLogo}><Trash2 size={15} /> حذف الشعار</button>}
+            <button className="btn btn-sm" type="button" disabled={logoBusy || (identLocked && !!business.logo_url)} onClick={() => file.current?.click()}><ImagePlus size={15} /> {logoBusy ? 'جارٍ الرفع…' : business.logo_url ? 'تغيير الشعار' : 'رفع شعار'}</button>
+            {business.logo_url && <button className="btn btn-sm btn-ghost" type="button" disabled={logoBusy || identLocked} onClick={dropLogo}><Trash2 size={15} /> حذف الشعار</button>}
           </div>
         )}
       </div>
       <form className="form" onSubmit={save} noValidate>
         <label className="field"><span>اسم النشاط</span>
-          <input className="input" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} autoComplete="organization" />
+          <input className="input" maxLength={80} value={name} disabled={identLocked} onChange={(e) => setName(e.target.value)} autoComplete="organization" />
         </label>
+        <LockNote lock={ident} what="اسم النشاط والشعار" business={business} />
         <div className="field">
           <span id="set-color">لون الهوية</span>
           <div className="set-colors" role="radiogroup" aria-labelledby="set-color">
@@ -165,12 +193,7 @@ function Identity() {
               <input type="color" disabled={locked} value={/^#[0-9a-f]{6}$/i.test(color) ? color : '#000000'} onChange={(e) => setColor(e.target.value)} aria-label="لون آخر" />
             </label>
           </div>
-          {locked ? (
-            <div className="set-lock">
-              <small className="muted">يمكنك تغيير لون الهوية مرة أخرى بعد <b>{fmtDay(lock!.next_at!)}</b>. للتغيير قبل الموعد (3$) تواصل معنا.</small>
-              <a className="btn btn-sm" href={earlyWa} target="_blank" rel="noopener noreferrer"><MessageCircle size={15} /> تواصل عبر واتساب</a>
-            </div>
-          ) : lock && <small className="muted">{lock.extra > 0 ? 'لديك تغيير إضافي مفتوح من برايم فيو.' : lock.free_left > 0 ? `متبقٍّ لك ${lock.free_left === 1 ? 'تغيير مجاني واحد' : 'تغييران مجانيان'} للون، وبعدها مرة كل 60 يوماً.` : 'يمكن تغيير اللون مرة كل 60 يوماً.'}</small>}
+          <LockNote lock={lock} what="لون الهوية" business={business} />
           {tooLight(color) && <small className="tone-warn">هذا اللون فاتح: الكتابة البيضاء فوقه قد لا تُقرأ جيداً.</small>}
         </div>
         {err && <p className="form-error" role="alert">{err}</p>}
