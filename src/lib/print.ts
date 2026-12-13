@@ -92,7 +92,7 @@ export interface PrintOrder {
 const PAY: Record<string, string> = { cash: 'نقداً', card: 'بطاقة', transfer: 'تحويل' };
 const logoSvg = (inner: string) => `<svg viewBox="0 0 24 24">${inner}</svg>`;
 const textLines = (t: string, cls: string) => String(t || '').split('\n').map((x) => x.trim()).filter(Boolean).map((x) => `<div class="${cls}">${esc(x)}</div>`).join('');
-export const tableText = (no: number | null | undefined, label?: string | null) => `طاولة ${no ?? ''}${label ? ` — ${label}` : ''}`;
+export const tableText = (no: number | null | undefined, label?: string | null) => `طاولة ${label || (no ?? '')}`;
 /** مكان الطلب بلا رموز */
 export function placeText(o: Pick<PrintOrder, 'kind' | 'table' | 'table_label' | 'name'>, biz: string | null | undefined = settings?.kind) {
   if (o.kind === 'table') return tableText(o.table, o.table_label);

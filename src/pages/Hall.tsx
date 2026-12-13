@@ -68,7 +68,7 @@ function useKeepAwake() {
   }, []);
 }
 
-const place = (c: Call) => `طاولة ${fmtNum(c.table)}${c.table_label ? ` — ${c.table_label}` : ''}`;
+const place = (c: Call) => `طاولة ${c.table_label || fmtNum(c.table)}`;
 
 function HallBoard({ me, onOut }: { me: Me; onOut: () => void }) {
   const toast = useToast();

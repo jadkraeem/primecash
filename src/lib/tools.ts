@@ -6,7 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard, ReceiptText, ChefHat, Wallet, ChartColumn, Trophy, BriefcaseBusiness, Package, BookOpen,
   BadgePercent, DollarSign, Printer, History, BellRing, ScanEye, Users, Store, Ticket, Wifi, Nfc, DatabaseBackup,
-  HandCoins, CalendarClock, Clock, Truck, GraduationCap, Settings, CircleHelp, KeyRound, Hand, Scale,
+  HandCoins, CalendarClock, Clock, Truck, GraduationCap, Settings, CircleHelp, KeyRound, Hand, Scale, QrCode,
 } from 'lucide-react';
 import { identityOf } from '../business/identity';
 import type { BusinessKind, BusinessProfile } from '../business/profiles';
@@ -43,6 +43,7 @@ export const TOOLS: Tool[] = [
   { id: 'dashboard', group: 'sell', icon: LayoutDashboard, label: () => 'نظرة عامة', module: 'accounting', roles: BOSS, path: '/' },
   { id: 'orders', group: 'sell', icon: ReceiptText, label: (p) => `${p.sales} والبيع`, module: 'orders', roles: STAFF, path: '/orders' },
   { id: 'kitchen', group: 'sell', icon: ChefHat, label: () => 'شاشة المطبخ', module: 'kitchen', roles: ALL, dineIn: true, path: '/kitchen' },
+  { id: 'tables', group: 'sell', icon: QrCode, label: () => 'الطاولات ورموز QR', module: 'orders', roles: STAFF, dineIn: true, path: '/tables' },
   { id: 'calls', group: 'sell', icon: Hand, label: () => 'نداءات المنيو', module: 'orders', roles: STAFF, dineIn: true, path: '/calls' },
   { id: 'preorders', group: 'sell', icon: CalendarClock, label: () => 'الطلبات المسبقة والتوصيل', module: 'preorders', roles: STAFF, kinds: ['cafe', 'restaurant', 'shop', 'pharmacy', 'library', 'flowers'], path: '/preorders' },
   { id: 'schedule', group: 'sell', icon: Clock, label: (p) => (p.dineIn ? 'المواعيد وحجز الطاولات' : 'المواعيد والحجوزات'), module: 'booking', roles: STAFF, kinds: ['cafe', 'restaurant', 'shop', 'pharmacy', 'library', 'flowers'], path: '/schedule' },

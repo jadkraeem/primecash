@@ -27,7 +27,7 @@ const KIND: Record<Kind, string> = { order_cancel: 'إلغاء طلب', order_ed
 const STATUS: Record<Status, [string, string]> = { pending: ['بالانتظار', 'is-warn'], approved: ['تمت الموافقة', 'is-ok'], rejected: ['مرفوض', 'is-bad'], withdrawn: ['مسحوب', ''] };
 const fmtWhen = (ts: string) => new Intl.DateTimeFormat('ar-SY-u-nu-latn', { timeZone: 'Asia/Damascus', weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
 const place = (o: NonNullable<Req['order']>, biz?: string | null) =>
-  o.kind === 'table' ? `${o.table_label || `طاولة ${o.table ?? ''}`}${o.name ? ` · ${o.name}` : ''}` : placeText(o as never, biz);
+  o.kind === 'table' ? `طاولة ${o.table_label || (o.table ?? '')}${o.name ? ` · ${o.name}` : ''}` : placeText(o as never, biz);
 
 /** تنبيه صوتي قصير عند وصول طلب جديد */
 function beep() {

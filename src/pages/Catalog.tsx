@@ -18,7 +18,6 @@ import { Modal, useDialogs } from '../ui/dialog';
 import { PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
-import { TableCodes } from './TableCodes';
 
 interface Cat { id: number; name: string }
 interface Item {
@@ -334,7 +333,6 @@ export default function Catalog() {
       </PageHead>
 
       {idn.page && <SharePanel url={url} what={idn.page.name} title={profile.dineIn ? 'الرمز العام (للباب أو الكاونتر)' : idn.page.title} line={idn.page.line} />}
-      {profile.dineIn && <TableCodes />}
 
       {!data.categories.length ? (
         <StateBox title={`${profile.catalog} فارغ بعد`}>

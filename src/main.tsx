@@ -35,6 +35,7 @@ const Preorders = lz(() => import('./pages/Preorders'));
 const Staff = lz(() => import('./pages/Staff'));
 const StaffCodes = lz(() => import('./pages/StaffCodes'));
 const Calls = lz(() => import('./pages/Calls'));
+const Tables = lz(() => import('./pages/Tables'));
 const Catalog = lz(() => import('./pages/Catalog'));
 const Inventory = lz(() => import('./pages/Inventory'));
 const Orders = lz(() => import('./pages/orders/Orders'));
@@ -162,6 +163,7 @@ const router = createBrowserRouter([
       { path: 'staff', element: <ToolGate id="staff"><Staff /></ToolGate> },
       { path: 'codes', element: <ToolGate id="codes"><StaffCodes /></ToolGate> },
       { path: 'calls', element: <ToolGate id="calls"><Calls /></ToolGate> },
+      { path: 'tables', element: <ToolGate id="tables"><Tables /></ToolGate> },
       { path: 'catalog', element: <ToolGate id="catalog"><Catalog /></ToolGate> },
       { path: 'inventory', element: <ToolGate id="inventory"><Inventory key="stock" /></ToolGate> },
       { path: 'recipes', element: <ToolGate id="recipes"><Inventory key="recipes" mode="recipes" /></ToolGate> },

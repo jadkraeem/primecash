@@ -39,7 +39,7 @@ const qtyText = (n: number, u: string) => {
   return big && Math.abs(v) >= 1000 ? `${fmtNum(+(v / 1000).toFixed(2))} ${big}` : `${fmtNum(+v.toFixed(1))} ${small}`;
 };
 const place = (o: Order, f: Flow) =>
-  o.kind === 'table' ? `طاولة ${o.table}${o.table_label ? ` — ${o.table_label}` : ''}${o.name ? ` · ${o.name}` : ''}`
+  o.kind === 'table' ? `طاولة ${o.table_label || o.table}${o.name ? ` · ${o.name}` : ''}`
   : o.kind === 'takeaway' ? `${f.take}${o.name ? ` · ${o.name}` : ''}` : `${f.counter}${o.name ? ` · ${o.name}` : ''}`;
 
 function Vs({ now, prev, fmt }: { now: number; prev: number; fmt: (n: number) => string }) {

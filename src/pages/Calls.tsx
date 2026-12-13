@@ -28,7 +28,7 @@ export default function Calls() {
   const toast = useToast();
   const { calls, setCalls, callsReady } = useCalls(business.id, true, (d, ids) => {
     const first = d.calls.find((c) => c.id === ids[0]);
-    if (first) toast(`${CALL[first.kind].label}: طاولة ${first.table}`);
+    if (first) toast(`${CALL[first.kind].label}: طاولة ${first.table_label || first.table}`);
   }, (e) => toast(errText(e), true));
   const [busy, setBusy] = useState<K | null>(null);
 
@@ -84,7 +84,7 @@ export default function Calls() {
           <div className="calls-list">
             {open.map((c) => (
               <article key={c.id} className={`call-card${minutesSince(c.at) >= CALL_LATE ? ' is-late' : ''}`}>
-                <div><b>طاولة <span className="num">{fmtNum(c.table)}</span>{c.table_label ? ` — ${c.table_label}` : ''}</b><small className="muted">{CALL[c.kind].label}</small></div>
+                <div><b>طاولة <span className="num">{c.table_label || fmtNum(c.table)}</span></b><small className="muted">{CALL[c.kind].label}</small></div>
                 <Timer since={c.at} />
                 <button className="btn btn-sm" type="button" onClick={() => done(c)}>تم</button>
               </article>

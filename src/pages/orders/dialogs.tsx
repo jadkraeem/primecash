@@ -1,9 +1,10 @@
 // =========================================================
 // نوافذ شاشة الطلبات: الدفع (مع الباقي وبطاقة الولاء)، تعديل الطلب (مباشرة أو بطلب موافقة)،
-// النقل والدمج، إعدادات الطاولات ورموزها، وأسماء الطاولات.
+// النقل والدمج، وإعدادات الطلبات (الطاولات نفسها في صفحة «الطاولات ورموز QR»).
 // =========================================================
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Camera, Link2, Plus, Minus, Printer, Save, Send, Tags, Trash2, Undo2 } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
+import { Camera, Link2, Plus, Minus, Printer, Save, Send, Trash2, Undo2 } from 'lucide-react';
 import { sb, errText } from '../../lib/supabase';
 import { PRIMEVIEW_SITE } from '../../lib/config';
 import { fmtNum, fmtPrice, parseNumber } from '../../lib/format';
@@ -288,26 +289,22 @@ export function MoveDialog({ o, settings, onClose, onDone }: { o: Order; setting
 
 // ---------- الإعدادات ورموز الطاولات ----------
 const tableUrl = (slug: string, n: number) => `${PRIMEVIEW_SITE}m/?c=${encodeURIComponent(slug)}${n ? `&t=${n}` : ''}`;
-export function SettingsDialog({ settings, calls, onClose, onSaved, onNames }: {
+export function SettingsDialog({ settings, calls, onClose, onSaved }: {
   settings: BoardSettings; calls: CallsData['settings']; onClose: () => void;
-  onSaved: (s: BoardSettings, c: CallsData['settings']) => void; onNames: () => void;
+  onSaved: (s: BoardSettings, c: CallsData['settings']) => void;
 }) {
   const { business, profile } = useBusiness();
   const toast = useToast();
   const dineIn = profile.dineIn;
-  const [tables, setTables] = useState(String(settings.tables));
   const [accepting, setAccepting] = useState(settings.accepting);
   const [takeaway, setTakeaway] = useState(settings.takeaway);
   const [cashierPrice, setCashierPrice] = useState(!!settings.cashier_price);
   const [cs, setCs] = useState(calls);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [printing, setPrinting] = useState(false);
-  const T = tablesOf(settings);
   async function save(e: FormEvent) {
     e.preventDefault();
-    const n = dineIn ? parseNumber(tables) : settings.tables;
-    if (n === null || n > 200) { setErr('عدد الطاولات من 0 إلى 200.'); return; }
+    const n = settings.tables;   // الطاولات تُدار من صفحة «الطاولات ورموز QR»
     setBusy(true);
     let { error } = await sb.rpc('order_settings_save', { p_cafe: business.id, p_tables: n, p_accepting: accepting, p_takeaway: takeaway });
     if (!error && cashierPrice !== !!settings.cashier_price) ({ error } = await sb.rpc('order_price_setting', { p_cafe: business.id, p_allow: cashierPrice }));
@@ -319,16 +316,6 @@ export function SettingsDialog({ settings, calls, onClose, onSaved, onNames }: {
     toast('حُفظت الإعدادات');
     onSaved({ ...settings, tables: n, accepting, takeaway, cashier_price: cashierPrice }, cs);
   }
-  async function printTables() {
-    const n = settings.tables;
-    if (!n) { toast('حدّد عدد الطاولات أولاً.', true); return; }
-    setPrinting(true);
-    const biz = { name: business.name, brand_color: business.brand_color };
-    const cards: HTMLCanvasElement[] = [];
-    for (let t = 1; t <= n; t++) if (!T.off(t)) cards.push(await qrCard(biz, tableUrl(business.slug, t), { line: 'امسح الرمز واطلب من طاولتك', badge: `طاولة ${t}`, sub: T.label(t) }));
-    setPrinting(false);
-    await printCards(cards);
-  }
   async function printGeneral() {
     const cv = await qrCard({ name: business.name, brand_color: business.brand_color }, tableUrl(business.slug, 0), { line: takeaway ? (dineIn ? 'امسح الرمز واطلب سفري' : 'امسح الرمز واطلب') : `امسح الرمز لعرض ${profile.catalog}` });
     await printCards([cv, cv, cv, cv]);
@@ -336,7 +323,7 @@ export function SettingsDialog({ settings, calls, onClose, onSaved, onNames }: {
   return (
     <Modal title={dineIn ? 'الطاولات والإعدادات' : 'إعدادات الطلبات'} onClose={onClose}>
       <form className="form" onSubmit={save} noValidate>
-        {dineIn && <label className="field"><span>عدد الطاولات</span><input className="input num" inputMode="numeric" dir="ltr" value={tables} onChange={(e) => setTables(e.target.value)} /></label>}
+        {dineIn && <p className="banner is-info small">الطاولات وأسماؤها ورموزها في صفحة مستقلة: <Link to="/tables" onClick={onClose}>الطاولات ورموز QR</Link>.</p>}
         <label className="switch-row"><input type="checkbox" checked={accepting} onChange={(e) => setAccepting(e.target.checked)} /><span><b>استقبال الطلبات من صفحة الزبائن</b><small className="muted">يطلب {profile.customer} من جواله، ويصلك الطلب هنا مع صوت.</small></span></label>
         <label className="switch-row"><input type="checkbox" checked={takeaway} onChange={(e) => setTakeaway(e.target.checked)} /><span><b>{dineIn ? 'الطلب السفري' : 'الطلب للاستلام أو التوصيل'} من صفحة الزبائن</b><small className="muted">بالاسم ورقم الجوال.</small></span></label>
         <label className="switch-row"><input type="checkbox" checked={cashierPrice} onChange={(e) => setCashierPrice(e.target.checked)} /><span><b>يستطيع الكاشير تغيير سعر البيع وإضافة سطر يدوي</b><small className="muted">يُسجَّل كل تغيير في سجل التتبع.</small></span></label>
@@ -351,10 +338,8 @@ export function SettingsDialog({ settings, calls, onClose, onSaved, onNames }: {
         <button className="btn btn-primary" type="submit" disabled={busy}><Save size={16} /> {busy ? 'جارٍ الحفظ…' : 'حفظ'}</button>
         <hr className="sep" />
         <h4>رموز QR</h4>
-        <p className="muted small">{dineIn ? 'لكل طاولة رمز برقمها: يمسحه الزبون ويطلب، ويصلك الطلب مكتوباً عليه رقم الطاولة واسمها.' : 'رمز عام يفتح صفحة الزبائن.'}</p>
+        <p className="muted small">{dineIn ? 'رمز عام للسفري أو الباب. رموز الطاولات في صفحة «الطاولات ورموز QR».' : 'رمز عام يفتح صفحة الزبائن.'}</p>
         <div className="row row-start">
-          {dineIn && <button className="btn btn-sm" type="button" onClick={onNames}><Tags size={14} /> أسماء الطاولات وإيقافها</button>}
-          {dineIn && <button className="btn btn-sm" type="button" disabled={printing} onClick={printTables}><Printer size={14} /> {printing ? 'جارٍ التجهيز…' : `طباعة رموز الطاولات (${fmtNum(settings.tables)})`}</button>}
           <button className="btn btn-sm" type="button" onClick={printGeneral}><Printer size={14} /> {dineIn ? 'رمز السفري / المنيو العام' : 'طباعة الرمز العام'}</button>
         </div>
       </form>
@@ -362,41 +347,3 @@ export function SettingsDialog({ settings, calls, onClose, onSaved, onNames }: {
   );
 }
 
-export function TableNamesDialog({ settings, onClose, onSaved }: { settings: BoardSettings; onClose: () => void; onSaved: (s: BoardSettings) => void }) {
-  const { business } = useBusiness();
-  const toast = useToast();
-  const T = tablesOf(settings);
-  const n = settings.tables;
-  const init = useMemo(() => Array.from({ length: n }, (_, i) => ({ no: i + 1, label: T.label(i + 1), active: !T.off(i + 1) })), [n]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [rows, setRows] = useState(init);
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    const clean = rows.map((r) => ({ no: r.no, label: r.label.trim(), active: r.active }));
-    const { error } = await sb.rpc('tables_save', { p_cafe: business.id, p_rows: clean });
-    setBusy(false);
-    if (error) { setErr(errText(error)); return; }
-    toast('حُفظت أسماء الطاولات');
-    onSaved({ ...settings, table_list: clean.filter((r) => r.label || !r.active).map((r) => ({ no: r.no, label: r.label || null, active: r.active })) });
-  }
-  return (
-    <Modal title="أسماء الطاولات" onClose={onClose}>
-      <form className="form" onSubmit={save} noValidate>
-        <p className="muted small">اسم اختياري يظهر بجانب الرقم في كل مكان: عند الزبون، وفي الطلبات والمطبخ والنداءات والفاتورة، مثل «الشرفة». الطاولة الموقوفة لا يطلب منها الزبون، ويبقى رقمها محفوظاً.</p>
-        <div className="tn-list">
-          {rows.map((r, i) => (
-            <div key={r.no} className={`tn-row${r.active ? '' : ' is-off'}`}>
-              <b className="tn-no num">{fmtNum(r.no)}</b>
-              <input className="input input-sm" maxLength={40} value={r.label} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} placeholder="اسم اختياري" aria-label={`اسم الطاولة ${r.no}`} />
-              <label className="check"><input type="checkbox" checked={r.active} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, active: e.target.checked } : x)))} /> تعمل</label>
-            </div>
-          ))}
-        </div>
-        {err && <p className="form-error" role="alert">{err}</p>}
-        <button className="btn btn-primary" type="submit" disabled={busy}><Save size={16} /> حفظ</button>
-      </form>
-    </Modal>
-  );
-}

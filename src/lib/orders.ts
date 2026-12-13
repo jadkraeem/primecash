@@ -55,7 +55,8 @@ export const lateClass = (o: Pick<Order, 'status' | 'created_at'>) => {
 };
 
 // ---------- الطاولات ----------
-export const tableName = (no: number | null | undefined, label?: string | null) => `طاولة ${no ?? ''}${label ? ` — ${label}` : ''}`;
+// اسم الطاولة بالأحرف والأرقام (A1، VIP2) هو ما يظهر؛ وإن لم يكن لها اسم يظهر رقمها (pv_0070)
+export const tableName = (no: number | null | undefined, label?: string | null) => `طاولة ${label || (no ?? '')}`;
 export function tablesOf(s: BoardSettings | undefined) {
   const map = new Map<number, TableRow>((s?.table_list || []).map((t) => [Number(t.no), t]));
   return {
@@ -64,7 +65,7 @@ export function tablesOf(s: BoardSettings | undefined) {
     text: (no: number) => tableName(no, map.get(no)?.label),
   };
 }
-/** مكان الطلب: طاولة 5 — الشرفة / سفري · سامر / كاونتر */
+/** مكان الطلب: طاولة A1 / سفري · سامر / كاونتر */
 export function placeOf(o: Pick<Order, 'kind' | 'table' | 'table_label' | 'name'>, flow?: { counter: string; take: string }) {
   if (o.kind === 'table') return `${tableName(o.table, o.table_label)}${o.name ? ` · ${o.name}` : ''}`;
   if (o.kind === 'takeaway') return `${flow?.take ?? 'سفري'}${o.name ? ` · ${o.name}` : ''}`;

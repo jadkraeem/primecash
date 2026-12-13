@@ -19,7 +19,7 @@ import { ConnDot, PageHead, Seg } from '../../ui/kit';
 import { Spinner, StateBox } from '../../ui/states';
 import { useToast } from '../../ui/toast';
 import Pos from './Pos';
-import { EditDialog, MoveDialog, PayDialog, SettingsDialog, TableNamesDialog, isBoss, orderDirect, type Paid } from './dialogs';
+import { EditDialog, MoveDialog, PayDialog, SettingsDialog, isBoss, orderDirect, type Paid } from './dialogs';
 
 type View = 'active' | 'new' | 'preparing' | 'ready' | 'unpaid' | 'today';
 interface Pending { order_id: number | null; summary: string; by: string; status: string }
@@ -168,7 +168,7 @@ export default function Orders() {
   const [pos, setPos] = useState(params.get('new') === '1');
   const [fresh, setFresh] = useState<Set<number>>(new Set());
   const [pending, setPending] = useState<Map<number, Pending>>(new Map());
-  const [modal, setModal] = useState<null | { k: 'pay' | 'edit' | 'move'; o: Order } | { k: 'settings' | 'names' }>(null);
+  const [modal, setModal] = useState<null | { k: 'pay' | 'edit' | 'move'; o: Order } | { k: 'settings' }>(null);
   // الرابط من صفحة الإعدادات (?settings=1) يفتح النافذة مرة واحدة بعد وصول البيانات
   const wantSettings = useRef(params.get('settings') === '1' && boss);
   const allDay = view === 'today' || view === 'unpaid';
@@ -179,7 +179,7 @@ export default function Orders() {
   }, []);
   const { calls, setCalls, reloadCalls, callsReady } = useCalls(business.id, dineIn, (d, ids) => {
     const c = d.calls.find((x) => x.id === ids[0])!;
-    toast(ids.length > 1 ? `${fmtNum(ids.length)} نداءات جديدة من الطاولات` : `طاولة ${fmtNum(c.table)}${c.table_label ? ` — ${c.table_label}` : ''}: ${CALL[c.kind].label}`);
+    toast(ids.length > 1 ? `${fmtNum(ids.length)} نداءات جديدة من الطاولات` : `طاولة ${c.table_label || fmtNum(c.table)}: ${CALL[c.kind].label}`);
   });
   const { board, setBoard, conn, reload, replace } = useOrdersFeed(business.id, allDay ? 'today' : 'active', {
     onFresh: (b, ids) => {
@@ -298,7 +298,7 @@ export default function Orders() {
           <div className="calls-list">
             {openCalls.map((c) => (
               <article key={c.id} className={`call-card${minutesSince(c.at) >= CALL_LATE ? ' is-late' : ''}`}>
-                <div><b>طاولة <span className="num">{fmtNum(c.table)}</span>{c.table_label ? ` — ${c.table_label}` : ''}</b><small className="muted">{CALL[c.kind].label}</small></div>
+                <div><b>طاولة <span className="num">{c.table_label || fmtNum(c.table)}</span></b><small className="muted">{CALL[c.kind].label}</small></div>
                 <Timer since={c.at} />
                 <button className="btn btn-sm" type="button" onClick={async () => {
                   const { error } = await sb.rpc('call_done', { p_cafe: business.id, p_id: c.id });
@@ -327,9 +327,8 @@ export default function Orders() {
       {modal?.k === 'pay' && <PayDialog o={modal.o} onClose={() => setModal(null)} onPaid={paid} />}
       {modal?.k === 'edit' && <EditDialog o={modal.o} onClose={() => setModal(null)} onDone={(d) => { setModal(null); if (typeof d === 'object') replace(d); reload(); loadPending(); }} />}
       {modal?.k === 'move' && <MoveDialog o={modal.o} settings={board.settings} onClose={() => setModal(null)} onDone={(msg, d) => { setModal(null); if (d) replace(d); reload(); toast(msg); }} />}
-      {modal?.k === 'settings' && <SettingsDialog settings={board.settings} calls={calls.settings} onClose={() => setModal(null)} onNames={() => setModal({ k: 'names' })}
+      {modal?.k === 'settings' && <SettingsDialog settings={board.settings} calls={calls.settings} onClose={() => setModal(null)}
         onSaved={(s, c) => { setModal(null); setBoard({ ...board, settings: s }); setCalls({ ...calls, settings: c }); }} />}
-      {modal?.k === 'names' && <TableNamesDialog settings={board.settings} onClose={() => setModal(null)} onSaved={(s) => { setModal(null); setBoard({ ...board, settings: s }); reload(); }} />}
     </div>
   );
 }

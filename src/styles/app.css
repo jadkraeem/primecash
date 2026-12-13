@@ -654,6 +654,11 @@ table.data td.wrap { min-width: 140px; }
 .tbl-code { display: grid; justify-items: center; gap: 8px; padding: 12px; text-align: center; }
 .tbl-code canvas { width: 120px; height: 120px; border-radius: var(--r-sm); }
 .tbl-code b { font-size: 14px; }
+.tbl-code .row { justify-content: center; }
+.tbl-code.is-off canvas { opacity: .4; }
+.tbl-new { display: grid; justify-items: center; gap: 12px; text-align: center; }
+.tbl-new canvas { border-radius: var(--r-sm); background: #fff; }
+.tbl-new b { font-size: 20px; }
 
 /* ===== النعومة والحركة ===== */
 /* مكان شريط التمرير محجوز دائماً فلا تقفز الصفحة عند فتح نافذة */
