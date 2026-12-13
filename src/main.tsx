@@ -15,6 +15,7 @@ import { DialogProvider } from './ui/dialog';
 import { ToolGate } from './ui/kit';
 import { RouteError } from './ui/RouteError';
 import { sb } from './lib/supabase';
+import { APP_BASE, BASE, STAFF_APP } from './lib/config';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/app.css';
@@ -77,9 +78,30 @@ function useWho(userId?: string) {
   return who;
 }
 
+// تطبيق الموظفين: ملفّه التعريفي وأيقونته واسمه (حتى لو فُتح من رابط داخلي، فيُثبَّت التطبيق الصحيح)
+if (STAFF_APP) {
+  document.querySelector('link[rel="manifest"]')?.setAttribute('href', `${APP_BASE}manifest.webmanifest`);
+  document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', `${BASE}icons/staff-apple-touch-icon.png`);
+  document.title = 'موظفو برايم كاش';
+}
+
+/** تطبيق الموظفين للصالة والمطبخ فقط: المالك والمدير والكاشير يستعملون برايم كاش */
+function StaffOnly() {
+  const { signOut } = useSession();
+  return (
+    <div className="boot"><Logo size="lg" />
+      <StateBox title="هذا التطبيق لعمّال الصالة والمطبخ">
+        <p>حسابك حساب مالك أو مدير أو كاشير، ومكانه تطبيق برايم كاش. إن كنت تعمل كرسوناً أيضاً، اطلب من صاحب العمل رمز موظف وادخل به هنا.</p>
+        <div className="row"><a className="btn btn-primary" href={BASE}>فتح برايم كاش</a><button className="btn btn-ghost" type="button" onClick={signOut}>الدخول برمز موظف</button></div>
+      </StateBox>
+      <Credit />
+    </div>
+  );
+}
+
 /** البوابة: تحميل ← دخول ← حساب ← الهيكل */
 function Gate() {
-  const { status, error, reload, signOut, session } = useSession();
+  const { status, error, reload, signOut, session, businesses } = useSession();
   const who = useWho(status === 'no-business' ? session?.user.id : undefined);
   // حسابات إدارة PrimeView لا تدخل برايم كاش ولا نكشف نوع الحساب: خروج صامت ورسالة الخطأ العامة نفسها
   useEffect(() => {
@@ -88,7 +110,7 @@ function Gate() {
     void signOut();
   }, [status, who, signOut]);
   if (status === 'loading') return <div className="boot"><Logo size="lg" /><Spinner /></div>;
-  if (status === 'signed-out') return <Login />;
+  if (status === 'signed-out') return STAFF_APP ? <Suspense fallback={<div className="boot"><Spinner /></div>}><Pin /></Suspense> : <Login />;
   if (status === 'error') {
     return (
       <div className="boot"><Logo size="lg" />
@@ -110,12 +132,13 @@ function Gate() {
       </div>
     );
   }
+  if (STAFF_APP && !businesses.some((b) => b.role === 'kitchen')) return <StaffOnly />;
   return <Shell />;
 }
 
 const router = createBrowserRouter([
   // شاشات خارج الهيكل: الطلب، التفعيل، كلمة المرور، والدخول برمز مع شاشة الصالة
-  ...([['signup', Signup], ['trial', Trial], ['activate', Activate], ['forgot', Forgot], ['reset', Reset], ['pin', Pin], ['hall', Hall]] as const).map(([path, Page]) => (
+  ...([['signup', Signup], ['trial', Trial], ['activate', Activate], ['forgot', Forgot], ['reset', Reset], ['pin', Pin], ['hall', Hall], ['login', Login]] as const).map(([path, Page]) => (
     { path: `/${path}`, element: <Suspense fallback={<div className="boot"><Spinner /></div>}><Page /></Suspense>, errorElement: <RouteError /> }
   )),
   {
@@ -158,7 +181,7 @@ const router = createBrowserRouter([
       { path: '*', element: <Navigate to="/" replace /> },
     ] }],
   },
-], { basename: import.meta.env.BASE_URL.replace(/\/$/, '') || '/' });
+], { basename: APP_BASE.replace(/\/$/, '') || '/' });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -174,5 +197,5 @@ createRoot(document.getElementById('root')!).render(
 
 // تطبيق قابل للتثبيت: عامل الخدمة (الشبكة أولاً، والنسخة المحفوظة عند الانقطاع)
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => { /* التطبيق يعمل دونه */ });
+  navigator.serviceWorker.register(`${BASE}sw.js`, { scope: APP_BASE }).catch(() => { /* التطبيق يعمل دونه */ });
 }

@@ -8,7 +8,7 @@ import { KeyRound } from 'lucide-react';
 import { sb } from '../lib/supabase';
 import { CAPTCHA_FAIL, isCaptchaError } from '../lib/captcha';
 import { PROFILES, type BusinessKind } from '../business/profiles';
-import { PRIMEVIEW_SITE } from '../lib/config';
+import { PRIMEVIEW_SITE, STAFF_APP, STAFF_URL } from '../lib/config';
 import { daysText, useProductSettings } from '../lib/settings';
 import { AuthPage, useCaptcha } from '../ui/auth';
 import { savedSlug } from '../lib/pin';
@@ -65,9 +65,12 @@ export default function Login() {
         <Link to="/forgot">نسيت كلمة المرور؟</Link>
         <Link to="/activate">لديّ رمز تفعيل</Link>
       </div>
-      <Link className="btn btn-block" to={pin ? `/pin?c=${encodeURIComponent(pin)}` : '/pin'}><KeyRound size={16} /> دخول الموظفين برمز</Link>
-      {settings?.trial.on && <Link className="btn btn-block" to="/trial">جرّب مجاناً {daysText(settings.trial.days)}</Link>}
-      <Link className="btn btn-ghost btn-block login-new" to="/signup">ليس لديك حساب؟ اطلب برايم كاش لنشاطك</Link>
+      {/* عمّال الصالة والمطبخ لهم تطبيق مستقل (جلسة وإشعارات خاصة به) */}
+      {STAFF_APP
+        ? <Link className="btn btn-block" to="/"><KeyRound size={16} /> الدخول برمز الموظف</Link>
+        : <a className="btn btn-block" href={`${STAFF_URL}${pin ? `?c=${encodeURIComponent(pin)}` : ''}`}><KeyRound size={16} /> دخول الموظفين برمز (تطبيق الموظفين)</a>}
+      {!STAFF_APP && settings?.trial.on && <Link className="btn btn-block" to="/trial">جرّب مجاناً {daysText(settings.trial.days)}</Link>}
+      {!STAFF_APP && <Link className="btn btn-ghost btn-block login-new" to="/signup">ليس لديك حساب؟ اطلب برايم كاش لنشاطك</Link>}
       <p className="legal-line">بالدخول، أنت توافق على <a href={`${PRIMEVIEW_SITE}terms.html`} target="_blank" rel="noopener">الشروط</a> و<a href={`${PRIMEVIEW_SITE}privacy.html`} target="_blank" rel="noopener">سياسة الخصوصية</a>.</p>
     </AuthPage>
   );

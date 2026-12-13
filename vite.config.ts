@@ -1,4 +1,4 @@
-import { copyFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
@@ -11,7 +11,16 @@ export default defineConfig({
     react(),
     {
       name: 'spa-404',
-      closeBundle() { copyFileSync(resolve('dist/index.html'), resolve('dist/404.html')) },
+      closeBundle() {
+        copyFileSync(resolve('dist/index.html'), resolve('dist/404.html'))
+        // تطبيق الموظفين: صفحة رئيسية حقيقية على ‎/primecash/staff/ بملفه التعريفي وأيقونته (ليُثبَّت تطبيقاً مستقلاً)
+        const html = readFileSync(resolve('dist/index.html'), 'utf8')
+          .replace('/primecash/manifest.webmanifest', '/primecash/staff/manifest.webmanifest')
+          .replace('/primecash/icons/apple-touch-icon.png', '/primecash/icons/staff-apple-touch-icon.png')
+          .replace(/<title>[^<]*<\/title>/, '<title>موظفو برايم كاش</title>')
+        mkdirSync(resolve('dist/staff'), { recursive: true })
+        writeFileSync(resolve('dist/staff/index.html'), html)
+      },
     },
   ],
   build: {

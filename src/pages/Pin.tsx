@@ -8,7 +8,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Delete } from 'lucide-react';
 import { sb } from '../lib/supabase';
 import { applyBrand } from '../lib/brandTheme';
-import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../lib/config';
+import { STAFF_APP, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../lib/config';
 import { savedSlug, saveSlug } from '../lib/pin';
 import { mediaUrl } from '../lib/media';
 import { useSession } from '../session/session';
@@ -106,7 +106,7 @@ export default function Pin() {
           {projErr && <p className="form-error" role="alert">{projErr}</p>}
           <button className="btn btn-primary btn-block" type="submit">متابعة</button>
         </form>
-        <div className="login-links"><Link to="/">المالك والكاشير: الدخول بالبريد الإلكتروني</Link></div>
+        <div className="login-links"><Link to={STAFF_APP ? '/login' : '/'}>{STAFF_APP ? 'سجّلت بريدك من قبل؟ الدخول بالبريد الإلكتروني' : 'المالك والكاشير: الدخول بالبريد الإلكتروني'}</Link></div>
       </AuthPage>
     );
   }
@@ -131,7 +131,7 @@ export default function Pin() {
       </div>
       <div className="login-links">
         <button className="link-btn" type="button" onClick={() => { saveSlug(''); setBiz(null); setSlug(''); setPin(''); }}>مشروع آخر؟ غيّر رمز المشروع</button>
-        <Link to="/">الدخول بالبريد الإلكتروني</Link>
+        <Link to={STAFF_APP ? '/login' : '/'}>الدخول بالبريد الإلكتروني</Link>
       </div>
     </AuthPage>
   );

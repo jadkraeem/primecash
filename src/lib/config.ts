@@ -20,14 +20,21 @@ export const PRIMEVIEW_ADMIN = `${PRIMEVIEW_SITE}admin/`;
 
 // برايم كاش نفسه: للروابط التي تُرسل إلى الموظفين (التفعيل، الدخول برمز)
 export const APP_URL = 'https://jadkraeem.github.io/primecash/';
+// رابط تطبيق الموظفين (يُرسل للكرسون وعامل المطبخ). صفحته الرئيسية حقيقية، فيُثبَّت التطبيق الصحيح
+export const STAFF_URL = `${APP_URL}staff/`;
 // رابط استعادة كلمة المرور في البريد. هذا العنوان مسموح به في Supabase (Authentication ← URL Configuration)،
 // وهو يحوّل فوراً إلى ‎/primecash/reset مع الرمز. لاستعمال الرابط المباشر: أضفه هناك أولاً ثم غيّره هنا.
 export const RESET_REDIRECT = `${PRIMEVIEW_SITE}app/`;
 
+// تطبيق الموظفين (عمّال الصالة والمطبخ) تطبيق مستقل على ‎/primecash/staff/: نفس الكود، لكن بجلسة وإشعارات
+// وأيقونة خاصة به. فيمكن على جوال واحد أن يبقى الكاشير مسجّلاً في برايم كاش، والكرسون في تطبيق الموظفين، معاً.
+export const BASE = import.meta.env.BASE_URL;   // ‎/primecash/
+export const STAFF_APP = typeof location !== 'undefined' && location.pathname.startsWith(`${BASE}staff`);
+export const APP_BASE = STAFF_APP ? `${BASE}staff/` : BASE;
 // مفتاح الجلسة (كان مشتركاً مع تطبيق PrimeView القديم، ونبقيه كي لا يخرج أحد من حسابه)
-export const AUTH_STORAGE_KEY = 'pv-app-auth';
+export const AUTH_STORAGE_KEY = STAFF_APP ? 'pv-staff-auth' : 'pv-app-auth';
 // الفرع النشط
-export const ACTIVE_CAFE_KEY = 'pv-cafe';
+export const ACTIVE_CAFE_KEY = STAFF_APP ? 'pv-staff-cafe' : 'pv-cafe';
 export const THEME_KEY = 'pv-theme';
 // رابط النشاط الذي دخل منه عامل المطبخ أو الصالة برمز على هذا الجهاز
 export const PIN_SLUG_KEY = 'pv-pin';

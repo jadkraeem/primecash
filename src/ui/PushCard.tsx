@@ -79,6 +79,16 @@ export function PushPanel({ options, locked = false }: { options: PushOption[]; 
         <button className="btn btn-sm" type="button" disabled={busy} onClick={() => run(pushTest, () => toast('أُرسل إشعار تجربة، يصلك خلال ثوانٍ'))}><Send size={15} /> إشعار تجربة</button>
         {!locked && <button className="btn btn-sm btn-ghost" type="button" disabled={busy} onClick={() => run(pushDisable, () => { setOn(null); toast('أُوقفت الإشعارات على هذا الجهاز'); })}><BellOff size={15} /> إيقاف على هذا الجهاز</button>}
       </div>
+      <details className="push-tips">
+        <summary>لا تصل الإشعارات أحياناً؟</summary>
+        <ul className="small">
+          <li>لا تسجّل الخروج: الخروج يوقف الإشعارات على هذا الجهاز.</li>
+          <li>الكاشير الذي يعمل كرسوناً أيضاً: يثبّت «تطبيق الموظفين» ويدخل فيه برمز الموظف، ويبقى مسجّلاً في برايم كاش. لكل تطبيق إشعاراته.</li>
+          <li>أندرويد: من إعدادات الجوال ← التطبيقات ← Chrome (والتطبيق المثبّت): اسمح بالإشعارات، واجعل البطارية «بلا قيود».</li>
+          <li>آيفون: افتح البرنامج من أيقونته على الشاشة الرئيسية، لا من Safari، وأوقف «التركيز» أو اسمح للتطبيق فيه.</li>
+          <li>اضغط «إشعار تجربة» بعد أي تغيير للتأكد.</li>
+        </ul>
+      </details>
     </>
   );
 }

@@ -5,7 +5,7 @@
 import { useState, type FormEvent } from 'react';
 import { Copy, Shuffle } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
-import { APP_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../lib/config';
+import { STAFF_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../lib/config';
 import { projectCode } from '../lib/pin';
 import { useBusiness } from '../session/session';
 import { InstallNote, INSTALL_STEPS, QrImage, SendRow } from './StaffApp';
@@ -47,7 +47,7 @@ export function PinForm({ emp, has, kind0, onClose, onDone }: {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
-  const link = `${APP_URL}pin?c=${encodeURIComponent(business.slug)}`;
+  const link = `${STAFF_URL}?c=${encodeURIComponent(business.slug)}`;   // تطبيق الموظفين المستقل
 
   async function save(e: FormEvent) {
     e.preventDefault();

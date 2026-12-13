@@ -7,16 +7,19 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // ---------- إشعارات الجوال (push-send) ----------
-const BASE = new URL('./', self.registration.scope);
+// نفس الملف يخدم تطبيقين: برايم كاش (‎/primecash/) وتطبيق الموظفين (‎/primecash/staff/)، ولكل منهما اشتراك إشعارات خاص
+const BASE = new URL('./', self.registration.scope);          // صفحات التطبيق (للفتح عند الضغط على الإشعار)
+const ROOT = new URL('./', self.location);                     // الملفات الثابتة (الأيقونات) في ‎/primecash/
+const STAFF = BASE.pathname.endsWith('/staff/');
 self.addEventListener('push', (e) => {
   let m = {};
   try { m = e.data.json(); } catch { /* رسالة غير مفهومة: نعرض تنبيهاً عاماً */ }
   e.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: 'window' });
     const seen = open.some((c) => c.visibilityState === 'visible' && c.focused);   // البرنامج أمامه وفيه صوته: إشعار صامت
-    await self.registration.showNotification(m.title || 'برايم كاش', {
+    await self.registration.showNotification(m.title || (STAFF ? 'تطبيق الموظفين' : 'برايم كاش'), {
       body: m.body || '', tag: m.tag || 'pc', renotify: !seen, silent: seen, lang: 'ar', dir: 'rtl',
-      icon: new URL('icons/icon-192.png', BASE).href, badge: new URL('icons/badge.png', BASE).href,
+      icon: new URL(STAFF ? 'icons/staff-192.png' : 'icons/icon-192.png', ROOT).href, badge: new URL('icons/badge.png', ROOT).href,
       vibrate: seen ? undefined : [200, 100, 200], data: { path: m.path || '', cafe: m.cafe || '' },
     });
   })());
