@@ -184,13 +184,15 @@ export default function Orders() {
   const [fTable, setFTable] = useState('');
   const [hFrom, setHFrom] = useState(() => addDays(today(), -1));
   const [hTo, setHTo] = useState(() => addDays(today(), -1));
+  // أيام سابقة: حسب وقت الطلب أو وقت التحصيل (الدفع)
+  const [hBy, setHBy] = useState<'created' | 'paid'>('created');
   const [hist, setHist] = useState<{ orders: Order[]; more: boolean } | null>(null);
   const [histErr, setHistErr] = useState('');
   const loadHist = useCallback(async () => {
     setHist(null); setHistErr('');
-    const { data, error } = await sb.rpc('orders_history', { p_cafe: business.id, p_from: hFrom, p_to: hTo });
+    const { data, error } = await sb.rpc('orders_history', { p_cafe: business.id, p_from: hFrom, p_to: hTo, p_by: hBy });
     if (error) setHistErr(errText(error)); else setHist(data as { orders: Order[]; more: boolean });
-  }, [business.id, hFrom, hTo]);
+  }, [business.id, hFrom, hTo, hBy]);
   useEffect(() => { if (view === 'history') loadHist(); }, [view, loadHist]);
 
   const markFresh = useCallback((ids: number[]) => {
@@ -371,6 +373,7 @@ export default function Orders() {
           <Seg label="الفترة" value={hFrom === hTo && hTo === addDays(today(), -1) ? 'y' : hFrom === addDays(today(), -6) && hTo === today() ? 'w' : 'c'}
             onChange={(k) => { if (k === 'y') { setHFrom(addDays(today(), -1)); setHTo(addDays(today(), -1)); } else if (k === 'w') { setHFrom(addDays(today(), -6)); setHTo(today()); } }}
             options={[['y', 'أمس'], ['w', 'آخر 7 أيام'], ['c', 'فترة مخصّصة']]} />
+          <Seg label="حسب" value={hBy} onChange={(k) => setHBy(k as 'created' | 'paid')} options={[['created', 'وقت الطلب'], ['paid', 'وقت التحصيل']]} />
           <label className="order-day">من <input className="input" type="date" dir="ltr" value={hFrom} max={today()} onChange={(e) => e.target.value && setHFrom(e.target.value)} /></label>
           <label className="order-day">إلى <input className="input" type="date" dir="ltr" value={hTo} max={today()} onChange={(e) => e.target.value && setHTo(e.target.value)} /></label>
           <button className="btn btn-sm" type="button" onClick={loadHist}><RefreshCw size={14} /> تحديث</button>
