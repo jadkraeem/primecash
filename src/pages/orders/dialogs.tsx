@@ -126,7 +126,8 @@ export function PayDialog({ o, onClose, onPaid }: { o: Order; onClose: () => voi
   const [busy, setBusy] = useState(false);
   // خصم بنسبة مع سبب. جائزة عجلة الحظ تملؤه وحدها
   const [wheelPct, setWheelPct] = useState<number | null>(o.wheel_pct ?? null);
-  const [disc, setDisc] = useState(() => (o.wheel_pct ? { on: true, pct: String(o.wheel_pct), reason: 'جائزة عجلة الحظ' } : { on: false, pct: '', reason: '' }));
+  // جائزة العجلة لا تُطبَّق وحدها أبداً: الكاشير يطبّقها بنفسه إن أراد
+  const [disc, setDisc] = useState({ on: false, pct: '', reason: '' });
   const pct = disc.on ? parseDecimal(disc.pct) : null;
   const pctOk = pct != null && !Number.isNaN(pct) && pct > 0 && pct <= 100;
   const cut = pctOk ? Math.round((base * pct!) / 100) : 0;
@@ -152,6 +153,7 @@ export function PayDialog({ o, onClose, onPaid }: { o: Order; onClose: () => voi
     <Modal title={`دفع #${o.no}`} onClose={onClose}>
       <div className="form">
         <p className="pay-total money">{cut > 0 && <span className="pay-was">{fmtPrice(base)}</span>}{fmtPrice(total)}</p>
+        {wheelPct && !disc.on ? <p className="banner">جائزة عجلة الحظ لهذا الطلب: خصم {wheelPct}%. تُطبَّق فقط إن ضغطت «إضافة خصم» واخترتها.</p> : null}
         {!disc.on
           ? <button className="link-btn" type="button" onClick={() => setDisc({ ...disc, on: true })}><Percent size={14} /> إضافة خصم</button>
           : (
@@ -173,7 +175,7 @@ export function PayDialog({ o, onClose, onPaid }: { o: Order; onClose: () => voi
           <div className="chips">{quick.map((x) => <button key={x} className="chip num" type="button" onClick={() => setGot(fmtNum(x))}>{fmtNum(x)}</button>)}</div>
           {g !== null && <p className={`diff-box ${g < total ? 'is-bad' : 'is-ok'}`}>{g < total ? `ينقص ${fmtPrice(total - g)}` : `الباقي: ${fmtPrice(g - total)}`}</p>}
         </>}
-        {business.modules?.loyalty && <LoyaltyBox o={o} onWheel={(p) => { setWheelPct(p); setDisc({ on: true, pct: String(p), reason: 'جائزة عجلة الحظ' }); }} />}
+        {business.modules?.loyalty && <LoyaltyBox o={o} onWheel={(p) => setWheelPct(p)} />}
         <label className="check"><input type="checkbox" checked={print} onChange={(e) => setPrint(e.target.checked)} /> اطبع الفاتورة بعد الدفع</label>
         {err && <p className="form-error" role="alert">{err}</p>}
         <button className="btn btn-primary btn-block" type="button" disabled={busy} onClick={pay}>{busy ? 'جارٍ التسجيل…' : 'تأكيد الدفع'}</button>

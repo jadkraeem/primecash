@@ -71,7 +71,7 @@ export function LuckWheel({ spinOn, onSpin, onDone }: { spinOn: boolean; onSpin:
         <div className={`wheel-res is-${keyOf(res)}`}>
           {res.kind === 'pct' ? <Percent size={20} aria-hidden /> : res.kind === 'item' ? <Gift size={20} aria-hidden /> : <RotateCw size={20} aria-hidden />}
           <span>
-            {res.kind === 'pct' && <><b>خصم {res.pct}%</b> على هذا الطلب، ويُطبَّق تلقائياً عند الدفع.</>}
+            {res.kind === 'pct' && <><b>خصم {res.pct}%</b> على هذا الطلب. طبّقه بنفسك من «إضافة خصم» إن أردت.</>}
             {res.kind === 'item' && <><b>هدية: {res.item}</b>{res.item_price ? <small className="muted"> (قيمتها {fmtPrice(res.item_price)})</small> : null}. قدّمها للزبون مجاناً.</>}
             {res.kind === 'spin' && <><b>لفّة مجانية أخرى!</b> اضغط «لفّ العجلة» مرة ثانية.</>}
           </span>
