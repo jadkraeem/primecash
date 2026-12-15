@@ -943,3 +943,11 @@ html { scrollbar-gutter: stable; }
   .order-day { flex: 1 1 calc(50% - 10px); }
   .order-day .input { flex: 1; }
 }
+
+/* صفحة الطلب: مدة الاشتراك */
+.su-period { display: grid; gap: 6px; margin-block: 10px; }
+.su-period-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px; }
+.su-period-opts button { display: grid; gap: 2px; justify-items: center; padding: 8px 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); color: var(--text); font: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
+.su-period-opts button small { color: var(--ok); font-size: 11px; }
+.su-period-opts button.is-on { border-color: var(--brand); background: var(--brand-soft, var(--card)); }
+.su-period-opts button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }

@@ -8,7 +8,7 @@ import { Link } from 'react-router';
 import { PRIMEVIEW_SITE, SUPPORT_WHATSAPP } from '../lib/config';
 import { ArrowRight, Check, Coffee, Flower2, GraduationCap, Lock, Moon, Send, ShoppingBag, Sun, UtensilsCrossed, Warehouse, type LucideIcon, Pill, BookOpen, MessageCircle, Sparkles } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
-import { daysText, useProductSettings, type Addon, type Plan } from '../lib/settings';
+import { daysText, periodText, useProductSettings, type Addon, type Plan } from '../lib/settings';
 import { PROFILES, type BusinessKind } from '../business/profiles';
 import { Credit, Logo } from '../ui/brand';
 import { useTheme } from '../ui/theme';
@@ -36,7 +36,8 @@ export default function Signup() {
   const [f, setF] = useState({ name: '', phone: '', business: '', note: '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ ref: string; setup: number; monthly: number } | null>(null);
+  const [done, setDone] = useState<{ ref: string; setup: number; monthly: number; months?: number; period_total?: number } | null>(null);
+  const [months, setMonths] = useState(1);
 
   const kinds = settings ? (Object.keys(PROFILES) as BusinessKind[]).filter((k) => settings.kinds[k]) : [];
   const addons = useMemo(() => (settings && kind ? settings.addons.filter((a) => a.kinds.includes(kind)) : []), [settings, kind]);
@@ -49,6 +50,10 @@ export default function Signup() {
     const a = byId.get(id), n = inPlan(id) ? q - 1 : q;   // واحد من كل أداة في الباقة ضمن سعرها
     return a ? { setup: t.setup + a.setup * n, monthly: t.monthly + a.monthly * n } : t;
   }, { setup: plan?.setup || 0, monthly: plan?.monthly || 0 });
+  // مدة الاشتراك: الدفع عن المدة كاملة مع خصمها
+  const periods = settings?.periods || [];
+  const period = periods.find((p) => p.months === months) || periods[0];
+  const periodTotal = period ? Math.round(total.monthly * period.months * (1 - period.off / 100)) : total.monthly;
 
   function pick(k: BusinessKind) {
     setKind(k); setErr(''); choose(null, k);
@@ -83,11 +88,11 @@ export default function Signup() {
     if (f.business.trim().length < 2) { setErr('اكتب اسم نشاطك.'); return; }
     setBusy(true);
     const { data, error } = await sb.rpc(plan ? 'pc_submit_plan' : 'pc_submit_request', {
-      p_name: f.name.trim(), p_phone: f.phone.trim(), p_business: f.business.trim(), p_kind: kind, p_selection: sel, p_note: f.note.trim(), ...(plan ? { p_plan: plan.id } : {}),
+      p_name: f.name.trim(), p_phone: f.phone.trim(), p_business: f.business.trim(), p_kind: kind, p_selection: sel, p_note: f.note.trim(), p_months: period?.months ?? 1, ...(plan ? { p_plan: plan.id } : {}),
     });
     setBusy(false);
     if (error) { setErr(errText(error)); return; }
-    setDone(data as { ref: string; setup: number; monthly: number });
+    setDone(data as { ref: string; setup: number; monthly: number; months?: number; period_total?: number });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -115,7 +120,7 @@ export default function Signup() {
           <span className="state-ico"><Check size={26} /></span>
           <h1>وصل طلبك ✓</h1>
           <p>رقم طلبك <b className="num">{done.ref}</b>. سيتواصل معك فريقنا على الرقم الذي كتبته لترتيب التجهيز.</p>
-          <p className="muted">التكلفة: تجهيز لمرة واحدة <b className="money">{money(done.setup)}</b>، ثم <b className="money">{money(done.monthly)}</b> شهرياً.</p>
+          <p className="muted">التكلفة: تجهيز لمرة واحدة <b className="money">{money(done.setup)}</b>، ثم {done.months && done.months > 1 ? <>اشتراك {periodText(done.months)} بـ<b className="money">{money(done.period_total ?? done.monthly * done.months)}</b></> : <><b className="money">{money(done.monthly)}</b> شهرياً</>}.</p>
           <p className="muted small">بعد التفعيل يصلك «رمز تفعيل»: أنشئ به حسابك، ويُجهَّز برايم كاش لنوع نشاطك تلقائياً.</p>
           <div className="row"><Link className="btn btn-primary" to="/activate">لديّ رمز تفعيل</Link><Link className="btn btn-ghost" to="/">صفحة الدخول</Link></div>
         </section>
@@ -212,6 +217,19 @@ export default function Signup() {
             <h2>طلبك</h2>
             <ul className="su-sum">{plan && <li><span>باقة «{plan.name}»</span><b className="money">{money(plan.monthly)}</b></li>}{Object.entries(sel).map(([id, q]) => { const a = byId.get(id); return a ? <li key={id}><span>{a.name}{q > 1 ? ` × ${q}` : ''}</span><b className="money">{inPlan(id) ? 'ضمن الباقة' : money(a.monthly * q)}</b></li> : null; })}</ul>
             <div className="su-total"><span>شهرياً</span><b className="money">{money(total.monthly)}</b></div>
+            {periods.length > 1 && (
+              <div className="su-period">
+                <span className="muted small">مدة الاشتراك</span>
+                <div className="su-period-opts" role="radiogroup" aria-label="مدة الاشتراك">
+                  {periods.map((p) => (
+                    <button key={p.months} type="button" role="radio" aria-checked={period?.months === p.months} className={period?.months === p.months ? 'is-on' : ''} onClick={() => setMonths(p.months)}>
+                      <b>{periodText(p.months)}</b>{p.off > 0 && <small>وفّر {p.off}%</small>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {period && period.months > 1 && <div className="su-total"><span>المجموع لـ{periodText(period.months)}</span><b className="money">{money(periodTotal)}{period.off > 0 && <s className="muted small"> {money(total.monthly * period.months)}</s>}</b></div>}
             <div className="su-total is-small"><span>تجهيز لمرة واحدة</span><b className="money">{money(total.setup)}</b></div>
             <div className="form">
               <label className="field"><span>اسمك</span><input className="input" maxLength={80} autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
