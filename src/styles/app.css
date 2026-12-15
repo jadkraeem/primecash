@@ -957,3 +957,34 @@ html { scrollbar-gutter: stable; }
 .sec-sum h3 { margin-bottom: 10px; }
 .sec-sum .sec-name { font-size: inherit; color: var(--text); text-align: start; }
 .sec-sum tr.is-on td { background: var(--brand-soft); }
+
+/* عجلة الحظ (بطاقة الأختام) */
+.wheel { display: grid; gap: 12px; }
+.wheel-stage { position: relative; width: min(260px, 72vw); aspect-ratio: 1; margin-inline: auto; }
+.wheel-disc { width: 100%; height: 100%; display: block; border-radius: 50%; box-shadow: var(--shadow); transition-property: transform; transition-timing-function: cubic-bezier(.12, .8, .15, 1); }
+.wheel-slice { stroke: var(--card); stroke-width: 1.5; }
+.wheel-slice.is-pct10 { fill: var(--brand); }
+.wheel-slice.is-pct20 { fill: var(--gold); }
+.wheel-slice.is-item { fill: var(--card-2); }
+.wheel-slice.is-spin { fill: var(--gold-soft); }
+.wheel-txt { font: 700 11px var(--font); fill: var(--text); pointer-events: none; }
+.wheel-txt.is-pct10 { fill: var(--on-brand); }
+.wheel-txt.is-pct20 { fill: var(--card-2); }
+.wheel-hub { fill: var(--card); stroke: var(--line); stroke-width: 2; }
+.wheel-pin { position: absolute; inset-block-start: -8px; inset-inline: 0; margin-inline: auto; width: 0; height: 0; z-index: 1;
+  border-inline: 11px solid transparent; border-block-start: 20px solid var(--text); filter: drop-shadow(0 2px 2px rgb(0 0 0 / .25)); }
+.wheel-res { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r-sm); background: var(--ok-soft); color: var(--text); animation: pop .25s var(--ease); }
+.wheel-res svg { flex: none; color: var(--ok); margin-block-start: 2px; }
+.wheel-res.is-item { background: var(--gold-soft); }
+.wheel-res.is-item svg { color: var(--gold); }
+@keyframes pop { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .wheel-res { animation: none; } }
+/* خصم الفاتورة */
+.pay-disc { display: grid; gap: 8px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--r-sm); }
+.pay-disc .chips { margin: 0; }
+.pay-net { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
+.pay-was { text-decoration: line-through; color: var(--muted); font-size: .8em; margin-inline-end: 6px; }
+.wheel-set { margin-top: 16px; }
+.wheel-set h3 { margin: 0; }
+.wheel-w input[type=range] { width: 100%; accent-color: var(--brand); }
+.order-disc { font-size: 12px; font-weight: 500; }

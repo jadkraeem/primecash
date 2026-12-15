@@ -15,7 +15,9 @@ export interface Order {
   id: number; no: number; kind: OrderKind; table: number | null; table_label?: string | null; name: string | null; phone?: string | null; note: string | null;
   status: OrderStatus; created_at: string; ready_at?: string | null; total: number; paid: boolean; pay_method: string | null;
   ticket_at: string | null; printed_at: string | null; cancel_reason?: string | null; merged_into?: number | null;
-  card?: { name: string | null; phone: string; stamped?: boolean } | null; lines: OrderLine[];
+  card?: { id?: number; name: string | null; phone: string; stamped?: boolean; stamps?: number; free_spins?: number } | null; lines: OrderLine[];
+  /** خصم الدفع وسببه، وجائزة عجلة الحظ المعلّقة على الطلب (pv_0074) */
+  discount?: number; discount_pct?: number | null; discount_reason?: string | null; wheel_pct?: number | null;
   location?: { lat?: number; lng?: number; acc?: number; note?: string } | null;
 }
 export interface TableRow { no: number; label: string | null; active: boolean }

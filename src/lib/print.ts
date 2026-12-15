@@ -88,6 +88,8 @@ export interface PrintOrder {
   name?: string | null; phone?: string | null; note?: string | null; created_at?: string; total: number;
   paid?: boolean; pay_method?: string | null; got?: number | null; change?: number | null; copy?: boolean;
   ticket_at?: string | null; printed_at?: string | null; lines: PrintLine[];
+  /** خصم الدفع (الإجمالي بعده) */
+  discount?: number | null; discount_pct?: number | null;
 }
 const PAY: Record<string, string> = { cash: 'نقداً', card: 'بطاقة', transfer: 'تحويل' };
 const logoSvg = (inner: string) => `<svg viewBox="0 0 24 24">${inner}</svg>`;
@@ -138,6 +140,8 @@ export function receiptTpl(o: PrintOrder, s: Pick<PrintSettings, 'cafe' | 'recei
     </table>
     <hr>
     ${d.count ? `<div class="line"><span>${esc(id.countLabel)}</span><span>${esc(fmtNum(count))}</span></div>` : ''}
+    ${Number(o.discount) > 0 ? `<div class="line"><span>المجموع قبل الخصم</span><span>${esc(fmtPrice(Number(o.total) + Number(o.discount)))}</span></div>
+      <div class="line"><span>خصم${o.discount_pct ? ` ${esc(fmtNum(Number(o.discount_pct)))}%` : ''}</span><span>−${esc(fmtPrice(Number(o.discount)))}</span></div>` : ''}
     <div class="line total"><span>${esc(id.totalLabel)}</span><span>${esc(fmtPrice(o.total))}</span></div>
     ${o.paid && o.pay_method ? `<div class="line"><span>الدفع</span><span>${esc(PAY[o.pay_method] || o.pay_method)}</span></div>
       ${o.pay_method === 'cash' && o.got != null ? `<div class="line"><span>المستلم</span><span>${esc(fmtPrice(o.got))}</span></div>
@@ -328,6 +332,7 @@ if (typeof window !== 'undefined') {
 const slimOrder = (o: PrintOrder) => ({
   no: o.no, kind: o.kind, table: o.table ?? null, table_label: o.table_label ?? null, name: o.name ?? '', phone: o.phone || '', note: o.note || '', created_at: o.created_at,
   total: o.total, paid: !!o.paid, pay_method: o.pay_method || null, got: o.got ?? null, change: o.change ?? null,
+  discount: o.discount || 0, discount_pct: o.discount_pct ?? null,
   lines: (o.lines || []).map((l) => ({ name: l.name, price: l.price, qty: l.qty, note: l.note || '' })),
 });
 async function logPrint(cafeId: string, kind: LogKind, entry: Pick<LogEntry, 'order' | 'doc_no' | 'total' | 'snap'>) {

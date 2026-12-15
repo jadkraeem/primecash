@@ -89,7 +89,7 @@ function OrderCard({ o, fresh, pending, canPay, boss, dineIn, kind, act }: {
       <div className="order-foot">
         {flow.stages || o.status === 'cancelled' ? <span className={`badge ${STATUS[o.status].badge}`}>{o.status === 'cancelled' ? STATUS[o.status].label : flow.status[o.status as 'new' | 'preparing' | 'ready' | 'done']}</span> : null}
         {canPay && o.status !== 'cancelled' && (o.paid ? <span className="badge is-ok">مدفوع {METHODS[o.pay_method || ''] || ''}</span> : <span className="badge is-bad">غير مدفوع</span>)}
-        <b className="money order-total">{fmtPrice(o.total)}</b>
+        <b className="money order-total">{fmtPrice(o.total)}{Number(o.discount) > 0 && <small className="muted order-disc" title={o.discount_reason || undefined}> بعد خصم {fmtNum(Number(o.discount_pct ?? 0))}%</small>}</b>
       </div>
       {(live || o.status === 'done') && (
         <div className="order-foot">

@@ -164,6 +164,57 @@ function Settings({ s, onSaved }: { s: LoyData['settings']; onSaved: () => void 
   );
 }
 
+// ---------- عجلة الحظ: بدل المكافأة الثابتة، يلفّ الزبون العجلة عند اكتمال البطاقة ----------
+interface Wheel { on: boolean; w10: number; w20: number; w_item: number; spin_on: boolean; w_spin: number; item_max: number | null }
+function WheelSettings() {
+  const { business } = useBusiness();
+  const toast = useToast();
+  const [w, setW] = useState<Wheel | null>(null);
+  const [max, setMax] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    sb.rpc('wheel_get', { p_cafe: business.id }).then(({ data, error }) => {
+      if (error) { setErr(errText(error)); return; }
+      const v = data as Wheel; setW(v); setMax(v.item_max ? String(v.item_max) : '');
+    });
+  }, [business.id]);
+  if (!w) return err ? <p className="banner is-warn">{err}</p> : <Spinner />;
+  const total = w.w10 + w.w20 + w.w_item + (w.spin_on ? w.w_spin : 0);
+  const share = (n: number) => (total ? Math.round((n / total) * 100) : 0);
+  const num = (k: 'w10' | 'w20' | 'w_item' | 'w_spin', label: string, hint: string) => (
+    <label className="field wheel-w"><span>{label} <small className="muted">· الاحتمال الآن {share(w[k])}%</small></span>
+      <input type="range" min={0} max={100} step={5} value={w[k]} onChange={(e) => setW({ ...w, [k]: Number(e.target.value) })} aria-label={label} />
+      <small className="muted">{hint}</small></label>
+  );
+  async function save(e: FormEvent) {
+    e.preventDefault(); setErr('');
+    const m = max.trim() ? parseNumber(max) : null;
+    if (max.trim() && (m === null || m < 1)) { setErr('أعلى سعر للهدية: رقم صحيح أو اتركه فارغاً.'); return; }
+    if (!total) { setErr('اجعل نسبة واحدة على الأقل أكبر من صفر.'); return; }
+    setBusy(true);
+    const { data, error } = await sb.rpc('wheel_save', { p_cafe: business.id, p_cfg: { ...w, item_max: m } });
+    setBusy(false);
+    if (error) { setErr(errText(error)); return; }
+    setW(data as Wheel); toast('حُفظت إعدادات عجلة الحظ');
+  }
+  return (
+    <form className="card panel form narrow wheel-set" onSubmit={save} noValidate>
+      <h3>عجلة الحظ</h3>
+      <label className="check"><input type="checkbox" checked={w.on} onChange={(e) => setW({ ...w, on: e.target.checked })} /> تفعيل عجلة الحظ عند اكتمال البطاقة</label>
+      <p className="muted small">عند اكتمال البطاقة يضغط الكاشير «لفّ عجلة الحظ» في نافذة الدفع، فتدور العجلة أمام الزبون وتقف على جائزة يختارها الخادم عشوائياً حسب الاحتمالات أدناه. الخصم يُطبَّق على الفاتورة نفسها تلقائياً. لا يظهر شيء من هذا للزبون قبل اكتمال بطاقته.</p>
+      {num('w10', 'خصم 10%', 'الأكثر احتمالاً عادةً.')}
+      {num('w20', 'خصم 20%', '')}
+      {num('w_item', 'هدية من المنيو', 'صنف عشوائي من كل المنيو: الأرخص أرجح، والغالي احتماله أقل بكثير.')}
+      <label className="field"><span>أعلى سعر للهدية (اختياري)</span><input className="input num" inputMode="numeric" dir="ltr" value={max} onChange={(e) => setMax(e.target.value)} placeholder="دون حد" style={{ maxWidth: 200 }} /></label>
+      <label className="check"><input type="checkbox" checked={w.spin_on} onChange={(e) => setW({ ...w, spin_on: e.target.checked })} /> إضافة «لفّة مجانية أخرى» إلى العجلة</label>
+      {w.spin_on && num('w_spin', 'لفّة مجانية أخرى', 'يلفّ الزبون مرة ثانية فوراً، أو في زيارته القادمة.')}
+      {err && <p className="form-error" role="alert">{err}</p>}
+      <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'حفظ عجلة الحظ'}</button>
+    </form>
+  );
+}
+
 // ---------- الصفحة ----------
 export default function Loyalty() {
   const { business, profile } = useBusiness();
@@ -332,7 +383,7 @@ export default function Loyalty() {
         </table></div>
       ))}
 
-      {curTab === 'settings' && <Settings key={`${s.needed}-${s.reward}-${s.min_total}`} s={s} onSaved={load} />}
+      {curTab === 'settings' && <><Settings key={`${s.needed}-${s.reward}-${s.min_total}`} s={s} onSaved={load} /><WheelSettings /></>}
 
       {scan && <CardScanner onClose={() => setScan(false)} onCard={(c) => { setPhone(c.phone); show(c as Card); }} />}
       {modal?.k === 'new' && <CardForm card={null} phone0={modal.phone} onClose={() => setModal(null)} onDone={saved} />}

@@ -4,13 +4,14 @@
 // =========================================================
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { Camera, Link2, Plus, Minus, Printer, Save, Send, Trash2, Undo2 } from 'lucide-react';
+import { Camera, Link2, Plus, Minus, Percent, Printer, Save, Send, Sparkles, Trash2, Undo2, X } from 'lucide-react';
 import { sb, errText } from '../../lib/supabase';
 import { PRIMEVIEW_SITE } from '../../lib/config';
-import { cashSteps, fmtNum, fmtPrice, parseNumber } from '../../lib/format';
+import { cashSteps, fmtNum, fmtPrice, parseDecimal, parseNumber } from '../../lib/format';
 import { qrCard, printCards } from '../../lib/qr';
 import { flowOf, loyaltyOf } from '../../business/identity';
 import { CardScanner } from '../../ui/CardScanner';
+import { LuckWheel, type WheelResult } from '../../ui/LuckWheel';
 import { placeOf, tablesOf, METHODS, type Board, type BoardSettings, type CallsData, type Order, type OrderKind } from '../../lib/orders';
 import { identityOf } from '../../business/identity';
 import { useBusiness } from '../../session/session';
@@ -26,10 +27,11 @@ const MIN15 = 15 * 60 * 1000;
 /** تعديل أو إلغاء مباشر: طلب غير مدفوع ولم تُطبع فاتورته، جديد أو قيد التحضير، وعمره أقل من ربع ساعة */
 export const orderDirect = (o: Order) => !o.paid && !o.printed_at && ['new', 'preparing'].includes(o.status) && Date.now() - new Date(o.created_at).getTime() < MIN15;
 
-// ---------- بطاقة الولاء داخل نافذة الدفع ----------
-interface Card { id: number; name: string | null; phone: string; token: string; stamps: number; needed: number; reward: string; ready?: boolean; found?: boolean }
+// ---------- بطاقة الولاء داخل نافذة الدفع (مع عجلة الحظ) ----------
+interface Card { id: number; name: string | null; phone: string; token: string; stamps: number; needed: number; reward: string; ready?: boolean; found?: boolean; free_spins?: number | null }
+interface WheelCfg { on: boolean; spin_on: boolean; w_spin: number }
 const cardUrl = (slug: string, token: string) => `${PRIMEVIEW_SITE}m/?c=${encodeURIComponent(slug)}&card=${encodeURIComponent(token)}`;
-function LoyaltyBox({ o }: { o: Order }) {
+function LoyaltyBox({ o, onWheel }: { o: Order; onWheel: (pct: number) => void }) {
   const { business, profile } = useBusiness();
   const LW = loyaltyOf(profile.kind);
   const [phone, setPhone] = useState(o.phone || '');
@@ -38,7 +40,18 @@ function LoyaltyBox({ o }: { o: Order }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [scan, setScan] = useState(false);
-  if (o.card) return <p className="loy-linked">مربوط ببطاقة <b>{o.card.name || o.card.phone}</b> · {LW.one === 'ختم' ? 'يحصل على ختم' : 'تُضاف له وردة'} عند الدفع</p>;
+  const [wheel, setWheel] = useState<WheelCfg | null>(null);
+  const [showWheel, setShowWheel] = useState(false);
+  const linkedPhone = o.card?.phone;
+  // إعدادات العجلة، وبيانات البطاقة المربوطة مسبقاً بالطلب (لمعرفة هل لديها مكافأة أو لفّة مجانية)
+  useEffect(() => {
+    sb.rpc('wheel_get', { p_cafe: business.id }).then(({ data }) => { if (data) setWheel(data as WheelCfg); });
+  }, [business.id]);
+  useEffect(() => {
+    if (!linkedPhone) return;
+    sb.rpc('loyalty_find', { p_cafe: business.id, p_phone: linkedPhone }).then(({ data }) => { if (data && (data as Card).found !== false) setState(data as Card); });
+  }, [business.id, linkedPhone]);
+
   async function attach(c: Card) {
     const { error } = await sb.rpc('loyalty_attach', { p_cafe: business.id, p_order: o.id, p_card: c.id });
     if (error) { setErr(errText(error)); return; }
@@ -58,15 +71,32 @@ function LoyaltyBox({ o }: { o: Order }) {
     if (error) setErr(errText(error)); else await attach(data as Card);
     setBusy(false);
   }
+  async function spin(card: Card): Promise<WheelResult | null> {
+    setErr('');
+    const { data, error } = await sb.rpc('wheel_spin', { p_cafe: business.id, p_card: card.id, p_order: o.id });
+    if (error) { setErr(errText(error)); return null; }
+    const r = data as WheelResult & { card: Card };
+    setState((s) => (typeof s === 'object' ? { ...s, ...r.card } : s));
+    return r;
+  }
+
   if (typeof state === 'object') {
-    const msg = `أهلاً${state.name ? ` ${state.name}` : ''}\nهذه بطاقة الولاء الخاصة بك في ${business.name}: ${LW.rule}، وعند اكتمال ${fmtNum(state.needed)} ${LW.many} تحصل على مكافأة.\nافتحها من هنا واحفظها:\n${cardUrl(business.slug, state.token)}`;
+    const card = state;
+    const canSpin = !!wheel?.on && (!!card.ready || (card.free_spins ?? 0) > 0);
+    const msg = `أهلاً${card.name ? ` ${card.name}` : ''}\nهذه بطاقة الولاء الخاصة بك في ${business.name}: ${LW.rule}، وعند اكتمال ${fmtNum(card.needed)} ${LW.many} تحصل على مكافأة.\nافتحها من هنا واحفظها:\n${cardUrl(business.slug, card.token)}`;
     return (
       <div className="loy-box">
-        <p className="loy-linked"><b>{state.name || state.phone}</b> · {fmtNum(state.stamps)}/{fmtNum(state.needed)} {LW.one}، ويُضاف له {LW.one === 'ختم' ? 'ختم' : 'وردة'} عند الدفع{state.ready ? ' · لديه مكافأة جاهزة' : ''}</p>
-        <a className="btn btn-sm" href={`https://wa.me/963${String(state.phone).slice(1)}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener"><Send size={14} /> أرسل له بطاقته عبر واتساب</a>
+        <p className="loy-linked"><b>{card.name || card.phone}</b> · {fmtNum(card.stamps)}/{fmtNum(card.needed)} {LW.one}
+          {o.card ? (o.card.stamped ? '' : `، ويُضاف له ${LW.one === 'ختم' ? 'ختم' : 'وردة'} عند الدفع`) : `، ويُضاف له ${LW.one === 'ختم' ? 'ختم' : 'وردة'} عند الدفع`}
+          {card.ready ? ' · لديه مكافأة جاهزة' : ''}{(card.free_spins ?? 0) > 0 ? ` · لديه ${fmtNum(card.free_spins!)} ${card.free_spins === 1 ? 'لفّة مجانية' : 'لفّات مجانية'}` : ''}</p>
+        {canSpin && !showWheel && <button className="btn btn-sm btn-primary" type="button" onClick={() => setShowWheel(true)}><Sparkles size={14} /> لفّ عجلة الحظ</button>}
+        {showWheel && wheel && <LuckWheel spinOn={wheel.spin_on && wheel.w_spin > 0} onSpin={() => spin(card)} onDone={(r) => { if (r.kind === 'pct' && r.pct) onWheel(r.pct); }} />}
+        {!o.card && <a className="btn btn-sm" href={`https://wa.me/963${String(card.phone).slice(1)}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener"><Send size={14} /> أرسل له بطاقته عبر واتساب</a>}
+        {err && <p className="form-error">{err}</p>}
       </div>
     );
   }
+  if (o.card) return <p className="loy-linked">مربوط ببطاقة <b>{o.card.name || o.card.phone}</b> · {LW.one === 'ختم' ? 'يحصل على ختم' : 'تُضاف له وردة'} عند الدفع</p>;
   return (
     <div className="loy-box">
       <label className="field"><span>بطاقة الولاء (رقم جوال {'الزبون'}، اختياري)</span>
@@ -85,37 +115,65 @@ function LoyaltyBox({ o }: { o: Order }) {
 }
 
 export interface Paid extends Order { got: number | null; change: number | null; print: boolean }
+const DISC_STEPS = [5, 10, 15, 20, 25, 50];
 export function PayDialog({ o, onClose, onPaid }: { o: Order; onClose: () => void; onPaid: (d: Paid) => void }) {
   const { business } = useBusiness();
-  const total = Number(o.total);
+  const base = Number(o.total);
   const [method, setMethod] = useState<'cash' | 'card' | 'transfer'>('cash');
   const [got, setGot] = useState('');
   const [print, setPrint] = useState(printAfter());
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  // خصم بنسبة مع سبب. جائزة عجلة الحظ تملؤه وحدها
+  const [wheelPct, setWheelPct] = useState<number | null>(o.wheel_pct ?? null);
+  const [disc, setDisc] = useState(() => (o.wheel_pct ? { on: true, pct: String(o.wheel_pct), reason: 'جائزة عجلة الحظ' } : { on: false, pct: '', reason: '' }));
+  const pct = disc.on ? parseDecimal(disc.pct) : null;
+  const pctOk = pct != null && !Number.isNaN(pct) && pct > 0 && pct <= 100;
+  const cut = pctOk ? Math.round((base * pct!) / 100) : 0;
+  const total = base - cut;
   const quick = cashSteps(total);
   const g = parseNumber(got);
   async function pay() {
+    if (disc.on && disc.pct.trim()) {
+      if (!pctOk) { setErr('نسبة الخصم من 1 إلى 100.'); return; }
+      if (pct !== wheelPct && disc.reason.trim().length < 3) { setErr('اكتب سبب الخصم (3 أحرف على الأقل).'); return; }
+    }
     if (method === 'cash' && g !== null && g < total) { setErr('المبلغ المستلم أقل من المطلوب.'); return; }
     setBusy(true);
-    const { data, error } = await sb.rpc('order_pay', { p_cafe: business.id, p_id: o.id, p_method: method });
+    const { data, error } = await sb.rpc('order_pay', { p_cafe: business.id, p_id: o.id, p_method: method, p_pct: pctOk ? pct : null, p_reason: pctOk ? disc.reason.trim() : null });
     setBusy(false);
     if (error) { setErr(errText(error)); return; }
     try { localStorage.setItem(PRINT_KEY, print ? '1' : '0'); } catch { /* تجاهل */ }
+    const paidTotal = Number((data as Order).total);
     const cash = method === 'cash' && g !== null;
-    onPaid({ ...(data as Order), got: cash ? g : null, change: cash ? g! - total : null, print });
+    onPaid({ ...(data as Order), got: cash ? g : null, change: cash ? g! - paidTotal : null, print });
   }
   return (
     <Modal title={`دفع #${o.no}`} onClose={onClose}>
       <div className="form">
-        <p className="pay-total money">{fmtPrice(total)}</p>
+        <p className="pay-total money">{cut > 0 && <span className="pay-was">{fmtPrice(base)}</span>}{fmtPrice(total)}</p>
+        {!disc.on
+          ? <button className="link-btn" type="button" onClick={() => setDisc({ ...disc, on: true })}><Percent size={14} /> إضافة خصم</button>
+          : (
+            <div className="pay-disc">
+              <div className="row"><b>خصم على الفاتورة</b><span className="spacer" />
+                <button className="link-btn" type="button" onClick={() => setDisc({ on: false, pct: '', reason: '' })}><X size={14} /> إلغاء الخصم</button></div>
+              <div className="chips">{DISC_STEPS.map((p) => <button key={p} type="button" className={`chip num${pct === p ? ' is-on' : ''}`} onClick={() => setDisc({ ...disc, pct: String(p) })}>{p}%</button>)}</div>
+              <div className="form-2">
+                <label className="field"><span>النسبة %</span><input className="input num" inputMode="decimal" dir="ltr" value={disc.pct} onChange={(e) => setDisc({ ...disc, pct: e.target.value })} placeholder="10" /></label>
+                <label className="field"><span>سبب الخصم</span><input className="input" maxLength={120} value={disc.reason} onChange={(e) => setDisc({ ...disc, reason: e.target.value })} placeholder="مثلاً: زبون دائم" /></label>
+              </div>
+              {cut > 0 && <p className="pay-net"><span>الخصم</span><span className="money">−{fmtPrice(cut)}</span></p>}
+              {wheelPct ? <small className="muted">جائزة عجلة الحظ لهذا الطلب: خصم {wheelPct}%.</small> : <small className="muted">يُسجَّل الخصم وسببه في سجل التتبع.</small>}
+            </div>
+          )}
         <Seg label="طريقة الدفع" value={method} onChange={setMethod} options={Object.entries(METHODS) as Array<['cash' | 'card' | 'transfer', string]>} />
         {method === 'cash' && <>
           <label className="field"><span>المبلغ المستلم (اختياري، لحساب الباقي)</span><input className="input num" inputMode="numeric" dir="ltr" value={got} onChange={(e) => setGot(e.target.value)} placeholder={fmtNum(total)} autoFocus /></label>
           <div className="chips">{quick.map((x) => <button key={x} className="chip num" type="button" onClick={() => setGot(fmtNum(x))}>{fmtNum(x)}</button>)}</div>
           {g !== null && <p className={`diff-box ${g < total ? 'is-bad' : 'is-ok'}`}>{g < total ? `ينقص ${fmtPrice(total - g)}` : `الباقي: ${fmtPrice(g - total)}`}</p>}
         </>}
-        {business.modules?.loyalty && <LoyaltyBox o={o} />}
+        {business.modules?.loyalty && <LoyaltyBox o={o} onWheel={(p) => { setWheelPct(p); setDisc({ on: true, pct: String(p), reason: 'جائزة عجلة الحظ' }); }} />}
         <label className="check"><input type="checkbox" checked={print} onChange={(e) => setPrint(e.target.checked)} /> اطبع الفاتورة بعد الدفع</label>
         {err && <p className="form-error" role="alert">{err}</p>}
         <button className="btn btn-primary btn-block" type="button" disabled={busy} onClick={pay}>{busy ? 'جارٍ التسجيل…' : 'تأكيد الدفع'}</button>
