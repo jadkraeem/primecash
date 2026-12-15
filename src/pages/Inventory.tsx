@@ -141,7 +141,7 @@ function MoveForm({ mode, mats, start, onClose, onDone }: { mode: 'buy' | 'waste
           </select></label>
         <QtyField label="الكمية" unit={m.unit} value={qty} mult={mult} onValue={setQty} onMult={setMult} />
         {mode === 'buy' ? <>
-          <label className="field"><span>السعر الكلي الذي دفعته</span><input className="input num" inputMode="numeric" dir="ltr" value={total} onChange={(e) => setTotal(e.target.value)} placeholder="200000" /></label>
+          <label className="field"><span>السعر الكلي الذي دفعته</span><input className="input num" inputMode="numeric" dir="ltr" value={total} onChange={(e) => setTotal(e.target.value)} placeholder="2000" /></label>
           {q && t ? <p className="muted small">أي {fmtPrice(Math.round((t / q) * UNITS[m.unit].f))} لكل {UNITS[m.unit].bigName || 'قطعة'}</p> : null}
           <label className="field"><span>ملاحظة (اختياري)</span><input className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder={examplesOf(business.kind).buy} /></label>
           {acc && <>

@@ -7,7 +7,7 @@ import { Link } from 'react-router';
 import { Camera, Link2, Plus, Minus, Printer, Save, Send, Trash2, Undo2 } from 'lucide-react';
 import { sb, errText } from '../../lib/supabase';
 import { PRIMEVIEW_SITE } from '../../lib/config';
-import { fmtNum, fmtPrice, parseNumber } from '../../lib/format';
+import { cashSteps, fmtNum, fmtPrice, parseNumber } from '../../lib/format';
 import { qrCard, printCards } from '../../lib/qr';
 import { flowOf, loyaltyOf } from '../../business/identity';
 import { CardScanner } from '../../ui/CardScanner';
@@ -93,7 +93,7 @@ export function PayDialog({ o, onClose, onPaid }: { o: Order; onClose: () => voi
   const [print, setPrint] = useState(printAfter());
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const quick = [...new Set([total, ...[5000, 10000, 25000, 50000].map((s) => Math.ceil(total / s) * s)])].filter((x) => x >= total).slice(0, 4);
+  const quick = cashSteps(total);
   const g = parseNumber(got);
   async function pay() {
     if (method === 'cash' && g !== null && g < total) { setErr('المبلغ المستلم أقل من المطلوب.'); return; }

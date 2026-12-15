@@ -120,7 +120,7 @@ function CloseShift({ s, unpaid, onDone, onClose }: { s: OpenShift; unpaid: numb
         {waiting > 0 && <p className="banner is-warn"><CircleAlert size={16} /> يوجد {fmtNum(waiting)} طلب محفوظ على هذا الجهاز لم يصل بعد. انتظر وصوله وسجّل دفعه قبل الإغلاق.</p>}
         <label className="field"><span>عُدّ النقد في الدرج واكتب المبلغ</span><input className="input num" inputMode="numeric" dir="ltr" value={count} onChange={(e) => setCount(e.target.value)} /></label>
         {d !== null && <p className={`diff-box ${d === 0 ? 'is-ok' : 'is-bad'}`}>{d === 0 ? 'الدرج مطابق ✓' : `${d > 0 ? 'زيادة' : 'نقص'} ${fmtPrice(Math.abs(d))}`}</p>}
-        <label className="field"><span>ملاحظة (اختياري)</span><input className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً: سُحب 50,000 للبنك" /></label>
+        <label className="field"><span>ملاحظة (اختياري)</span><input className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً: سُحب 500 للبنك" /></label>
         <label className="check"><input type="checkbox" checked={print} onChange={(e) => setPrint(e.target.checked)} /> اطبع تقرير الوردية بعد الإغلاق</label>
         {err && <p className="form-error" role="alert">{err}</p>}
         <button className="btn btn-danger btn-block" type="submit" disabled={busy}><Lock size={16} /> {busy ? 'جارٍ الإغلاق…' : 'إغلاق الوردية'}</button>

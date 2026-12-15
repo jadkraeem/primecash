@@ -5,13 +5,15 @@
 // =========================================================
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Bell, BellOff, ChefHat, Clock, FileText, Pencil, Plus, Printer, RefreshCw, Settings, Shuffle, Wallet, WifiOff, X } from 'lucide-react';
+import { Bell, BellOff, ChefHat, Clock, FileText, Pencil, Plus, Printer, RefreshCw, Search, Settings, Shuffle, Wallet, WifiOff, X } from 'lucide-react';
+import { addDays, today } from '../../lib/dates';
+import { search } from '../../lib/search';
 import { sb, errText } from '../../lib/supabase';
 import { fmtNum, fmtPrice, fmtTime } from '../../lib/format';
 import { autoPrintOn, kitchenTpl, printInvoice, printKitchen, printThermal, setAutoPrint } from '../../lib/print';
 import { dropFromOutbox, markPrinted, retryItem, useOutbox, type OutItem } from '../../lib/offline';
 import { flowOf } from '../../business/identity';
-import { CALL, CALL_LATE, METHODS, STATUS, elapsed, lateClass, minutesSince, placeOf, setStatus, useCalls, useNow, useOrdersFeed, type Order } from '../../lib/orders';
+import { CALL, CALL_LATE, METHODS, STATUS, elapsed, lateClass, minutesSince, placeOf, setStatus, useCalls, useNow, useOrdersFeed, type Order, type OrderKind, type OrderStatus } from '../../lib/orders';
 import { toggleSound, useSound } from '../../lib/sound';
 import { useBusiness } from '../../session/session';
 import { useDialogs } from '../../ui/dialog';
@@ -21,7 +23,9 @@ import { useToast } from '../../ui/toast';
 import Pos from './Pos';
 import { EditDialog, MoveDialog, PayDialog, SettingsDialog, isBoss, orderDirect, type Paid } from './dialogs';
 
-type View = 'active' | 'new' | 'preparing' | 'ready' | 'unpaid' | 'today';
+type View = 'active' | 'new' | 'preparing' | 'ready' | 'unpaid' | 'today' | 'history';
+type PayF = 'all' | 'paid' | 'unpaid' | 'cash' | 'card' | 'transfer';
+const PAY_F: Array<[PayF, string]> = [['all', 'كل حالات الدفع'], ['paid', 'مدفوع'], ['unpaid', 'غير مدفوع'], ['cash', 'نقداً'], ['card', 'بطاقة'], ['transfer', 'تحويل']];
 interface Pending { order_id: number | null; summary: string; by: string; status: string }
 
 export function SoundBtn() {
@@ -172,6 +176,22 @@ export default function Orders() {
   // الرابط من صفحة الإعدادات (?settings=1) يفتح النافذة مرة واحدة بعد وصول البيانات
   const wantSettings = useRef(params.get('settings') === '1' && boss);
   const allDay = view === 'today' || view === 'unpaid';
+  // تصفية موسّعة: بحث، نوع الطلب، الحالة، الدفع، الطاولة، وأيام سابقة
+  const [q, setQ] = useState('');
+  const [fKind, setFKind] = useState<'all' | OrderKind>('all');
+  const [fStatus, setFStatus] = useState<'all' | OrderStatus>('all');
+  const [fPay, setFPay] = useState<PayF>('all');
+  const [fTable, setFTable] = useState('');
+  const [hFrom, setHFrom] = useState(() => addDays(today(), -1));
+  const [hTo, setHTo] = useState(() => addDays(today(), -1));
+  const [hist, setHist] = useState<{ orders: Order[]; more: boolean } | null>(null);
+  const [histErr, setHistErr] = useState('');
+  const loadHist = useCallback(async () => {
+    setHist(null); setHistErr('');
+    const { data, error } = await sb.rpc('orders_history', { p_cafe: business.id, p_from: hFrom, p_to: hTo });
+    if (error) setHistErr(errText(error)); else setHist(data as { orders: Order[]; more: boolean });
+  }, [business.id, hFrom, hTo]);
+  useEffect(() => { if (view === 'history') loadHist(); }, [view, loadHist]);
 
   const markFresh = useCallback((ids: number[]) => {
     setFresh((s) => new Set([...s, ...ids]));
@@ -181,7 +201,7 @@ export default function Orders() {
     const c = d.calls.find((x) => x.id === ids[0])!;
     toast(ids.length > 1 ? `${fmtNum(ids.length)} نداءات جديدة من الطاولات` : `طاولة ${c.table_label || fmtNum(c.table)}: ${CALL[c.kind].label}`);
   });
-  const { board, setBoard, conn, reload, replace } = useOrdersFeed(business.id, allDay ? 'today' : 'active', {
+  const { board, setBoard, conn, reload, replace: replaceBoard } = useOrdersFeed(business.id, allDay ? 'today' : 'active', {
     onFresh: (b, ids) => {
       markFresh(ids);
       const o = b.orders.find((x) => x.id === ids[0])!;
@@ -192,6 +212,11 @@ export default function Orders() {
     onCall: reloadCalls,
     onError: (e) => toast(errText(e), true),
   });
+  /** تحديث طلب محلياً: طلب يوم سابق يتحدّث في قائمة الأيام السابقة فقط، ولا يدخل لوحة اليوم */
+  const replace = useCallback((d: Order) => {
+    if (view === 'history' && hist?.orders.some((x) => x.id === d.id)) setHist((h) => (h ? { ...h, orders: h.orders.map((x) => (x.id === d.id ? d : x)) } : h));
+    else replaceBoard(d);
+  }, [view, hist, replaceBoard]);
   const settingsReady = !!board && callsReady;
   useEffect(() => {
     if (!settingsReady || !wantSettings.current) return;
@@ -281,12 +306,24 @@ export default function Orders() {
   const live = board.orders.filter((o) => ['new', 'preparing', 'ready'].includes(o.status));
   const isUnpaid = (o: Order) => !o.paid && o.status !== 'cancelled';
   const count = (k: View) => (k === 'active' ? live.length : k === 'today' ? 0 : k === 'unpaid' ? (allDay ? board.orders : live).filter(isUnpaid).length : live.filter((o) => o.status === k).length);
-  const views: Array<[View, string]> = ([['active', 'الجارية'], ...(flow.stages ? [['new', flow.status.new], ['preparing', flow.status.preparing], ['ready', flow.status.ready]] : []), ['unpaid', 'غير مدفوع'], ['today', 'كل اليوم']] as Array<[View, string]>)
-    .filter(([k]) => k !== 'unpaid' || canPay);
-  const list = view === 'today' ? [...board.orders].reverse() : view === 'unpaid' ? board.orders.filter(isUnpaid) : view === 'active' ? live : live.filter((o) => o.status === view);
+  const views: Array<[View, string]> = ([['active', 'الجارية'], ...(flow.stages ? [['new', flow.status.new], ['preparing', flow.status.preparing], ['ready', flow.status.ready]] : []), ['unpaid', 'غير مدفوع'], ['today', 'كل اليوم'], ['history', 'أيام سابقة']] as Array<[View, string]>)
+    .filter(([k]) => (k !== 'unpaid' || canPay) && (k !== 'history' || business.role !== 'kitchen'));
+  const base = view === 'history' ? [...(hist?.orders || [])].reverse() : view === 'today' ? [...board.orders].reverse() : view === 'unpaid' ? board.orders.filter(isUnpaid) : view === 'active' ? live : live.filter((o) => o.status === view);
+  const wide = view === 'today' || view === 'history';   // حالة الطلب تُختار من القائمة في «كل اليوم» و«أيام سابقة»
+  const filtering = !!q.trim() || fKind !== 'all' || (wide && fStatus !== 'all') || fPay !== 'all' || !!fTable;
+  const qOk = new Set(q.trim() ? search(base, q, (o) => [String(o.no), o.name, o.phone, o.note, o.table_label, o.table != null ? String(o.table) : '', ...o.lines.map((l) => l.name)]).map((o) => o.id) : []);
+  const list = base.filter((o) => (!q.trim() || qOk.has(o.id))
+    && (fKind === 'all' || o.kind === fKind)
+    && (!wide || fStatus === 'all' || o.status === fStatus)
+    && (fPay === 'all' || (fPay === 'paid' ? o.paid : fPay === 'unpaid' ? !o.paid && o.status !== 'cancelled' : o.paid && o.pay_method === fPay))
+    && (!fTable || (o.kind === 'table' && String(o.table) === fTable)));
+  const clearF = () => { setQ(''); setFKind('all'); setFStatus('all'); setFPay('all'); setFTable(''); };
   const openCalls = calls.calls.filter((c) => !c.done_at);
-  const sum = board.orders.filter((o) => o.status !== 'cancelled').reduce((a, o) => a + Number(o.total), 0);
-  const paidSum = board.orders.filter((o) => o.paid && o.status !== 'cancelled').reduce((a, o) => a + Number(o.total), 0);
+  const shownAll = wide ? list : [];
+  const sum = shownAll.filter((o) => o.status !== 'cancelled').reduce((a, o) => a + Number(o.total), 0);
+  const paidSum = shownAll.filter((o) => o.paid && o.status !== 'cancelled').reduce((a, o) => a + Number(o.total), 0);
+  const kindsF: Array<['all' | OrderKind, string]> = [['all', 'كل الأنواع'], ['counter', flow.kinds.counter], ...(dineIn ? [['table', 'طاولة'] as ['table', string]] : []), ['takeaway', flow.kinds.takeaway]];
+  const tablesF = (board.settings.table_list || []).filter((t) => t.no <= board.settings.tables);
 
   return (
     <div>
@@ -314,9 +351,36 @@ export default function Orders() {
       <div className="filters">
         <Seg label="تصفية الطلبات" value={view} onChange={setView} options={views.map(([k, l]) => [k, count(k) ? `${l} (${fmtNum(count(k))})` : l])} />
       </div>
-      {view === 'today' && <p className="muted small" style={{ marginBottom: 12 }}>{fmtNum(board.orders.length)} طلب اليوم · مجموع غير الملغى: <b className="money">{fmtPrice(sum)}</b>{canPay && <> · المقبوض: <b className="money">{fmtPrice(paidSum)}</b></>}</p>}
-      {!list.length ? (
-        view === 'unpaid' ? <StateBox title="كل طلبات اليوم مدفوعة"><p>تظهر هنا الطلبات التي لم تُدفع بعد.</p></StateBox>
+      <div className="filters order-filters">
+        <label className="search"><Search size={16} aria-hidden />
+          <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث برقم الطلب أو الاسم أو الجوال أو الصنف…" aria-label="ابحث في الطلبات" /></label>
+        <select className="input" value={fKind} onChange={(e) => setFKind(e.target.value as 'all' | OrderKind)} aria-label="نوع الطلب">
+          {kindsF.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        {wide && <select className="input" value={fStatus} onChange={(e) => setFStatus(e.target.value as 'all' | OrderStatus)} aria-label="حالة الطلب">
+          <option value="all">كل الحالات</option>
+          {(Object.keys(STATUS) as OrderStatus[]).map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}</select>}
+        {canPay && <select className="input" value={fPay} onChange={(e) => setFPay(e.target.value as PayF)} aria-label="الدفع">
+          {PAY_F.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
+        {dineIn && tablesF.length > 0 && <select className="input" value={fTable} onChange={(e) => setFTable(e.target.value)} aria-label="الطاولة">
+          <option value="">كل الطاولات</option>
+          {tablesF.map((t) => <option key={t.no} value={String(t.no)}>طاولة {t.label || t.no}</option>)}</select>}
+        {filtering && <button className="btn btn-ghost btn-sm" type="button" onClick={clearF}><X size={14} /> مسح التصفية</button>}
+      </div>
+      {view === 'history' && (
+        <div className="filters order-days">
+          <Seg label="الفترة" value={hFrom === hTo && hTo === addDays(today(), -1) ? 'y' : hFrom === addDays(today(), -6) && hTo === today() ? 'w' : 'c'}
+            onChange={(k) => { if (k === 'y') { setHFrom(addDays(today(), -1)); setHTo(addDays(today(), -1)); } else if (k === 'w') { setHFrom(addDays(today(), -6)); setHTo(today()); } }}
+            options={[['y', 'أمس'], ['w', 'آخر 7 أيام'], ['c', 'فترة مخصّصة']]} />
+          <label className="order-day">من <input className="input" type="date" dir="ltr" value={hFrom} max={today()} onChange={(e) => e.target.value && setHFrom(e.target.value)} /></label>
+          <label className="order-day">إلى <input className="input" type="date" dir="ltr" value={hTo} max={today()} onChange={(e) => e.target.value && setHTo(e.target.value)} /></label>
+          <button className="btn btn-sm" type="button" onClick={loadHist}><RefreshCw size={14} /> تحديث</button>
+        </div>
+      )}
+      {wide && (view === 'today' || hist) && <p className="muted small" style={{ marginBottom: 12 }}>{fmtNum(list.length)} طلب{filtering ? ' مطابق' : view === 'today' ? ' اليوم' : ''} · مجموع غير الملغى: <b className="money">{fmtPrice(sum)}</b>{canPay && <> · المقبوض: <b className="money">{fmtPrice(paidSum)}</b></>}{hist?.more && view === 'history' && <> · تظهر آخر 500 طلب فقط، فاختر فترة أقصر</>}</p>}
+      {view === 'history' && !hist ? (histErr ? <p className="banner is-warn">{histErr}</p> : <Spinner label="جارٍ تحميل الطلبات…" />) : !list.length ? (
+        filtering ? <StateBox title="لا توجد طلبات مطابقة"><p>غيّر التصفية أو <button className="link-btn" type="button" onClick={clearF}>امسحها</button>.</p></StateBox>
+        : view === 'history' ? <StateBox title="لا توجد طلبات في هذه الفترة"><p>اختر أياماً أخرى.</p></StateBox>
+        : view === 'unpaid' ? <StateBox title="كل طلبات اليوم مدفوعة"><p>تظهر هنا الطلبات التي لم تُدفع بعد.</p></StateBox>
           : <StateBox title={view === 'today' ? 'لا توجد طلبات اليوم بعد' : 'لا توجد طلبات حالياً'}><p>{dineIn ? 'تظهر هنا طلبات صفحة الزبائن تلقائياً مع صوت تنبيه.' : `اضغط «${profile.sale} جديد» لتسجيل عملية بيع.`}</p></StateBox>
       ) : (
         <div className="orders-grid">
@@ -325,7 +389,7 @@ export default function Orders() {
       )}
 
       {modal?.k === 'pay' && <PayDialog o={modal.o} onClose={() => setModal(null)} onPaid={paid} />}
-      {modal?.k === 'edit' && <EditDialog o={modal.o} onClose={() => setModal(null)} onDone={(d) => { setModal(null); if (typeof d === 'object') replace(d); reload(); loadPending(); }} />}
+      {modal?.k === 'edit' && <EditDialog o={modal.o} onClose={() => setModal(null)} onDone={(d) => { setModal(null); if (typeof d === 'object') replace(d); reload(); if (view === 'history') loadHist(); loadPending(); }} />}
       {modal?.k === 'move' && <MoveDialog o={modal.o} settings={board.settings} onClose={() => setModal(null)} onDone={(msg, d) => { setModal(null); if (d) replace(d); reload(); toast(msg); }} />}
       {modal?.k === 'settings' && <SettingsDialog settings={board.settings} calls={calls.settings} onClose={() => setModal(null)}
         onSaved={(s, c) => { setModal(null); setBoard({ ...board, settings: s }); setCalls({ ...calls, settings: c }); }} />}

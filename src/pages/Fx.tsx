@@ -93,7 +93,7 @@ export default function Fx() {
       <PageHead title="سعر الدولار" sub="حدّد سعراً بالدولار للأصناف التي تتأثر بالصرف، وعند تغيير سعر الصرف تتحدّث أسعارها بالليرة وحدها (بالتقريب لأقرب 5 للأعلى). الكاشير والدفع بالليرة دائماً." />
       <section className="card panel fx-rate">
         <label className="field"><span>سعر صرف الدولار (ليرة لكل 1$)</span>
-          <input className="input num" inputMode="decimal" dir="ltr" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="13000" /></label>
+          <input className="input num" inputMode="decimal" dir="ltr" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="155" /></label>
         {ok(r) && <small>1$ = <b className="money">{fmtPrice(r)}</b></small>}
         <small className="muted">{data.updated_at && data.rate != null ? `آخر تغيير: ${fmtDT(data.updated_at)}` : 'لم يُحدَّد سعر الصرف بعد.'}</small>
       </section>

@@ -68,7 +68,7 @@ export const IDENTITY: Record<BusinessKind, Identity> = {
   cafe: {
     item: 'صنف', items: 'أصناف', section: 'قسم', sections: 'أقسام', sectionFem: false, oneItem: 'صنفاً واحداً', newItem: 'صنف جديد', addAction: 'إضافة الصنف',
     priceLabel: 'السعر (ل.س)', availLabel: 'متوفر الآن', descLabel: 'وصف قصير (اختياري)',
-    ph: { name: 'مثلاً: قهوة تركية', price: '12000', desc: 'مثلاً: قهوة مع هيل' },
+    ph: { name: 'مثلاً: قهوة تركية', price: '120', desc: 'مثلاً: قهوة مع هيل' },
     quick: ['مشروبات ساخنة', 'مشروبات باردة', 'حلويات', 'وجبات خفيفة'],
     status: DINE_STATUS, allowed: ['available', 'sold_out', 'soon', 'custom', 'hidden'],
     image: 'main', barcode: true,
@@ -76,13 +76,13 @@ export const IDENTITY: Record<BusinessKind, Identity> = {
     empty: 'ابدأ بقسم، أو اختر أحد هذه الأقسام بضغطة:',
     receipt: {
       doc: 'فاتورة', icon: ICON.cup, itemCol: 'الصنف', countLabel: 'عدد القطع', totalLabel: 'إجمالي الفاتورة', footer: 'شكراً لزيارتكم', place: true,
-      sample: { kind: 'table', table: 5, lines: [{ name: 'قهوة تركية', price: 6000, qty: 2, note: 'بلا سكر' }, { name: 'كرواسان', price: 11000, qty: 1 }] },
+      sample: { kind: 'table', table: 5, lines: [{ name: 'قهوة تركية', price: 60, qty: 2, note: 'بلا سكر' }, { name: 'كرواسان', price: 110, qty: 1 }] },
     },
   },
   restaurant: {
     item: 'صنف', items: 'أصناف', section: 'قسم', sections: 'أقسام', sectionFem: false, oneItem: 'صنفاً واحداً', newItem: 'صنف جديد', addAction: 'إضافة الصنف',
     priceLabel: 'السعر (ل.س)', availLabel: 'متوفر الآن', descLabel: 'وصف قصير أو مكوّنات (اختياري)',
-    ph: { name: 'مثلاً: شيش طاووق', price: '55000', desc: 'مثلاً: مع أرز وسلطة' },
+    ph: { name: 'مثلاً: شيش طاووق', price: '550', desc: 'مثلاً: مع أرز وسلطة' },
     quick: ['مقبلات', 'أطباق رئيسية', 'سلطات', 'مشروبات', 'حلويات'],
     status: DINE_STATUS, allowed: ['available', 'sold_out', 'soon', 'custom', 'hidden'],
     image: 'main', barcode: true,
@@ -90,13 +90,13 @@ export const IDENTITY: Record<BusinessKind, Identity> = {
     empty: 'ابدأ بقسم، أو اختر أحد هذه الأقسام بضغطة:',
     receipt: {
       doc: 'فاتورة', icon: ICON.utensils, itemCol: 'الصنف', countLabel: 'عدد الأطباق', totalLabel: 'إجمالي الفاتورة', footer: 'بالعافية، وشكراً لزيارتكم', place: true,
-      sample: { kind: 'table', table: 3, lines: [{ name: 'شيش طاووق', price: 55000, qty: 2, note: 'بلا ثوم' }, { name: 'حمص', price: 15000, qty: 1 }, { name: 'لبن عيران', price: 7000, qty: 2 }] },
+      sample: { kind: 'table', table: 3, lines: [{ name: 'شيش طاووق', price: 550, qty: 2, note: 'بلا ثوم' }, { name: 'حمص', price: 150, qty: 1 }, { name: 'لبن عيران', price: 70, qty: 2 }] },
     },
   },
   shop: {
     item: 'منتج', items: 'منتجات', section: 'فئة', sections: 'فئات', sectionFem: true, oneItem: 'منتجاً واحداً', newItem: 'منتج جديد', addAction: 'إضافة المنتج',
     priceLabel: 'سعر البيع (ل.س)', availLabel: 'متوفر للبيع', descLabel: 'الوحدة أو المواصفات (اختياري)',
-    ph: { name: 'مثلاً: أرز مصري 1 كغ', price: '18000', desc: 'مثلاً: كيس 1 كغ' },
+    ph: { name: 'مثلاً: أرز مصري 1 كغ', price: '180', desc: 'مثلاً: كيس 1 كغ' },
     quick: ['مواد غذائية', 'معلبات', 'منظفات', 'مشروبات', 'متفرقات'],
     status: {
       available: T('متوفر'), sold_out: T('غير متوفر', 'يظهر للزبون أنه غير متوفر حالياً'), soon: T('قريباً'), custom: T('حالة تكتبها'),
@@ -108,13 +108,13 @@ export const IDENTITY: Record<BusinessKind, Identity> = {
     empty: 'ابدأ بفئة، أو اختر إحدى هذه الفئات بضغطة:',
     receipt: {
       doc: 'فاتورة', icon: ICON.bag, itemCol: 'المنتج', countLabel: 'عدد القطع', totalLabel: 'إجمالي الفاتورة', footer: 'شكراً لتسوّقكم معنا', place: false,
-      sample: { kind: 'counter', lines: [{ name: 'أرز مصري 1 كغ', price: 18000, qty: 2 }, { name: 'زيت 1 لتر', price: 30000, qty: 1 }, { name: 'سكر 1 كغ', price: 12000, qty: 1 }] },
+      sample: { kind: 'counter', lines: [{ name: 'أرز مصري 1 كغ', price: 180, qty: 2 }, { name: 'زيت 1 لتر', price: 300, qty: 1 }, { name: 'سكر 1 كغ', price: 120, qty: 1 }] },
     },
   },
   flowers: {
     item: 'منتج', items: 'منتجات', section: 'فئة', sections: 'فئات', sectionFem: true, oneItem: 'منتجاً واحداً', newItem: 'منتج جديد', addAction: 'إضافة المنتج',
     priceLabel: 'السعر (ل.س)', availLabel: 'متوفر الآن', descLabel: 'وصف التنسيقة أو الهدية (اختياري)',
-    ph: { name: 'مثلاً: باقة ورد جوري أحمر', price: '150000', desc: 'مثلاً: 12 وردة مع تغليف وبطاقة' },
+    ph: { name: 'مثلاً: باقة ورد جوري أحمر', price: '1500', desc: 'مثلاً: 12 وردة مع تغليف وبطاقة' },
     quick: ['باقات ورد', 'تنسيقات', 'هدايا', 'نباتات', 'مناسبات'],
     status: {
       available: T('متوفر'), sold_out: T('غير متوفر اليوم', 'يظهر للزبون أنه غير متوفر حالياً'), soon: T('قريباً'),
@@ -126,13 +126,13 @@ export const IDENTITY: Record<BusinessKind, Identity> = {
     empty: 'ابدأ بفئة، أو اختر إحدى هذه الفئات بضغطة:',
     receipt: {
       doc: 'فاتورة', icon: ICON.flower, itemCol: 'المنتج', countLabel: 'عدد القطع', totalLabel: 'إجمالي الفاتورة', footer: 'نتمنى لكم مناسبة سعيدة', place: false,
-      sample: { kind: 'counter', lines: [{ name: 'باقة ورد جوري', price: 150000, qty: 1, note: 'مع بطاقة إهداء' }, { name: 'علبة شوكولا', price: 60000, qty: 1 }, { name: 'نبتة صبار', price: 25000, qty: 2 }] },
+      sample: { kind: 'counter', lines: [{ name: 'باقة ورد جوري', price: 1500, qty: 1, note: 'مع بطاقة إهداء' }, { name: 'علبة شوكولا', price: 600, qty: 1 }, { name: 'نبتة صبار', price: 250, qty: 2 }] },
     },
   },
   pharmacy: {
     item: 'منتج', items: 'منتجات', section: 'فئة', sections: 'فئات', sectionFem: true, oneItem: 'منتجاً واحداً', newItem: 'منتج جديد', addAction: 'إضافة المنتج',
     priceLabel: 'سعر البيع (ل.س)', availLabel: 'متوفر للبيع', descLabel: 'الاسم العلمي والعيار والعبوة (اختياري)',
-    ph: { name: 'مثلاً: بنادول 500 ملغ', price: '9000', desc: 'مثلاً: باراسيتامول، علبة 24 حبة' },
+    ph: { name: 'مثلاً: بنادول 500 ملغ', price: '90', desc: 'مثلاً: باراسيتامول، علبة 24 حبة' },
     quick: ['أدوية', 'مسكنات وخافضات حرارة', 'فيتامينات ومكملات', 'العناية بالبشرة', 'مستلزمات الأطفال', 'مستلزمات طبية'],
     status: {
       available: T('متوفر'), sold_out: T('غير متوفر', 'يظهر للزبون أنه غير متوفر حالياً'), soon: T('قريباً'),
@@ -144,13 +144,13 @@ export const IDENTITY: Record<BusinessKind, Identity> = {
     empty: 'ابدأ بفئة، أو اختر إحدى هذه الفئات بضغطة:',
     receipt: {
       doc: 'فاتورة', icon: ICON.pill, itemCol: 'المنتج', countLabel: 'عدد القطع', totalLabel: 'إجمالي الفاتورة', footer: 'نتمنى لكم دوام الصحة والعافية', place: false,
-      sample: { kind: 'counter', lines: [{ name: 'بنادول 500 ملغ', price: 9000, qty: 2 }, { name: 'فيتامين سي 1000', price: 35000, qty: 1 }, { name: 'لصاقات جروح', price: 6000, qty: 1 }] },
+      sample: { kind: 'counter', lines: [{ name: 'بنادول 500 ملغ', price: 90, qty: 2 }, { name: 'فيتامين سي 1000', price: 350, qty: 1 }, { name: 'لصاقات جروح', price: 60, qty: 1 }] },
     },
   },
   library: {
     item: 'منتج', items: 'منتجات', section: 'فئة', sections: 'فئات', sectionFem: true, oneItem: 'منتجاً واحداً', newItem: 'منتج جديد', addAction: 'إضافة المنتج',
     priceLabel: 'سعر البيع (ل.س)', availLabel: 'متوفر للبيع', descLabel: 'المؤلف ودار النشر أو المواصفات (اختياري)',
-    ph: { name: 'مثلاً: دفتر 100 ورقة', price: '8000', desc: 'مثلاً: مسطّر، غلاف كرتون' },
+    ph: { name: 'مثلاً: دفتر 100 ورقة', price: '80', desc: 'مثلاً: مسطّر، غلاف كرتون' },
     quick: ['كتب', 'روايات وقصص', 'كتب مدرسية', 'دفاتر', 'أقلام وأدوات', 'حقائب مدرسية', 'تصوير وطباعة'],
     status: {
       available: T('متوفر'), sold_out: T('غير متوفر', 'يظهر للزبون أنه غير متوفر حالياً'), soon: T('قريباً', 'مثلاً: طبعة جديدة قادمة'),
@@ -162,13 +162,13 @@ export const IDENTITY: Record<BusinessKind, Identity> = {
     empty: 'ابدأ بفئة، أو اختر إحدى هذه الفئات بضغطة:',
     receipt: {
       doc: 'فاتورة', icon: ICON.book, itemCol: 'المنتج', countLabel: 'عدد القطع', totalLabel: 'إجمالي الفاتورة', footer: 'شكراً لزيارتكم، وقراءة ممتعة', place: false,
-      sample: { kind: 'counter', lines: [{ name: 'دفتر 100 ورقة', price: 8000, qty: 3 }, { name: 'علبة أقلام تلوين', price: 25000, qty: 1 }, { name: 'تصوير ورقة A4', price: 500, qty: 20 }] },
+      sample: { kind: 'counter', lines: [{ name: 'دفتر 100 ورقة', price: 80, qty: 3 }, { name: 'علبة أقلام تلوين', price: 250, qty: 1 }, { name: 'تصوير ورقة A4', price: 5, qty: 20 }] },
     },
   },
   warehouse: {
     item: 'مادة', items: 'مواد', section: 'تصنيف', sections: 'تصنيفات', sectionFem: false, oneItem: 'مادة واحدة', newItem: 'مادة جديدة', addAction: 'إضافة المادة',
     priceLabel: 'سعر الوحدة (ل.س)', availLabel: 'متوفرة في المستودع', descLabel: 'الوحدة والملاحظات (اختياري)',
-    ph: { name: 'مثلاً: طحين 50 كغ', price: '350000', desc: 'مثلاً: كيس 50 كغ، المورد: شركة النور' },
+    ph: { name: 'مثلاً: طحين 50 كغ', price: '3500', desc: 'مثلاً: كيس 50 كغ، المورد: شركة النور' },
     quick: ['مواد أولية', 'مواد تعبئة', 'قطع', 'متفرقات'],
     status: { available: T('متوفرة'), sold_out: T('نفدت'), soon: T('قريباً'), custom: T('حالة تكتبها'), hidden: T('موقوفة', 'لا تظهر في قوائم الصرف') },
     allowed: ['available', 'sold_out', 'hidden'],
@@ -176,13 +176,13 @@ export const IDENTITY: Record<BusinessKind, Identity> = {
     empty: 'ابدأ بتصنيف، أو اختر أحد هذه التصنيفات بضغطة:',
     receipt: {
       doc: 'سند', icon: ICON.box, itemCol: 'المادة', countLabel: 'عدد الوحدات', totalLabel: 'إجمالي السند', footer: 'تم الاستلام والتسليم حسب السند', place: false,
-      sample: { kind: 'counter', name: 'شركة النور', lines: [{ name: 'طحين 50 كغ', price: 350000, qty: 4 }, { name: 'كرتون كبير', price: 12000, qty: 20 }] },
+      sample: { kind: 'counter', name: 'شركة النور', lines: [{ name: 'طحين 50 كغ', price: 3500, qty: 4 }, { name: 'كرتون كبير', price: 120, qty: 20 }] },
     },
   },
   school: {
     item: 'رسم', items: 'رسوم', section: 'نوع', sections: 'أنواع', sectionFem: false, oneItem: 'رسماً واحداً', newItem: 'رسم جديد', addAction: 'إضافة الرسم',
     priceLabel: 'المبلغ (ل.س)', availLabel: 'فعّال', descLabel: 'تفاصيل (اختياري)',
-    ph: { name: 'مثلاً: القسط الشهري', price: '300000', desc: 'مثلاً: يُدفع في أول كل شهر' },
+    ph: { name: 'مثلاً: القسط الشهري', price: '3000', desc: 'مثلاً: يُدفع في أول كل شهر' },
     quick: ['أقساط', 'كتب وقرطاسية', 'نقل', 'أنشطة'],
     status: { available: T('فعّال'), sold_out: T('موقوف'), soon: T('قريباً'), custom: T('حالة تكتبها'), hidden: T('موقوف', 'لا يظهر عند التحصيل') },
     allowed: ['available', 'hidden'],
@@ -190,7 +190,7 @@ export const IDENTITY: Record<BusinessKind, Identity> = {
     empty: 'ابدأ بنوع، أو اختر أحد هذه الأنواع بضغطة:',
     receipt: {
       doc: 'إيصال', icon: ICON.cap, itemCol: 'الرسم', countLabel: 'عدد البنود', totalLabel: 'إجمالي الإيصال', footer: 'نشكركم على ثقتكم', place: false,
-      sample: { kind: 'counter', name: 'أحمد محمد', lines: [{ name: 'القسط الشهري', price: 300000, qty: 1 }, { name: 'كتب وقرطاسية', price: 120000, qty: 1 }] },
+      sample: { kind: 'counter', name: 'أحمد محمد', lines: [{ name: 'القسط الشهري', price: 3000, qty: 1 }, { name: 'كتب وقرطاسية', price: 1200, qty: 1 }] },
     },
   },
 };

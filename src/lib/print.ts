@@ -6,7 +6,7 @@
 // - بلا إيموجي في الورق: الأيقونة الوحيدة رسم خطي.
 // =========================================================
 import { sb, errText } from './supabase';
-import { fmtNum, fmtPrice, parseNumber } from './format';
+import { cashSteps, fmtNum, fmtPrice, parseNumber } from './format';
 import { fmtDT } from './dates';
 import { TZ } from './config';
 import { identityOf, flowOf } from '../business/identity';
@@ -388,7 +388,7 @@ export async function reprint(cafeId: string, row: LogRow) {
 export function sampleOrder(kind?: string | null): PrintOrder {
   const s = identityOf(kind).receipt.sample;
   const total = s.lines.reduce((t, l) => t + l.price * l.qty, 0);
-  const got = Math.ceil(total / 50000) * 50000;
+  const got = cashSteps(total).at(-1) ?? total;
   return {
     no: 'تجربة', kind: s.kind, table: s.table ?? null, name: s.name ?? '', created_at: new Date().toISOString(), total, paid: true, pay_method: 'cash', got, change: got - total,
     lines: s.lines.map((l) => ({ ...l, note: l.note ?? '' })),

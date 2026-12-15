@@ -48,3 +48,14 @@ export function parseDecimal(v: unknown): number | null {
   else if (/^\d+,\d+$/.test(s)) s = s.replace(',', '.');
   return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
 }
+
+/**
+ * مبالغ النقد السريع للدفع: المبلغ نفسه ثم تقريبه لأوراق نقدية مناسبة لحجمه.
+ * تعمل مع الليرة الجديدة (1$ ≈ 155) ومع الأسعار القديمة الكبيرة دون إعداد: الورقة الأصغر من 1/50 من المبلغ لا تُستعمل.
+ */
+const NOTES = [10, 25, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 25000, 50000, 100000];
+export function cashSteps(total: number, max = 4): number[] {
+  const out = new Set<number>([total]);
+  for (const n of NOTES) if (n >= total / 50) out.add(Math.ceil(total / n) * n);
+  return [...out].filter((x) => x >= total).sort((a, b) => a - b).slice(0, max);
+}

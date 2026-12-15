@@ -932,3 +932,14 @@ html { scrollbar-gutter: stable; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .dock { background: var(--card); } }
 @media print { .dock { display: none !important; } }
 .loy-stamp-btn { justify-self: start; min-height: 46px; padding-inline: 22px; }
+
+/* صفحة الطلبات: التصفية الموسّعة والأيام السابقة */
+.order-filters select.input { flex: 0 1 auto; max-width: 100%; }
+.order-days { align-items: center; }
+.order-day { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
+.order-day .input { width: auto; min-width: 0; }
+@media (max-width: 560px) {
+  .order-filters select.input { flex: 1 1 calc(50% - 10px); }
+  .order-day { flex: 1 1 calc(50% - 10px); }
+  .order-day .input { flex: 1; }
+}

@@ -73,7 +73,7 @@ function ItemForm({ item, cats, defCat, rate, onClose, onSaved }: { item: Item |
     const p = cur === 'USD' && rate && u ? sypFromUsd(u, rate) : parseNumber(price);
     if (!name.trim()) { setErr(`اكتب اسم ${idn.item === 'مادة' ? 'المادة' : the(idn.item)}.`); return; }
     if (!cat) { setErr(`اختر ${the(idn.section)}.`); return; }
-    if (p === null) { setErr('اكتب السعر بالأرقام فقط، مثل 15000.'); return; }
+    if (p === null) { setErr('اكتب السعر بالأرقام فقط، مثل 150.'); return; }
     // سعر السفري: فارغ = نفس سعر الطاولة
     let uOut: number | null = null;
     let pOut: number | null = null;
@@ -83,7 +83,7 @@ function ItemForm({ item, cats, defCat, rate, onClose, onSaved }: { item: Item |
       pOut = rate ? sypFromUsd(usdOutN, rate) : null;
     } else if (dine && cur === 'SYP' && priceOut.trim()) {
       pOut = parseNumber(priceOut);
-      if (pOut === null) { setErr('اكتب سعر السفري بالأرقام فقط، مثل 12000، أو اتركه فارغاً.'); return; }
+      if (pOut === null) { setErr('اكتب سعر السفري بالأرقام فقط، مثل 120، أو اتركه فارغاً.'); return; }
     }
     if (hasBarcode && code.trim() && !/^[0-9A-Za-z.\-٠-٩]{3,40}$/.test(code.trim())) { setErr('الباركود: أرقام وحروف إنجليزية فقط (3 إلى 40).'); return; }
     setErr(''); setBusy(true);
