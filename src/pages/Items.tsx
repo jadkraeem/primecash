@@ -87,6 +87,12 @@ export default function Items() {
   const ch = change(data.total_revenue, data.total_revenue_prev);
   const cats = [...new Set(data.items.map((i) => i.category))];
   const top = [...menuItems].sort((a, b) => b.qty - a.qty)[0];
+  // مجموع البيع لكل قسم: الكمية والإيراد ونسبته والتغيّر عن الفترة السابقة
+  const secs = cats.map((c) => {
+    const l = data.items.filter((i) => i.category === c);
+    const revenue = l.reduce((a, i) => a + Number(i.revenue), 0), prev = l.reduce((a, i) => a + Number(i.revenue_prev), 0);
+    return { name: c, qty: l.reduce((a, i) => a + Number(i.qty), 0), revenue, prev, orders: l.reduce((a, i) => a + Number(i.orders), 0), share: data.total_revenue ? (revenue / data.total_revenue) * 100 : 0 };
+  }).sort((a, b) => b.revenue - a.revenue);
 
   return (
     <div>
@@ -102,6 +108,27 @@ export default function Items() {
         </Kpi>
         {discount > 0 && <Kpi label="خصومات الأسعار الخاصة" value={fmtPrice(discount)} tone="bad" />}
       </div>
+      {secs.length > 1 && (
+        <section className="card sec-sum">
+          <h3>مجموع البيع لكل {idn.section}</h3>
+          <div className="table-wrap"><table className="data">
+            <thead><tr><th>{the(idn.section)}</th><th>الكمية</th><th>الإيراد</th><th>النسبة</th><th>عن الفترة السابقة</th></tr></thead>
+            <tbody>{secs.map((x) => {
+              const c = change(x.revenue, x.prev);
+              return (
+                <tr key={x.name} className={`${x.revenue ? '' : 'is-off'}${cat === x.name ? ' is-on' : ''}`}>
+                  <td className="wrap cell-title"><button className="link-btn sec-name" type="button" onClick={() => setCat(cat === x.name ? '' : x.name)} aria-pressed={cat === x.name}><b>{x.name}</b></button></td>
+                  <td className="num" data-l="الكمية">{fmtNum(x.qty)}</td>
+                  <td className="money" data-l="الإيراد"><b>{fmtPrice(x.revenue)}</b></td>
+                  <td data-l="النسبة"><span className="share"><span className="bars-track"><span className="bars-fill" style={{ width: `${Math.max(x.share, x.revenue ? 1.5 : 0)}%` }} /></span><span className="num">{fmtNum(+x.share.toFixed(1))}٪</span></span></td>
+                  <td data-l="عن السابقة">{c ? <span className={`kpi-vs ${c.tone}`}>{c.text}</span> : <span className="muted">—</span>}<br /><small className="muted">قبلها: {fmtPrice(x.prev)}</small></td>
+                </tr>
+              );
+            })}</tbody>
+          </table></div>
+          <p className="muted small">اضغط الاسم لتصفية الجدول أدناه به، واضغطه مرة أخرى لإلغاء التصفية.</p>
+        </section>
+      )}
       <div className="filters">
         <select className="input input-sm" aria-label={idn.section} value={cat} onChange={(e) => setCat(e.target.value)}>
           <option value="">كل الأقسام</option>{cats.map((c) => <option key={c}>{c}</option>)}

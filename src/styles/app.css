@@ -951,3 +951,9 @@ html { scrollbar-gutter: stable; }
 .su-period-opts button small { color: var(--ok); font-size: 11px; }
 .su-period-opts button.is-on { border-color: var(--brand); background: var(--brand-soft, var(--card)); }
 .su-period-opts button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* تقرير الأصناف: مجموع كل قسم */
+.sec-sum { margin-bottom: 16px; }
+.sec-sum h3 { margin-bottom: 10px; }
+.sec-sum .sec-name { font-size: inherit; color: var(--text); text-align: start; }
+.sec-sum tr.is-on td { background: var(--brand-soft); }
