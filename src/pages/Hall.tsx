@@ -24,8 +24,10 @@ import { useToast } from '../ui/toast';
 import { SoundBtn, Timer } from './orders/Orders';
 import { DutyBar, OffDuty } from '../ui/Duty';
 import type { Duty } from '../lib/team';
+import type { External } from '../lib/external';
+import { ExternalHome } from '../ui/ExternalHome';
 
-interface Me { id: string; slug: string; name: string; logo_url: string | null; brand_color: string; member_name: string; kind: 'waiter' | 'charcoal' | 'hall'; duty?: Duty | null }
+interface Me { id: string; slug: string; name: string; logo_url: string | null; brand_color: string; member_name: string; kind: 'waiter' | 'charcoal' | 'hall'; duty?: Duty | null; external?: External | null }
 const JOB: Record<Me['kind'], string> = { waiter: 'كرسون', charcoal: 'أراكيل', hall: 'كرسون وأراكيل' };
 const ICON: Record<Call['kind'], LucideIcon> = { waiter: Hand, charcoal: Flame, bill: ReceiptText };
 
@@ -68,6 +70,19 @@ export default function Hall() {
         <main className="page">
           <PushAlways kinds={['call', 'team']} />
           <OffDuty cafe={me.id} name={me.member_name} duty={me.duty} onChange={() => load(true)} onOut={signOut} />
+        </main>
+      </div>
+    );
+  }
+  if (me.external) {
+    // مشروع خاص (مثل ديلي دوز): النداءات في تطبيقه، وهنا الدوام وزر الفتح
+    return (
+      <div className="hall">
+        <main className="page">
+          <PushAlways kinds={['team']} />
+          {me.duty && <DutyBar cafe={me.id} duty={me.duty} onChange={() => load(true)} />}
+          <ExternalHome name={me.name} logo={me.logo_url} color={me.brand_color} ext={me.external} />
+          <div className="row ext-out"><button className="btn btn-ghost" type="button" onClick={signOut}>خروج</button></div>
         </main>
       </div>
     );

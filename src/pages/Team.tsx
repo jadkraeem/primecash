@@ -18,6 +18,7 @@ import { PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
 import { TeamShifts } from './TeamShifts';
+import { syncExternal } from '../lib/external';
 
 interface Person {
   user_id: string; name: string; role: TeamRole | 'owner'; phone: string | null; email: string | null; job: string | null;
@@ -235,6 +236,7 @@ function PersonCard({ p, onEdit, onOverride, onChanged }: { p: Person; onEdit: (
     if (on && !await dialogs.confirm(`إيقاف ${p.name}؟ تُقفل أدواته فوراً ويخرج من أجهزته وتتوقف إشعاراته، وتبقى بياناته وسجله محفوظة. يمكنك إعادته متى شئت.`, { ok: 'إيقاف' })) return;
     setBusy(true);
     const { error } = await sb.rpc('team_suspend', { p_cafe: business.id, p_user: p.user_id, p_on: on });
+    if (!error && on && business.external) await syncExternal(business.external, p.user_id).catch((e: Error) => toast(`أُوقف هنا، لكن تعذّر إيقافه في المشروع: ${e.message}`, true));
     setBusy(false);
     if (error) toast(errText(error), true); else { toast(on ? `أُوقف ${p.name}` : `أُعيد ${p.name}`); onChanged(); }
   }
@@ -242,6 +244,7 @@ function PersonCard({ p, onEdit, onOverride, onChanged }: { p: Person; onEdit: (
     if (!await dialogs.confirm(`إزالة ${p.name} من الفريق؟ يخرج من أجهزته وتُحذف صلاحياته، ويبقى سجل حضوره في التقارير. للعودة يحتاج دعوة جديدة.`, { ok: 'إزالة' })) return;
     setBusy(true);
     const { error } = await sb.rpc('team_remove', { p_cafe: business.id, p_user: p.user_id });
+    if (!error && business.external) await syncExternal(business.external, p.user_id).catch((e: Error) => toast(`أُزيل هنا، لكن تعذّر إيقافه في المشروع: ${e.message}`, true));
     setBusy(false);
     if (error) toast(errText(error), true); else { toast(`أُزيل ${p.name} من الفريق`); onChanged(); }
   }

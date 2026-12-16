@@ -1,5 +1,6 @@
 // شكل بيانات الحساب كما تعيده الدالة my_cafes في القاعدة
 import type { Duty } from '../lib/team';
+import type { External } from '../lib/external';
 export type Role = 'owner' | 'manager' | 'cashier' | 'kitchen';
 
 export interface Business {
@@ -31,6 +32,8 @@ export interface Business {
   job?: string | null;
   /** حالة الدوام (لغير المالك) */
   duty?: Duty | null;
+  /** مشروع خاص من برايم فيو (مثل ديلي دوز): له تطبيقه، وهنا إدارة فريقه فقط */
+  external?: External | null;
 }
 
 export const ROLE_LABEL: Record<Role, string> = { owner: 'المالك', manager: 'مدير', cashier: 'كاشير', kitchen: 'مطبخ' };

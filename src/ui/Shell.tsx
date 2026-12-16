@@ -182,7 +182,7 @@ export default function Shell() {
           {staffPush.length > 0 && <PushAlways kinds={staffPush} />}
           {business.role === 'kitchen' && <ClaimAccount />}
           {settings?.notice && <div className="banner is-info" role="status"><Megaphone size={18} /> {settings.notice}</div>}
-          <SubBanner />
+          {!business.external && <SubBanner />}
           <PushOpen />
           <PushHint />
           {loc.pathname !== '/orders' && <OutboxSync key={business.id} cafeId={business.id} />}

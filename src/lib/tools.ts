@@ -87,4 +87,6 @@ export const TOOLS: Tool[] = [
 /** الأدوات المفتوحة لهذا الحساب ولدوره ولنوع نشاطه، وضمن ما اختارته الإدارة له (المساعدة والإعدادات دائماً) */
 export const toolsFor = (b: Business, p: BusinessProfile) =>
   TOOLS.filter((t) => (!t.module || b.modules?.[t.module]) && t.roles.includes(b.role) && (!t.dineIn || p.dineIn) && (!t.kinds || t.kinds.includes(p.kind))
-    && (!b.tools || t.id === 'help' || t.id === 'settings' || b.tools.includes(t.id)));
+    && (!b.tools || t.id === 'help' || t.id === 'settings' || b.tools.includes(t.id))
+    // مشروع خاص: أدواته في تطبيقه، وهنا الفريق والإعدادات والمساعدة فقط
+    && (!b.external || t.id === 'team' || t.id === 'settings' || t.id === 'help'));

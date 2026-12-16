@@ -1083,3 +1083,10 @@ html { scrollbar-gutter: stable; }
 .late-who { display: grid; gap: 2px; flex: 1 1 200px; min-width: 0; }
 .late-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .late-amount .input { width: 120px; }
+
+/* مشروع خاص (مثل ديلي دوز) داخل تطبيق الفريق */
+.ext-home { max-width: 480px; margin: 24px auto; padding: 28px 22px; display: grid; justify-items: center; gap: 12px; text-align: center; }
+.ext-home h2 { margin: 0; font-size: 22px; }
+.ext-home p { margin: 0; }
+.ext-mark { width: 72px; height: 72px; border-radius: 20px; font-size: 30px; }
+.ext-out { justify-content: center; }

@@ -3,12 +3,14 @@
 // =========================================================
 import { Link, Navigate } from 'react-router';
 import { useBusiness } from '../session/session';
+import { ExternalHome } from '../ui/ExternalHome';
 import { toolsFor } from '../lib/tools';
 import { StateBox } from '../ui/states';
 import Dashboard from './Dashboard';
 
 export default function Home() {
   const { business, profile } = useBusiness();
+  if (business.external) return <ExternalHome name={business.name} logo={business.logo_url} color={business.brand_color} ext={business.external} boss={business.role === 'owner' || business.role === 'manager'} />;
   const tools = toolsFor(business, profile);
   if (tools.some((t) => t.id === 'dashboard')) return <Dashboard />;
   // أداة واحدة (المطبخ مثلاً): تُفتح مباشرة
