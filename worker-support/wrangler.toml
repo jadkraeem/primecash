@@ -6,8 +6,14 @@ compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
+[ai]
+binding = "AI"
+
 [vars]
 ALLOWED_ORIGINS = "https://jadkraeem.github.io"
 SUPABASE_URL = "https://wsgpvqwapdpmpqsdjbks.supabase.co"
-AI_MODEL = "claude-opus-5-5"
+AI_MODEL = "claude-haiku-5-5"
+# يُستعمل فقط إذا لم يُضف مفتاح Claude بعد (مجاني من Cloudflare)
+FREE_MODEL = "@cf/deepseek-ai/deepseek-v4.1-flash-1214"
+FREE_FALLBACK = "@cf/openai/gpt-oss-120b"
 SUPPORT_WHATSAPP = "352681555332"
