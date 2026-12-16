@@ -392,7 +392,7 @@ export default function Orders() {
       )}
 
       {modal?.k === 'pay' && <PayDialog o={modal.o} onClose={() => setModal(null)} onPaid={paid} />}
-      {modal?.k === 'edit' && <EditDialog o={modal.o} onClose={() => setModal(null)} onDone={(d) => { setModal(null); if (typeof d === 'object') replace(d); reload(); if (view === 'history') loadHist(); loadPending(); }} />}
+      {modal?.k === 'edit' && <EditDialog o={modal.o} canPrice={!!board?.settings.can_price} onClose={() => setModal(null)} onDone={(d) => { setModal(null); if (typeof d === 'object') replace(d); reload(); if (view === 'history') loadHist(); loadPending(); }} />}
       {modal?.k === 'move' && <MoveDialog o={modal.o} settings={board.settings} onClose={() => setModal(null)} onDone={(msg, d) => { setModal(null); if (d) replace(d); reload(); toast(msg); }} />}
       {modal?.k === 'settings' && <SettingsDialog settings={board.settings} calls={calls.settings} onClose={() => setModal(null)}
         onSaved={(s, c) => { setModal(null); setBoard({ ...board, settings: s }); setCalls({ ...calls, settings: c }); }} />}

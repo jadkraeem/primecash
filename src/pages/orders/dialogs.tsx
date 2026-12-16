@@ -118,7 +118,9 @@ export interface Paid extends Order { got: number | null; change: number | null;
 const DISC_STEPS = [5, 10, 15, 20, 25, 50];
 export function PayDialog({ o, onClose, onPaid }: { o: Order; onClose: () => void; onPaid: (d: Paid) => void }) {
   const { business } = useBusiness();
-  const base = Number(o.total);
+  // خصم محفوظ من «تعديل الطلب»: يظهر جاهزاً، والمبلغ الأساسي قبل الخصم
+  const had = Number(o.discount_pct) > 0;
+  const base = Number(o.total) + (had ? Number(o.discount || 0) : 0);
   const [method, setMethod] = useState<'cash' | 'card' | 'transfer'>('cash');
   const [got, setGot] = useState('');
   const [print, setPrint] = useState(printAfter());
@@ -127,7 +129,7 @@ export function PayDialog({ o, onClose, onPaid }: { o: Order; onClose: () => voi
   // خصم بنسبة مع سبب. جائزة عجلة الحظ تملؤه وحدها
   const [wheelPct, setWheelPct] = useState<number | null>(o.wheel_pct ?? null);
   // جائزة العجلة لا تُطبَّق وحدها أبداً: الكاشير يطبّقها بنفسه إن أراد
-  const [disc, setDisc] = useState({ on: false, pct: '', reason: '' });
+  const [disc, setDisc] = useState(had ? { on: true, pct: String(Number(o.discount_pct)), reason: o.discount_reason || '' } : { on: false, pct: '', reason: '' });
   const pct = disc.on ? parseDecimal(disc.pct) : null;
   const pctOk = pct != null && !Number.isNaN(pct) && pct > 0 && pct <= 100;
   const cut = pctOk ? Math.round((base * pct!) / 100) : 0;
@@ -141,7 +143,9 @@ export function PayDialog({ o, onClose, onPaid }: { o: Order; onClose: () => voi
     }
     if (method === 'cash' && g !== null && g < total) { setErr('المبلغ المستلم أقل من المطلوب.'); return; }
     setBusy(true);
-    const { data, error } = await sb.rpc('order_pay', { p_cafe: business.id, p_id: o.id, p_method: method, p_pct: pctOk ? pct : null, p_reason: pctOk ? disc.reason.trim() : null });
+    // بلا نسبة = يبقى المحفوظ، 0 = إلغاء خصم كان محفوظاً
+    const sendPct = pctOk ? pct : had ? 0 : null;
+    const { data, error } = await sb.rpc('order_pay', { p_cafe: business.id, p_id: o.id, p_method: method, p_pct: sendPct, p_reason: pctOk ? disc.reason.trim() : null });
     setBusy(false);
     if (error) { setErr(errText(error)); return; }
     try { localStorage.setItem(PRINT_KEY, print ? '1' : '0'); } catch { /* تجاهل */ }
@@ -188,10 +192,17 @@ export function PayDialog({ o, onClose, onPaid }: { o: Order; onClose: () => voi
 interface MenuItem { id: number; name: string; price: number; offer_price: number | null; available: boolean; price_out?: number | null; offer_out?: number | null }
 // سعر الصنف حسب نوع الطلب (نفس منطق الخادم): السفري والكاونتر بسعرهما الخاص إن وُجد
 const kindPrice = (it: MenuItem, kind: string) => (kind !== 'table' && it.price_out != null ? (it.offer_out ?? it.price_out) : (it.offer_price ?? it.price));
-export function EditDialog({ o, onClose, onDone }: { o: Order; onClose: () => void; onDone: (d: Order | true) => void }) {
+export function EditDialog({ o, canPrice = false, onClose, onDone }: { o: Order; canPrice?: boolean; onClose: () => void; onDone: (d: Order | true) => void }) {
   const { business } = useBusiness();
   const toast = useToast();
-  const direct = isBoss(business.role) || orderDirect(o);
+  const origPct = Number(o.discount_pct) || 0;
+  const [disc, setDisc] = useState({ pct: origPct ? String(origPct) : '', reason: o.discount_reason || '' });
+  const dPct = disc.pct.trim() ? parseDecimal(disc.pct) : 0;
+  const dOk = dPct != null && !Number.isNaN(dPct) && dPct >= 0 && dPct <= 100;
+  const discChanged = dOk && (dPct !== origPct || (dPct > 0 && disc.reason.trim() !== (o.discount_reason || '')));
+  // الخصم الجديد للمالك والمدير، أو للكاشير المسموح له بالأسعار؛ وإلا يُرسل للموافقة
+  const discNeedsOk = discChanged && dPct! > 0 && !isBoss(business.role) && !canPrice;
+  const direct = (isBoss(business.role) || orderDirect(o)) && !discNeedsOk;
   const [lines, setLines] = useState(o.lines.map((l) => ({ ...l, note: l.note || '', orig: { qty: l.qty, note: l.note || '' } })));
   const [added, setAdded] = useState<Array<{ item: number; name: string; price: number; qty: number }>>([]);
   const [menu, setMenu] = useState<MenuItem[] | null>(null);
@@ -200,18 +211,25 @@ export function EditDialog({ o, onClose, onDone }: { o: Order; onClose: () => vo
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { sb.rpc('menu_admin', { p_cafe: business.id }).then(({ data, error }) => { if (error) setErr(errText(error)); else setMenu((data as { items: MenuItem[] }).items); }); }, [business.id]);
-  const total = lines.reduce((a, l) => a + l.price * l.qty, 0) + added.reduce((a, x) => a + x.price * x.qty, 0);
+  const gross = lines.reduce((a, l) => a + l.price * l.qty, 0) + added.reduce((a, x) => a + x.price * x.qty, 0);
+  const cut = dOk && dPct! > 0 ? Math.round((gross * dPct!) / 100) : 0;
+  const total = gross - cut;
   const tiles = (menu || []).filter((it) => it.available && (!q.trim() || it.name.toLowerCase().includes(q.trim().toLowerCase())));
   async function save() {
     setErr('');
-    const ops = { lines: [] as Array<Record<string, unknown>>, add: added.map((x) => ({ item: x.item, qty: x.qty, note: '' })) };
+    const ops: { lines: Array<Record<string, unknown>>; add: Array<Record<string, unknown>>; discount?: { pct: number; reason: string } } = { lines: [], add: added.map((x) => ({ item: x.item, qty: x.qty, note: '' })) };
+    if (!dOk) { setErr('نسبة الخصم من 0 إلى 100.'); return; }
+    if (discChanged) {
+      if (dPct! > 0 && disc.reason.trim().length < 3) { setErr('اكتب سبب الخصم (3 أحرف على الأقل).'); return; }
+      ops.discount = { pct: dPct!, reason: disc.reason.trim() };
+    }
     lines.forEach((l) => {
       const ch: Record<string, unknown> = {};
       if (l.qty !== l.orig.qty) ch.qty = l.qty;
       if (l.qty && l.note.trim() !== l.orig.note) ch.note = l.note.trim();
       if (Object.keys(ch).length) ops.lines.push({ id: l.id, ...ch });
     });
-    if (!ops.lines.length && !ops.add.length) { setErr('لم تغيّر شيئاً.'); return; }
+    if (!ops.lines.length && !ops.add.length && !ops.discount) { setErr('لم تغيّر شيئاً.'); return; }
     if (!lines.some((l) => l.qty) && !added.length) { setErr('لا يمكن أن يبقى الطلب فارغاً. لإلغائه استخدم «إلغاء».'); return; }
     if (!direct && why.trim().length < 3) { setErr('اكتب سبب التعديل (3 أحرف على الأقل).'); return; }
     setBusy(true);
@@ -269,6 +287,17 @@ export function EditDialog({ o, onClose, onDone }: { o: Order; onClose: () => vo
             }}><b>{it.name}</b><small className="money">{fmtPrice(kindPrice(it, o.kind))}</small></button>
           ))}</div>}
         </details>
+        <div className="pay-disc edit-disc">
+          <div className="row"><b><Percent size={14} aria-hidden /> خصم على الفاتورة</b><span className="spacer" />
+            {disc.pct.trim() !== '' && <button className="link-btn" type="button" onClick={() => setDisc({ pct: '', reason: '' })}><X size={14} /> إلغاء الخصم</button>}</div>
+          <div className="chips">{DISC_STEPS.map((p) => <button key={p} type="button" className={`chip num${dPct === p ? ' is-on' : ''}`} onClick={() => setDisc({ ...disc, pct: String(p) })}>{p}%</button>)}</div>
+          <div className="form-2">
+            <label className="field"><span>النسبة %</span><input className="input num" inputMode="decimal" dir="ltr" value={disc.pct} onChange={(e) => setDisc({ ...disc, pct: e.target.value })} placeholder="0" /></label>
+            <label className="field"><span>سبب الخصم</span><input className="input" maxLength={120} value={disc.reason} onChange={(e) => setDisc({ ...disc, reason: e.target.value })} placeholder="مثلاً: زبون دائم" /></label>
+          </div>
+          {cut > 0 && <p className="pay-net"><span>الخصم</span><span className="money">−{fmtPrice(cut)}</span></p>}
+          {discNeedsOk && <small className="muted">الخصم يحتاج إلى موافقة المالك أو المدير، فيُرسل التعديل إليهما.</small>}
+        </div>
         <div className="row edit-total"><span>الإجمالي</span><span className="money">{fmtPrice(o.total)} ← <b>{fmtPrice(total)}</b></span></div>
         <label className="field"><span>سبب التعديل{direct ? ' (اختياري)' : ''}</span><input className="input" maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="مثلاً: طلب الزبون إضافة" /></label>
         {err && <p className="form-error" role="alert">{err}</p>}
