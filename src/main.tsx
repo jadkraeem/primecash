@@ -84,7 +84,7 @@ function useWho(userId?: string) {
 if (STAFF_APP) {
   document.querySelector('link[rel="manifest"]')?.setAttribute('href', `${APP_BASE}manifest.webmanifest`);
   document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', `${BASE}icons/staff-apple-touch-icon.png`);
-  document.title = 'فريق العمل — برايم فيو';
+  document.title = 'برايم تيم — فريق العمل';
 }
 
 /** البوابة: تحميل ← دخول ← حساب ← الهيكل */

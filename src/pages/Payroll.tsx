@@ -16,7 +16,7 @@ import { Modal, useDialogs } from '../ui/dialog';
 import { Kpi, PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
-import { TeamPayroll } from '../ui/TeamPayroll';
+import { PayLates, TeamPayroll } from '../ui/TeamPayroll';
 
 type Period = 'daily' | 'weekly' | 'monthly';
 type PayKind = 'salary' | 'advance' | 'bonus' | 'deduction';
@@ -120,7 +120,7 @@ function EmpForm({ data, emp, jobs, onClose, onDone }: { data: Data; emp: Emp | 
 }
 
 // ---------- دفعة ----------
-function PayForm({ data, emp, isOwner, isNow, onClose, onDone }: { data: Data; emp: Emp; isOwner: boolean; isNow: boolean; onClose: () => void; onDone: (m: string) => void }) {
+function PayForm({ data, emp, isOwner, isNow, onClose, onDone, onReload }: { data: Data; emp: Emp; isOwner: boolean; isNow: boolean; onClose: () => void; onDone: (m: string) => void; onReload: () => void }) {
   const { business } = useBusiness();
   const kinds = (Object.keys(KINDS) as PayKind[]).filter((k) => isOwner || k === 'salary' || k === 'advance');
   const [kind, setKind] = useState<PayKind>(kinds[0]);
@@ -129,6 +129,8 @@ function PayForm({ data, emp, isOwner, isNow, onClose, onDone }: { data: Data; e
   const [drawer, setDrawer] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  // بعد قرار خصم تأخير يتغيّر الباقي: نحدّث مبلغ الراتب المقترح
+  useEffect(() => { if (kind === 'salary') setAmount(emp.left > 0 ? String(emp.left) : ''); }, [emp.left, kind]);
   const [ref] = useState(() => crypto.randomUUID());   // ضعف الاتصال: إعادة الإرسال لا تسجّل الدفعة مرتين
 
   async function submit(e: FormEvent) {
@@ -148,6 +150,7 @@ function PayForm({ data, emp, isOwner, isNow, onClose, onDone }: { data: Data; e
     <Modal title={`دفعة — ${emp.name}`} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
         <p className="muted">{PERIODS[emp.pay_period]} · {isNow ? NOW_LABEL[emp.pay_period] : monthName(data.month)} · المستحق <b className="money">{fmtPrice(emp.due)}</b> · الباقي <b className="money">{fmtPrice(emp.left)}</b></p>
+        {isOwner && kind === 'salary' && <PayLates empId={emp.id} month={data.month} today={data.today} onChanged={onReload} />}
         <div className="field"><span>النوع</span>
           <Seg label="نوع الدفعة" value={kind} options={kinds.map((k) => [k, KINDS[k]])} onChange={(k) => { setKind(k); setAmount(k === 'salary' && emp.left > 0 ? String(emp.left) : ''); }} /></div>
         <label className="field"><span>المبلغ (ل.س)</span><input className="input num" inputMode="numeric" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
@@ -315,7 +318,7 @@ export default function Payroll() {
       </section>
 
       {modal?.kind === 'emp' && <EmpForm data={data} emp={modal.emp} jobs={jobs} onClose={() => setModal(null)} onDone={done} />}
-      {modal?.kind === 'pay' && <PayForm data={data} emp={modal.emp} isOwner={isOwner} isNow={isNow} onClose={() => setModal(null)} onDone={done} />}
+      {modal?.kind === 'pay' && <PayForm data={data} emp={emps.find((x) => x.id === modal.emp.id) ?? modal.emp} isOwner={isOwner} isNow={isNow} onClose={() => setModal(null)} onDone={done} onReload={load} />}
       {modal?.kind === 'pin' && <PinForm emp={modal.emp} has={pins.get(modal.emp.id)} onClose={() => setModal(null)} onDone={load} />}
     </div>
   );

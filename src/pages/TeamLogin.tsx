@@ -78,7 +78,7 @@ export default function TeamLogin() {
   ) : undefined;
 
   return (
-    <AuthPage title={mode === 'join' ? 'تسجيل موظف جديد' : 'دخول الموظفين'}
+    <AuthPage title={mode === 'join' ? 'تسجيل موظف جديد' : 'برايم تيم · دخول الموظفين'}
       lead={mode === 'join' ? 'أدخل رمز الدعوة، ثم اسمك ورقم جوالك أو بريدك، واختر رمزاً سرياً تدخل به بعد ذلك.' : 'ادخل برقم جوالك أو بريدك ورمزك السري.'}
       logo={logo}>
       <Seg label="الدخول أو التسجيل" value={mode} onChange={(m) => { setMode(m); setErr(''); }} options={[['login', 'دخول'], ['join', 'لديّ رمز دعوة']]} />

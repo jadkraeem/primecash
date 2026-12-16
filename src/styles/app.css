@@ -1078,6 +1078,8 @@ html { scrollbar-gutter: stable; }
 .team-pay h3 svg { vertical-align: -3px; color: var(--brand); }
 .late-title { margin: 16px 0 8px; font-size: 15px; }
 .late-list { display: grid; gap: 8px; margin-block: 8px; }
+.pay-lates { display: grid; gap: 4px; }
+.pay-lates .banner { display: flex; gap: 8px; align-items: flex-start; margin: 0; }
 .late-row { padding: 12px 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .late-row.is-done { opacity: .8; }
 .late-who { display: grid; gap: 2px; flex: 1 1 200px; min-width: 0; }
