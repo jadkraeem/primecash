@@ -20,11 +20,14 @@ function Rich({ text }: { text: string }): ReactNode {
 }
 async function token() { const { data: { session } } = await sb.auth.getSession(); return session?.access_token || ''; }
 async function call(path: string, body: unknown, keepalive = false) {
-  const res = await fetch(`${SUPPORT_URL}${path}`, {
-    method: 'POST', keepalive,
-    headers: { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${SUPPORT_URL}${path}`, {
+      method: 'POST', keepalive,
+      headers: { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch { throw new Error('تعذّر الاتصال بخدمة العملاء. تأكد من الإنترنت ثم حدّث الصفحة.'); }
   const out = await res.json().catch(() => null);
   if (!res.ok) throw new Error(out?.error || 'تعذّر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.');
   return out;
