@@ -22,8 +22,10 @@ import { Spinner, StateBox } from '../ui/states';
 import { useTheme } from '../ui/theme';
 import { useToast } from '../ui/toast';
 import { SoundBtn, Timer } from './orders/Orders';
+import { DutyBar, OffDuty } from '../ui/Duty';
+import type { Duty } from '../lib/team';
 
-interface Me { id: string; slug: string; name: string; logo_url: string | null; brand_color: string; member_name: string; kind: 'waiter' | 'charcoal' | 'hall' }
+interface Me { id: string; slug: string; name: string; logo_url: string | null; brand_color: string; member_name: string; kind: 'waiter' | 'charcoal' | 'hall'; duty?: Duty | null }
 const JOB: Record<Me['kind'], string> = { waiter: 'كرسون', charcoal: 'أراكيل', hall: 'كرسون وأراكيل' };
 const ICON: Record<Call['kind'], LucideIcon> = { waiter: Hand, charcoal: Flame, bill: ReceiptText };
 
@@ -33,14 +35,15 @@ export default function Hall() {
   const [me, setMe] = useState<Me | null>(null);
   const [err, setErr] = useState('');
   const toPin = useCallback(() => {
+    // من دخل برمز المشروع القديم يعود إليه، وغيره إلى دخول الفريق
     const s = savedSlug();
-    nav(`/pin${s ? `?c=${encodeURIComponent(s)}` : ''}`, { replace: true });
+    nav(s ? `/pin?c=${encodeURIComponent(s)}` : '/', { replace: true });
   }, [nav]);
 
-  const load = useCallback(async () => {
-    setErr('');
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setErr('');
     const { data, error } = await sb.rpc('hall_me');
-    if (error) { setErr(errText(error)); return; }
+    if (error) { if (!quiet) setErr(errText(error)); return; }
     if (data) { setMe(data as Me); return; }
     nav('/', { replace: true });   // حساب آخر (مالك أو كاشير): إلى برنامجه
   }, [nav]);
@@ -49,9 +52,27 @@ export default function Hall() {
     else if (status !== 'loading' && !me) load();
   }, [status, me, load, toPin]);
 
-  if (err) return <div className="boot"><StateBox title="تعذّر فتح شاشة الصالة"><p>{err}</p><button className="btn" type="button" onClick={load}>إعادة المحاولة</button></StateBox></div>;
+  // الدوام يتغير مع الوقت: تحديث هادئ كل دقيقة
+  const hasMe = !!me;
+  useEffect(() => {
+    if (!hasMe) return;
+    const t = setInterval(() => { if (document.visibilityState === 'visible') void load(true); }, 60000);
+    return () => clearInterval(t);
+  }, [hasMe, load]);
+
+  if (err) return <div className="boot"><StateBox title="تعذّر فتح شاشة الصالة"><p>{err}</p><button className="btn" type="button" onClick={() => load()}>إعادة المحاولة</button></StateBox></div>;
   if (!me || status === 'signed-out') return <div className="boot"><Spinner /></div>;
-  return <HallBoard me={me} onOut={signOut} />;
+  if (me.duty && !me.duty.on) {
+    return (
+      <div className="hall">
+        <main className="page">
+          <PushAlways kinds={['call', 'team']} />
+          <OffDuty cafe={me.id} name={me.member_name} duty={me.duty} onChange={() => load(true)} onOut={signOut} />
+        </main>
+      </div>
+    );
+  }
+  return <HallBoard me={me} onOut={signOut} onLost={() => load(true)} />;
 }
 
 /** الشاشة تبقى مضاءة ما دامت مفتوحة (إن سمح الجهاز) */
@@ -70,7 +91,7 @@ function useKeepAwake() {
 
 const place = (c: Call) => `طاولة ${c.table_label || fmtNum(c.table)}`;
 
-function HallBoard({ me, onOut }: { me: Me; onOut: () => void }) {
+function HallBoard({ me, onOut, onLost }: { me: Me; onOut: () => void; onLost: () => void }) {
   const toast = useToast();
   const { theme, toggle } = useTheme();
   const [conn, setConn] = useState<Conn>('');
@@ -81,7 +102,7 @@ function HallBoard({ me, onOut }: { me: Me; onOut: () => void }) {
   // ثيمة المشروع الذي أعطى الرمز
   useEffect(() => { applyBrand(me.brand_color); return () => applyBrand(null); }, [me.brand_color]);
   useNow(15000);   // لون التأخير
-  const out = useRef(onOut); out.current = onOut;
+  const lost = useRef(onLost); lost.current = onLost;
   const { calls, setCalls, reloadCalls, callsReady } = useCalls(me.id, true, (d, ids) => {
     setFresh((s) => new Set([...s, ...ids]));
     setTimeout(() => setFresh((s) => { const n = new Set(s); ids.forEach((i) => n.delete(i)); return n; }), 6000);
@@ -89,8 +110,8 @@ function HallBoard({ me, onOut }: { me: Me; onOut: () => void }) {
     toast(ids.length > 1 ? `${fmtNum(ids.length)} نداءات جديدة` : `${place(c)}: ${CALL[c.kind].label}`);
     navigator.vibrate?.([200, 100, 200]);
   }, (e) => {
-    // أُلغي الرمز أو أوقف الموظف: نعود إلى صفحة الرمز
-    if (/صلاحية/.test((e as { message?: string })?.message || '')) out.current();
+    // انتهى الدوام أو أُوقف الموظف: نعيد قراءة حالته (شاشة القفل، أو الخروج إن أُزيل)
+    if (/صلاحية/.test((e as { message?: string })?.message || '')) lost.current();
   });
 
   useEffect(() => {
@@ -128,7 +149,8 @@ function HallBoard({ me, onOut }: { me: Me; onOut: () => void }) {
         <button className="icon-btn" type="button" onClick={onOut} aria-label="خروج"><LogOut size={18} /></button>
       </header>
       <main className="page">
-        <PushAlways kinds={['call']} />
+        <PushAlways kinds={['call', 'team']} />
+        {me.duty && <DutyBar cafe={me.id} duty={me.duty} onChange={() => lost.current()} />}
         <ClaimAccount />
         <div className="page-head">
           <div><h2>نداءات الطاولات</h2><p className="muted"><ConnDot conn={conn} /> {me.member_name} · {JOB[me.kind]}</p></div>

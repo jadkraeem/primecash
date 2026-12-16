@@ -1,4 +1,5 @@
 // شكل بيانات الحساب كما تعيده الدالة my_cafes في القاعدة
+import type { Duty } from '../lib/team';
 export type Role = 'owner' | 'manager' | 'cashier' | 'kitchen';
 
 export interface Business {
@@ -24,6 +25,12 @@ export interface Business {
   suspended?: boolean;
   /** نوع النشاط (يُضاف في القاعدة لاحقاً؛ غيابه = مقهى) */
   kind?: string | null;
+  /** أدوات اختارتها الإدارة لهذا الموظف (null = كل أدوات دوره) */
+  tools?: string[] | null;
+  /** وصف عمله كما كتبته الإدارة */
+  job?: string | null;
+  /** حالة الدوام (لغير المالك) */
+  duty?: Duty | null;
 }
 
 export const ROLE_LABEL: Record<Role, string> = { owner: 'المالك', manager: 'مدير', cashier: 'كاشير', kitchen: 'مطبخ' };

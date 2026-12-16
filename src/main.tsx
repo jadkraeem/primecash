@@ -32,8 +32,8 @@ const Fx = lz(() => import('./pages/Fx'));
 const Ledger = lz(() => import('./pages/Ledger'));
 const School = lz(() => import('./pages/School'));
 const Preorders = lz(() => import('./pages/Preorders'));
-const Staff = lz(() => import('./pages/Staff'));
-const StaffCodes = lz(() => import('./pages/StaffCodes'));
+const Team = lz(() => import('./pages/Team'));
+const TeamLogin = lz(() => import('./pages/TeamLogin'));
 const Calls = lz(() => import('./pages/Calls'));
 const Tables = lz(() => import('./pages/Tables'));
 const Catalog = lz(() => import('./pages/Catalog'));
@@ -84,26 +84,12 @@ function useWho(userId?: string) {
 if (STAFF_APP) {
   document.querySelector('link[rel="manifest"]')?.setAttribute('href', `${APP_BASE}manifest.webmanifest`);
   document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', `${BASE}icons/staff-apple-touch-icon.png`);
-  document.title = 'موظفو برايم كاش';
-}
-
-/** تطبيق الموظفين للصالة والمطبخ فقط: المالك والمدير والكاشير يستعملون برايم كاش */
-function StaffOnly() {
-  const { signOut } = useSession();
-  return (
-    <div className="boot"><Logo size="lg" />
-      <StateBox title="هذا التطبيق لعمّال الصالة والمطبخ">
-        <p>حسابك حساب مالك أو مدير أو كاشير، ومكانه تطبيق برايم كاش. إن كنت تعمل كرسوناً أيضاً، اطلب من صاحب العمل رمز موظف وادخل به هنا.</p>
-        <div className="row"><a className="btn btn-primary" href={BASE}>فتح برايم كاش</a><button className="btn btn-ghost" type="button" onClick={signOut}>الدخول برمز موظف</button></div>
-      </StateBox>
-      <Credit />
-    </div>
-  );
+  document.title = 'فريق العمل — برايم فيو';
 }
 
 /** البوابة: تحميل ← دخول ← حساب ← الهيكل */
 function Gate() {
-  const { status, error, reload, signOut, session, businesses } = useSession();
+  const { status, error, reload, signOut, session } = useSession();
   const who = useWho(status === 'no-business' ? session?.user.id : undefined);
   // حسابات إدارة PrimeView لا تدخل برايم كاش ولا نكشف نوع الحساب: خروج صامت ورسالة الخطأ العامة نفسها
   useEffect(() => {
@@ -112,7 +98,7 @@ function Gate() {
     void signOut();
   }, [status, who, signOut]);
   if (status === 'loading') return <div className="boot"><Logo size="lg" /><Spinner /></div>;
-  if (status === 'signed-out') return STAFF_APP ? <Suspense fallback={<div className="boot"><Spinner /></div>}><Pin /></Suspense> : <Login />;
+  if (status === 'signed-out') return STAFF_APP ? <Suspense fallback={<div className="boot"><Spinner /></div>}><TeamLogin /></Suspense> : <Login />;
   if (status === 'error') {
     return (
       <div className="boot"><Logo size="lg" />
@@ -126,21 +112,25 @@ function Gate() {
       <div className="boot"><Logo size="lg" />
         {who === 'wait' || who === 'admin' ? <Spinner /> : (
           <StateBox title="لا يوجد نشاط مرتبط بحسابك بعد">
-            <p>أدخل رمز التفعيل الذي وصلك، أو رمز الموظف الذي أعطاك إياه صاحب العمل.</p>
-            <div className="row"><Link className="btn btn-primary" to="/activate">لديّ رمز</Link><button className="btn btn-ghost" type="button" onClick={signOut}>خروج</button></div>
+            {STAFF_APP
+              ? <p>ربما أُوقف حسابك أو أُزيل من الفريق، أو لم تنضم بعد. اطلب من الإدارة رمز دعوة جديداً.</p>
+              : <p>أدخل رمز التفعيل الذي وصلك، أو رمز الموظف الذي أعطاك إياه صاحب العمل.</p>}
+            <div className="row">
+              <Link className="btn btn-primary" to={STAFF_APP ? '/join' : '/activate'}>{STAFF_APP ? 'الانضمام برمز دعوة' : 'لديّ رمز'}</Link>
+              <button className="btn btn-ghost" type="button" onClick={signOut}>خروج</button>
+            </div>
           </StateBox>
         )}
         <Credit />
       </div>
     );
   }
-  if (STAFF_APP && !businesses.some((b) => b.role === 'kitchen')) return <StaffOnly />;
   return <Shell />;
 }
 
 const router = createBrowserRouter([
   // شاشات خارج الهيكل: الطلب، التفعيل، كلمة المرور، والدخول برمز مع شاشة الصالة
-  ...([['signup', Signup], ['trial', Trial], ['activate', Activate], ['forgot', Forgot], ['reset', Reset], ['pin', Pin], ['hall', Hall], ['login', Login]] as const).map(([path, Page]) => (
+  ...([['signup', Signup], ['trial', Trial], ['activate', Activate], ['forgot', Forgot], ['reset', Reset], ['pin', Pin], ['hall', Hall], ['login', Login], ['join', TeamLogin]] as const).map(([path, Page]) => (
     { path: `/${path}`, element: <Suspense fallback={<div className="boot"><Spinner /></div>}><Page /></Suspense>, errorElement: <RouteError /> }
   )),
   {
@@ -161,8 +151,10 @@ const router = createBrowserRouter([
       { path: 'approvals', element: <ToolGate id="approvals"><Approvals /></ToolGate> },
       { path: 'audit', element: <ToolGate id="audit"><Audit /></ToolGate> },
       { path: 'preorders', element: <ToolGate id="preorders"><Preorders /></ToolGate> },
-      { path: 'staff', element: <ToolGate id="staff"><Staff /></ToolGate> },
-      { path: 'codes', element: <ToolGate id="codes"><StaffCodes /></ToolGate> },
+      { path: 'team', element: <ToolGate id="team"><Team /></ToolGate> },
+      // الصفحتان القديمتان صارتا ضمن «الفريق والدوام»
+      { path: 'staff', element: <Navigate to="/team" replace /> },
+      { path: 'codes', element: <Navigate to="/team" replace /> },
       { path: 'calls', element: <ToolGate id="calls"><Calls /></ToolGate> },
       { path: 'tables', element: <ToolGate id="tables"><Tables /></ToolGate> },
       { path: 'catalog', element: <ToolGate id="catalog"><Catalog /></ToolGate> },

@@ -6,7 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard, ReceiptText, ChefHat, Wallet, ChartColumn, Trophy, BriefcaseBusiness, Package, BookOpen,
   BadgePercent, DollarSign, Printer, History, BellRing, ScanEye, Users, Store, Ticket, Wifi, Nfc, DatabaseBackup,
-  HandCoins, CalendarClock, Clock, Truck, GraduationCap, Settings, CircleHelp, Headset, KeyRound, Hand, Scale, QrCode,
+  HandCoins, CalendarClock, Clock, Truck, GraduationCap, Settings, CircleHelp, Headset, Hand, Scale, QrCode,
 } from 'lucide-react';
 import { identityOf } from '../business/identity';
 import type { BusinessKind, BusinessProfile } from '../business/profiles';
@@ -69,8 +69,7 @@ export const TOOLS: Tool[] = [
   { id: 'school', group: 'money', icon: GraduationCap, label: () => 'الطلاب والأقساط', module: 'school', roles: STAFF, kinds: ['school'], path: '/school' },
 
   // ---------- الفريق ----------
-  { id: 'staff', group: 'team', icon: Users, label: () => 'الموظفون', module: null, roles: ['owner'], path: '/staff' },
-  { id: 'codes', group: 'team', icon: KeyRound, label: () => 'رموز الموظفين', module: 'orders', roles: ['owner'], dineIn: true, path: '/codes' },
+  { id: 'team', group: 'team', icon: Users, label: () => 'الفريق والدوام', module: null, roles: BOSS, path: '/team' },
   { id: 'audit', group: 'team', icon: ScanEye, label: () => 'سجل التتبع', module: null, roles: BOSS, path: '/audit' },
   { id: 'branches', group: 'team', icon: Store, label: () => 'الفروع', module: 'branch', roles: ['owner'], path: '/branches' },
 
@@ -85,6 +84,7 @@ export const TOOLS: Tool[] = [
   { id: 'support', group: 'admin', icon: Headset, label: () => 'خدمة العملاء', module: null, roles: BOSS, path: '/support' },
 ];
 
-/** الأدوات المفتوحة لهذا الحساب ولدوره ولنوع نشاطه */
+/** الأدوات المفتوحة لهذا الحساب ولدوره ولنوع نشاطه، وضمن ما اختارته الإدارة له (المساعدة والإعدادات دائماً) */
 export const toolsFor = (b: Business, p: BusinessProfile) =>
-  TOOLS.filter((t) => (!t.module || b.modules?.[t.module]) && t.roles.includes(b.role) && (!t.dineIn || p.dineIn) && (!t.kinds || t.kinds.includes(p.kind)));
+  TOOLS.filter((t) => (!t.module || b.modules?.[t.module]) && t.roles.includes(b.role) && (!t.dineIn || p.dineIn) && (!t.kinds || t.kinds.includes(p.kind))
+    && (!b.tools || t.id === 'help' || t.id === 'settings' || b.tools.includes(t.id)));

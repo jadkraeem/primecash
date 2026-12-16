@@ -48,7 +48,7 @@ const SHORTCUTS: Array<{ id: string; hint: string | ((p: BusinessProfile) => str
   { id: 'wifi', hint: 'قفل الطلب على شبكة المحل' },
   { id: 'loyalty', hint: 'إعدادات بطاقة الأختام' },
   { id: 'fx', hint: 'سعر الدولار للأصناف' },
-  { id: 'staff', hint: 'حسابات الموظفين وصلاحياتهم' },
+  { id: 'team', hint: 'الموظفون وصلاحياتهم ودوامهم' },
   { id: 'branches', hint: 'إضافة فرع وإدارته' },
   { id: 'nfc', hint: 'روابط الملصقات لكل طاولة' },
   { id: 'backup', hint: 'نسخة يدوية أو تلقائية لكل البيانات' },
@@ -305,6 +305,7 @@ function Notifications() {
   if (b.modules?.orders) options.push(['order', 'الطلبات الجديدة', 'كل طلب يرسله الزبون من صفحته']);
   if (tableBiz(b, profile.dineIn) && b.role !== 'kitchen') options.push(['call', 'نداءات الطاولات', 'الكرسون، والحساب، والفحم']);
   if (b.role !== 'kitchen') options.push(['approval', 'الموافقات', boss ? 'عندما يطلب الكاشير إلغاءً أو تعديلاً' : 'قرار المدير على طلباتك']);
+  if (boss) options.push(['team', 'الفريق', 'تأخر موظف عن دوامه، وحضور المتأخرين']);
   if (boss && b.modules?.accounting) options.push(['report', 'التقرير اليومي', 'المبيعات والصافي وفرق الصندوق، في الموعد الذي تختاره']);
   if (!options.length) return null;
   return (

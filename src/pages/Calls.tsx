@@ -93,7 +93,7 @@ export default function Calls() {
         ) : <p className="muted">لا توجد نداءات مفتوحة.</p>}
       </section>
       {business.role === 'owner' && (
-        <p className="muted small"><KeyRound size={13} aria-hidden="true" /> لتصل النداءات إلى جوال الكرسون أو عامل الأراكيل، أعطه رمزاً من <Link to="/codes">«رموز الموظفين»</Link>.</p>
+        <p className="muted small"><KeyRound size={13} aria-hidden="true" /> لتصل النداءات إلى جوال الكرسون أو عامل الأراكيل، أعطه رمزاً من <Link to="/team">«الفريق والدوام»</Link>.</p>
       )}
     </div>
   );

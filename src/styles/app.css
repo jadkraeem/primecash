@@ -1001,3 +1001,55 @@ html { scrollbar-gutter: stable; }
 .wheel-set h3 { margin: 0; }
 .wheel-w input[type=range] { width: 100%; accent-color: var(--brand); }
 .order-disc { font-size: 12px; font-weight: 500; }
+
+/* =========================================================
+   الفريق والدوام (تطبيق العمال الموحّد)
+   ========================================================= */
+.duty-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 14px; border-radius: var(--r); background: var(--card); border: 1px solid var(--line); color: var(--muted); }
+.duty-bar.is-in { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+.duty-bar > svg { flex-shrink: 0; }
+.duty-text { flex: 1; min-width: 150px; display: grid; gap: 2px; color: var(--text); }
+.duty-text b { font-size: 14px; }
+.duty-text small { font-size: 12.5px; }
+.off-duty { max-width: 480px; margin: 24px auto; padding: 28px 22px; display: grid; justify-items: center; gap: 10px; text-align: center; }
+.off-duty h2 { margin: 0; font-size: 20px; }
+.off-duty p { margin: 0; }
+.off-duty .row { justify-content: center; margin-top: 8px; }
+.off-duty-icon { width: 60px; height: 60px; display: grid; place-items: center; border-radius: 50%; background: var(--warn-soft); color: var(--warn); }
+
+.team-card.is-off { opacity: .7; }
+.team-state { display: flex; flex-wrap: wrap; gap: 6px; }
+.team-state .badge svg { vertical-align: -2px; }
+.team-card p svg { vertical-align: -2px; }
+.btn-ghost.is-danger { color: var(--bad); }
+.btn-ghost.is-danger:hover { border-color: var(--bad); }
+.team-filter { align-items: center; margin-bottom: 14px; }
+.team-filter .input-icon { flex: 1 1 240px; }
+.team-range { align-items: flex-end; margin-bottom: 14px; }
+.team-range .field { flex: 1 1 140px; }
+.input-icon { position: relative; display: block; }
+.input-icon > svg { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.input-icon > .input { padding-inline-start: 38px; width: 100%; }
+
+.tool-pick, .team-sched { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 10px; }
+.tool-pick legend, .team-sched legend { font-size: 14px; font-weight: 600; margin-bottom: 8px; padding: 0; }
+.tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 8px; }
+.tool-chip { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--card-2); font-size: 13.5px; cursor: pointer; transition: border-color .2s var(--ease), background .2s var(--ease); }
+.tool-chip input { width: 18px; height: 18px; accent-color: var(--brand); flex-shrink: 0; }
+.tool-chip svg { color: var(--muted); flex-shrink: 0; }
+.tool-chip.is-on { border-color: var(--brand); background: var(--brand-soft); }
+.tool-chip.is-on svg { color: var(--brand); }
+.tool-chip span { min-width: 0; }
+.sched-fill { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--r-sm); background: var(--bg-2); }
+.sched-fill .input, .team-sched .sched-day .input { width: 118px; min-height: 40px; }
+.team-sched .sched-days { margin-block: 0; }
+.team-sched .sched-day { justify-content: flex-start; min-height: 52px; }
+.team-sched .sched-day .check { min-width: 92px; }
+.team-sched .sched-day.is-on { border-color: var(--brand); background: var(--brand-soft); }
+@media (max-width: 420px) {
+  .sched-fill .input, .team-sched .sched-day .input { width: calc(50% - 16px); min-width: 0; }
+  .team-sched .sched-day .check { width: 100%; }
+}
+
+.team-code { font-family: var(--head); font-size: 22px; letter-spacing: 4px; text-align: center; text-transform: uppercase; }
+.team-pin { font-size: 22px; letter-spacing: 8px; text-align: center; }

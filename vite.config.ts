@@ -17,7 +17,7 @@ export default defineConfig({
         const html = readFileSync(resolve('dist/index.html'), 'utf8')
           .replace('/primecash/manifest.webmanifest', '/primecash/staff/manifest.webmanifest')
           .replace('/primecash/icons/apple-touch-icon.png', '/primecash/icons/staff-apple-touch-icon.png')
-          .replace(/<title>[^<]*<\/title>/, '<title>موظفو برايم كاش</title>')
+          .replace(/<title>[^<]*<\/title>/, '<title>فريق العمل — برايم فيو</title>')
         mkdirSync(resolve('dist/staff'), { recursive: true })
         writeFileSync(resolve('dist/staff/index.html'), html)
       },

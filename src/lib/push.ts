@@ -6,7 +6,7 @@
 import { APP_BASE, BASE, PUSH_PUBLIC_KEY, STAFF_APP, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config';
 import { errText, sb } from './supabase';
 
-export type PushKind = 'order' | 'call' | 'approval' | 'report';
+export type PushKind = 'order' | 'call' | 'approval' | 'report' | 'team';
 // { uid, kinds }: ما اختاره هذا المستخدم على هذا الجهاز. لكل تطبيق اشتراكه (برايم كاش وتطبيق الموظفين)
 const KEY = STAFF_APP ? 'pc-push-staff' : 'pc-push';
 

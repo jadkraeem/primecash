@@ -21,6 +21,7 @@ import { useToast } from './toast';
 import { Spinner } from './states';
 import { useOutbox } from '../lib/offline';
 import { PushHint } from './PushHint';
+import { DutyBar, OffDuty } from './Duty';
 
 const mediaUrl = (path: string) => `${SUPABASE_URL}/storage/v1/object/public/cafe-media/${path.split('/').map(encodeURIComponent).join('/')}`;
 // شريط التنقل السفلي (الجوال واللوحي): أهم ثلاث أدوات للدور، بالرموز فقط، وزر رابع يفتح القائمة كاملة
@@ -81,13 +82,23 @@ function PushOpen() {
 }
 
 export default function Shell() {
-  const { signOut } = useSession();
+  const { signOut, refresh } = useSession();
   const { business, profile } = useBusiness();
+  // الدوام: لغير المالك فقط؛ خارج الدوام المقفل تظهر شاشة القفل بدل الأدوات
+  const duty = business.role !== 'owner' ? business.duty : null;
+  const locked = !!duty && !duty.on;
+  // بداية الدوام ونهايته والسماح المؤقت تتغير مع الوقت: تحديث هادئ كل دقيقة
+  const hasDuty = !!duty;
+  useEffect(() => {
+    if (!hasDuty) return;
+    const t = setInterval(() => { if (document.visibilityState === 'visible') void refresh(); }, 60000);
+    return () => clearInterval(t);
+  }, [hasDuty, refresh]);
   // اللوحة بلون هوية النشاط المختار في الإعدادات، وتعود للون الأصلي عند الخروج
   // الكاشير والمطبخ: الإشعارات دائمة (تصل والتطبيق مغلق) ولا زر إيقاف لهم
   const staffPush: PushKind[] = business.role === 'cashier'
-    ? [...(business.modules?.orders ? ['order' as const] : []), ...(business.modules?.orders && profile.dineIn ? ['call' as const] : []), 'approval' as const]
-    : business.role === 'kitchen' && business.modules?.orders ? ['order'] : [];
+    ? [...(business.modules?.orders ? ['order' as const] : []), ...(business.modules?.orders && profile.dineIn ? ['call' as const] : []), 'approval' as const, 'team' as const]
+    : business.role === 'kitchen' ? [...(business.modules?.orders ? ['order' as const] : []), 'team' as const] : [];
   useEffect(() => { applyBrand(business.brand_color); return () => applyBrand(null); }, [business.brand_color]);
   const { theme, toggle } = useTheme();
   const [open, setOpen] = useState(false);
@@ -176,9 +187,12 @@ export default function Shell() {
           <PushHint />
           {loc.pathname !== '/orders' && <OutboxSync key={business.id} cafeId={business.id} />}
           {/* المفتاح = الفرع والمسار: تبديل الفرع يبدأ الصفحة من جديد فلا تبقى بيانات الفرع السابق */}
-          <div key={`${business.id}:${loc.pathname}`} className="page-in">
-            <Suspense fallback={<Spinner />}><Outlet /></Suspense>
-          </div>
+          {duty && !locked && <DutyBar cafe={business.id} duty={duty} onChange={refresh} />}
+          {locked && duty ? <OffDuty cafe={business.id} name={business.member_name || ''} duty={duty} onChange={refresh} onOut={signOut} /> : (
+            <div key={`${business.id}:${loc.pathname}`} className="page-in">
+              <Suspense fallback={<Spinner />}><Outlet /></Suspense>
+            </div>
+          )}
         </main>
       </div>
       {dock.length > 0 && (

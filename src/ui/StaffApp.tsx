@@ -107,7 +107,7 @@ export function ClaimAccount() {
   const [pass2, setPass2] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { sb.auth.getUser().then(({ data }) => setShow(!!data.user?.email?.endsWith(PIN_DOMAIN))); }, []);
+  useEffect(() => { sb.auth.getUser().then(({ data }) => setShow(!!data.user?.email?.endsWith(PIN_DOMAIN) && !data.user.email.startsWith('team-'))); }, []);
   if (!show) return null;
   async function submit(e: FormEvent) {
     e.preventDefault();
