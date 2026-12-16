@@ -3,7 +3,7 @@
 // مع أسعارها، وللمقهى والمطعم باقات جاهزة يمكن الإضافة فوقها. ثم يرسل الطلب، والسعر يُعاد حسابه في القاعدة.
 // بعد تواصل فريق PrimeView وتفعيل الطلب يصله رمز تفعيل، والنوع يُضبط تلقائياً.
 // =========================================================
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { PRIMEVIEW_SITE, SUPPORT_WHATSAPP } from '../lib/config';
 import { ArrowRight, Check, Coffee, Flower2, GraduationCap, Lock, Moon, Send, ShoppingBag, Sun, UtensilsCrossed, Warehouse, type LucideIcon, Pill, BookOpen, MessageCircle, Sparkles } from 'lucide-react';
@@ -54,6 +54,16 @@ export default function Signup() {
   const periods = settings?.periods || [];
   const period = periods.find((p) => p.months === months) || periods[0];
   const periodTotal = period ? Math.round(total.monthly * period.months * (1 - period.off / 100)) : total.monthly;
+
+  // رابط بنوع النشاط (‎/signup?kind=pharmacy من خدمة العملاء) يفتح أسعار ذلك النوع مباشرة
+  const fromUrl = useRef(new URLSearchParams(window.location.search).get('kind'));
+  useEffect(() => {
+    const k = fromUrl.current as BusinessKind | null;
+    if (!settings || !k || !(k in PROFILES) || !settings.kinds[k]) return;
+    fromUrl.current = null;
+    setKind(k); setPlan(null);
+    setSel(Object.fromEntries(settings.addons.filter((a) => a.locked && a.kinds.includes(k)).map((a) => [a.id, 1])));
+  }, [settings]);
 
   function pick(k: BusinessKind) {
     setKind(k); setErr(''); choose(null, k);

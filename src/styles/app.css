@@ -787,6 +787,7 @@ html { scrollbar-gutter: stable; }
 .msg { max-width: min(86%, 620px); padding: 10px 14px; border-radius: var(--r-sm); background: var(--bg-2); white-space: pre-wrap; overflow-wrap: anywhere; align-self: flex-start; }
 .msg.is-me { align-self: flex-end; background: var(--brand-soft); }
 .msg.is-bad { background: var(--bad-soft); color: var(--bad); }
+.chat-link { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; direction: ltr; unicode-bidi: isolate; }
 .chat-form { display: flex; gap: 8px; align-items: end; }
 .chat-form .textarea { flex: 1; min-width: 0; }
 .chat-foot { display: flex; justify-content: space-between; gap: 10px; min-height: 20px; }

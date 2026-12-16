@@ -14,9 +14,18 @@ import { PageHead } from '../ui/kit';
 interface Msg { role: 'user' | 'assistant'; text: string; err?: boolean }
 const IDLE_MS = 15 * 60 * 1000;
 
-/** **غامق** فقط، والباقي نص عادي */
+// روابط موثوقة فقط تصبح قابلة للضغط (موقع برايم فيو وبرايم كاش وواتساب وحسابات الشركة)
+const SAFE_LINK = /^https:\/\/(jadkraeem\.github\.io\/(primecash|primeview)\/|wa\.me\/|(www\.)?instagram\.com\/primeview_sy|(www\.)?facebook\.com\/share\/)/;
+function Links({ text }: { text: string }): ReactNode {
+  return text.split(/(https:\/\/[^\s)،»]+)/g).map((s, i) => {
+    const url = s.replace(/[.,،:;!?]+$/, '');
+    if (i % 2 && SAFE_LINK.test(url)) return <Fragment key={i}><a className="chat-link" href={url} target="_blank" rel="noopener noreferrer">{url}</a>{s.slice(url.length)}</Fragment>;
+    return <Fragment key={i}>{s}</Fragment>;
+  });
+}
+/** **غامق** وروابط موثوقة فقط، والباقي نص عادي */
 function Rich({ text }: { text: string }): ReactNode {
-  return text.split(/\*\*(.+?)\*\*/g).map((s, i) => <Fragment key={i}>{i % 2 ? <b>{s}</b> : s}</Fragment>);
+  return text.split(/\*\*(.+?)\*\*/g).map((s, i) => <Fragment key={i}>{i % 2 ? <b>{s}</b> : <Links text={s} />}</Fragment>);
 }
 async function token() { const { data: { session } } = await sb.auth.getSession(); return session?.access_token || ''; }
 async function call(path: string, body: unknown, keepalive = false) {
