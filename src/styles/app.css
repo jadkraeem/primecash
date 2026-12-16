@@ -1053,3 +1053,33 @@ html { scrollbar-gutter: stable; }
 
 .team-code { font-family: var(--head); font-size: 22px; letter-spacing: 4px; text-align: center; text-transform: uppercase; }
 .team-pin { font-size: 22px; letter-spacing: 8px; text-align: center; }
+
+/* الورديات */
+.shifts-head { align-items: center; margin-block: 14px 10px; }
+.shift-cover { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.shift-people { display: grid; gap: 12px; }
+.shift-card { padding: 14px 16px; display: grid; gap: 10px; transition: border-color .2s var(--ease); }
+.shift-card.is-dirty { border-color: var(--brand); }
+.shift-card header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.shift-copy { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.shift-copy select { min-width: 140px; }
+.shift-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 8px; }
+.shift-day { display: grid; gap: 4px; padding: 8px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--card-2); font-size: 13px; }
+.shift-day.is-on { border-color: var(--brand); background: var(--brand-soft); }
+.shift-day span { font-weight: 600; }
+.shift-day select { width: 100%; min-width: 0; }
+.shift-def { display: grid; grid-template-columns: minmax(0, 1fr) 110px 110px 40px; gap: 8px; align-items: center; }
+@media (max-width: 480px) {
+  .shift-def { grid-template-columns: 1fr 1fr 40px; }
+  .shift-def > .input:first-child { grid-column: 1 / -1; }
+}
+
+/* الحضور والتأخير في الرواتب */
+.team-pay h3 svg { vertical-align: -3px; color: var(--brand); }
+.late-title { margin: 16px 0 8px; font-size: 15px; }
+.late-list { display: grid; gap: 8px; margin-block: 8px; }
+.late-row { padding: 12px 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.late-row.is-done { opacity: .8; }
+.late-who { display: grid; gap: 2px; flex: 1 1 200px; min-width: 0; }
+.late-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.late-amount .input { width: 120px; }

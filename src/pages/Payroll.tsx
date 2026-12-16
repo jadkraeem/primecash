@@ -16,6 +16,7 @@ import { Modal, useDialogs } from '../ui/dialog';
 import { Kpi, PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
+import { TeamPayroll } from '../ui/TeamPayroll';
 
 type Period = 'daily' | 'weekly' | 'monthly';
 type PayKind = 'salary' | 'advance' | 'bonus' | 'deduction';
@@ -25,7 +26,7 @@ interface Emp {
   period_start: string; due: number; left: number; advance: number; bonus: number; deduction: number; paid_salary: number;
 }
 interface Payment { id: number; name: string; kind: PayKind; amount: number; from_drawer: boolean; paid_at: string; by: string; note: string | null; voided_at: string | null; void_reason: string | null }
-interface Data { role: Role; month: string; ref: string; today: string; shift_open: boolean; employees: Emp[]; payments: Payment[]; members: Array<{ user_id: string; name: string; role: Role }> }
+interface Data { role: Role; month: string; ref: string; today: string; shift_open: boolean; employees: Emp[]; payments: Payment[]; members: Array<{ user_id: string; name: string; role: Role | 'hall' }> }
 
 const KINDS: Record<PayKind, string> = { salary: 'راتب', advance: 'سلفة', bonus: 'مكافأة', deduction: 'خصم' };
 const PERIODS: Record<Period, string> = { daily: 'يومي', weekly: 'أسبوعي', monthly: 'شهري' };
@@ -106,7 +107,7 @@ function EmpForm({ data, emp, jobs, onClose, onDone }: { data: Data; emp: Emp | 
             <label className="field"><span>ملاحظة</span><input className="input" maxLength={200} value={f.note} onChange={(e) => set('note', e.target.value)} /></label>
             <label className="field"><span>ربطه بحساب دخول في الفريق</span>
               <select className="input" value={f.member} onChange={(e) => set('member', e.target.value)}>
-                <option value="">لا يوجد</option>{free.map((x) => <option key={x.user_id} value={x.user_id}>{x.name} — {ROLE_LABEL[x.role]}</option>)}
+                <option value="">لا يوجد</option>{free.map((x) => <option key={x.user_id} value={x.user_id}>{x.name} — {ROLE_LABEL[x.role as Role] ?? 'عامل صالة'}</option>)}
               </select><small className="muted">الموظف الذي ليس له حساب يُضاف هنا دون حساب.</small></label>
           </div>
         </details>
@@ -290,6 +291,8 @@ export default function Payroll() {
           {isOwner && !emps.length && <button className="btn btn-primary" type="button" onClick={() => setModal({ kind: 'emp', emp: null })}><Plus size={16} /> موظف</button>}
         </StateBox>
       )}
+
+      {isOwner && <TeamPayroll month={data.month} today={data.today} stamp={data.payments.length} onChanged={load} />}
 
       <section className="section">
         <div className="page-head"><h3>{isOwner ? `دفعات ${monthName(data.month)}` : 'دفعاتك هذا الشهر'}</h3>
