@@ -106,7 +106,7 @@ export default function Shell() {
   const loc = useLocation();
   const tools = toolsFor(business, profile);
   const groups = [...new Set(tools.map((t) => t.group))] as Group[];
-  const dock = tools.length > 1 ? dockOf(tools) : [];
+  const dock = tools.length > 1 && !locked ? dockOf(tools) : [];
   const dockOn = dock.findIndex((t) => t.path === loc.pathname);
   // الجزيرة تنكمش عند النزول في الصفحة وتتمدد عند الصعود أو اللمس
   const [mini, setMini] = useState(false);

@@ -81,7 +81,7 @@ function AccessForm({ init, edit, busy, err, submitLabel, onSubmit }: { init: Ac
         <fieldset className="field tool-pick">
           <legend>الأدوات المسموحة</legend>
           <label className="switch-row"><input type="checkbox" checked={all} onChange={(e) => { setAll(e.target.checked); if (!e.target.checked && a.tools === null) set({ tools: avail.map((t) => t.id) }); }} />
-            <span><b>كل أدوات دور {TEAM_ROLE[a.role]}</b><small className="muted">ألغِ التحديد لتختار الأدوات واحدة واحدة.</small></span></label>
+            <span><b>{`كل أدوات دور ${TEAM_ROLE[a.role]}`}</b><small className="muted">ألغِ التحديد لتختار الأدوات واحدة واحدة.</small></span></label>
           {!all && (
             <div className="tool-grid">
               {avail.map((t) => { const Icon = t.icon; return (
@@ -248,7 +248,7 @@ function PersonCard({ p, onEdit, onOverride, onChanged }: { p: Person; onEdit: (
   return (
     <article className={`card staff-card team-card${p.suspended ? ' is-off' : ''}`}>
       <header>
-        <b>{p.name}{p.mine && <small className="muted"> (أنت)</small>}</b>
+        <b>{p.name || p.email || TEAM_ROLE[p.role]}{p.mine && <small className="muted"> (أنت)</small>}</b>
         <span className={`badge ${p.role === 'owner' ? 'is-gold' : p.role === 'manager' ? 'is-ok' : ''}`}>{TEAM_ROLE[p.role]}</span>
       </header>
       {p.job && <p className="muted small">{p.job}</p>}
