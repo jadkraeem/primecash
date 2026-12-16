@@ -1,0 +1,11 @@
+{
+  "name": "primeview-support",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0"
+  }
+}

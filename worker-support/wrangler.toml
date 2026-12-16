@@ -1,0 +1,13 @@
+# برايم فيو — خدمة العملاء داخل برايم كاش (Cloudflare Worker + Claude)
+# لا يوجد هنا أي سر: مفتاح Claude يُضاف بالأمر  npx wrangler secret put ANTHROPIC_API_KEY  ولا يُكتب في أي ملف.
+name = "primeview-support"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGINS = "https://jadkraeem.github.io"
+SUPABASE_URL = "https://wsgpvqwapdpmpqsdjbks.supabase.co"
+AI_MODEL = "claude-opus-5-5"
+SUPPORT_WHATSAPP = "352681555332"

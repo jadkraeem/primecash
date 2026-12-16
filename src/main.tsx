@@ -52,6 +52,7 @@ const Promo = lz(() => import('./pages/Promo'));
 const PrintLog = lz(() => import('./pages/PrintLog'));
 const Signup = lz(() => import('./pages/Signup'));
 const Help = lz(() => import('./pages/Help'));
+const Support = lz(() => import('./pages/Support'));
 const Trial = lz(() => import('./pages/Trial'));
 const Activate = lz(() => import('./pages/Activate'));
 const Forgot = lz(() => import('./pages/Password').then((m) => ({ default: m.Forgot })));
@@ -176,6 +177,7 @@ const router = createBrowserRouter([
       { path: 'backup', element: <ToolGate id="backup"><Backup /></ToolGate> },
       { path: 'settings', element: <ToolGate id="settings"><SettingsPage /></ToolGate> },
       { path: 'help', element: <ToolGate id="help"><Help /></ToolGate> },
+      { path: 'support', element: <ToolGate id="support"><Support /></ToolGate> },
       { path: 'nfc', element: <ToolGate id="nfc"><Nfc /></ToolGate> },
       { path: 'wifi', element: <ToolGate id="wifi"><Wifi /></ToolGate> },
       { path: 'schedule', element: <ToolGate id="schedule"><Schedule /></ToolGate> },

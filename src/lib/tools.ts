@@ -6,7 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard, ReceiptText, ChefHat, Wallet, ChartColumn, Trophy, BriefcaseBusiness, Package, BookOpen,
   BadgePercent, DollarSign, Printer, History, BellRing, ScanEye, Users, Store, Ticket, Wifi, Nfc, DatabaseBackup,
-  HandCoins, CalendarClock, Clock, Truck, GraduationCap, Settings, CircleHelp, KeyRound, Hand, Scale, QrCode,
+  HandCoins, CalendarClock, Clock, Truck, GraduationCap, Settings, CircleHelp, Headset, KeyRound, Hand, Scale, QrCode,
 } from 'lucide-react';
 import { identityOf } from '../business/identity';
 import type { BusinessKind, BusinessProfile } from '../business/profiles';
@@ -82,6 +82,7 @@ export const TOOLS: Tool[] = [
   { id: 'nfc', group: 'admin', icon: Nfc, label: () => 'ملصقات NFC', module: 'nfc', roles: BOSS, dineIn: true, path: '/nfc' },
   { id: 'backup', group: 'admin', icon: DatabaseBackup, label: () => 'النسخة الاحتياطية', module: null, roles: ['owner'], path: '/backup' },
   { id: 'help', group: 'admin', icon: CircleHelp, label: () => 'المساعدة', module: null, roles: STAFF, path: '/help' },
+  { id: 'support', group: 'admin', icon: Headset, label: () => 'خدمة العملاء', module: null, roles: BOSS, path: '/support' },
 ];
 
 /** الأدوات المفتوحة لهذا الحساب ولدوره ولنوع نشاطه */

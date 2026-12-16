@@ -41,6 +41,8 @@ export const PIN_SLUG_KEY = 'pv-pin';
 
 // المساعد الذكي (Cloudflare Worker، مجلد worker/)
 export const ASSISTANT_URL = 'https://primeview-assistant.dailydosecafe.workers.dev';
+// خدمة عملاء برايم فيو (Cloudflare Worker + Claude، مجلد worker-support/)
+export const SUPPORT_URL = 'https://primeview-support.dailydosecafe.workers.dev';
 
 // المفتاح العام لإشعارات الجوال (الخاص في قاعدة البيانات، لا يقرؤه إلا الخادم)
 export const PUSH_PUBLIC_KEY = 'BJkgyGnat5kLS6Y7TSGOqDEG2c7FNNylm2vHOeM8ycZV6KBmJPyN6pC38DBE06T-ifA_4O8R-kiBnPXySAfcXaM';
