@@ -1,6 +1,6 @@
 // =========================================================
-// «شاشة الصالة» للكرسون وعامل الأراكيل (الدخول برمز من «الرواتب»): نداءات الطاولات التي تخصّه فقط،
-// مع صوت وزر «تم» كبير. عامل الصالة ليس عضواً في الفريق، فلا يصل إلى الطلبات ولا الحسابات (القفل في القاعدة).
+// «شاشة العامل» (كرسون، كابتن الصالة، أراكيل، مجلى، عامل): نداءات الطاولات التي حددتها الإدارة له فقط،
+// مع صوت وزر «تم» كبير. ومن لا نداءات له يرى الدوام والإشعارات فقط. العامل ليس عضواً في الفريق، فلا يصل إلى الطلبات ولا الحسابات (القفل في القاعدة).
 // =========================================================
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
@@ -23,12 +23,12 @@ import { useTheme } from '../ui/theme';
 import { useToast } from '../ui/toast';
 import { SoundBtn, Timer } from './orders/Orders';
 import { DutyBar, OffDuty } from '../ui/Duty';
-import type { Duty } from '../lib/team';
+import { TEAM_ROLE, type Duty, type TeamRole } from '../lib/team';
 import type { External } from '../lib/external';
 import { ExternalHome } from '../ui/ExternalHome';
 
-interface Me { id: string; slug: string; name: string; logo_url: string | null; brand_color: string; member_name: string; kind: 'waiter' | 'charcoal' | 'hall'; duty?: Duty | null; external?: External | null }
-const JOB: Record<Me['kind'], string> = { waiter: 'كرسون', charcoal: 'أراكيل', hall: 'كرسون وأراكيل' };
+interface Me { id: string; slug: string; name: string; logo_url: string | null; brand_color: string; member_name: string; kind: TeamRole; calls?: string[]; duty?: Duty | null; external?: External | null }
+const JOB = (k: string) => TEAM_ROLE[k as TeamRole] ?? 'عامل';
 const ICON: Record<Call['kind'], LucideIcon> = { waiter: Hand, charcoal: Flame, bill: ReceiptText };
 
 export default function Hall() {
@@ -74,6 +74,8 @@ export default function Hall() {
       </div>
     );
   }
+  // المجلى والعامل: الدوام والإشعارات فقط (حتى في المشاريع الخاصة)
+  if (me.kind === 'dish' || me.kind === 'worker') return <WorkerHome me={me} onOut={signOut} onChange={() => load(true)} />;
   if (me.external) {
     // مشروع خاص (مثل ديلي دوز): النداءات في تطبيقه، وهنا الدوام وزر الفتح
     return (
@@ -87,7 +89,39 @@ export default function Hall() {
       </div>
     );
   }
+  if (me.calls && !me.calls.length) return <WorkerHome me={me} onOut={signOut} onChange={() => load(true)} />;
   return <HallBoard me={me} onOut={signOut} onLost={() => load(true)} />;
+}
+
+/** عامل بلا نداءات (مجلى، عامل…): الدوام والإشعارات */
+function WorkerHome({ me, onOut, onChange }: { me: Me; onOut: () => void; onChange: () => void }) {
+  const { theme, toggle } = useTheme();
+  const [push, setPush] = useState(false);
+  useEffect(() => { applyBrand(me.brand_color); return () => applyBrand(null); }, [me.brand_color]);
+  return (
+    <div className="hall">
+      <header className="top">
+        <span className="biz-mark" style={{ '--biz': me.brand_color } as CSSProperties}>{me.logo_url ? <img src={mediaUrl(me.logo_url)} alt="" /> : [...me.name.trim()][0]}</span>
+        <h1 className="top-title">{me.name}</h1>
+        <span className="spacer" />
+        <button className="icon-btn" type="button" onClick={toggle} aria-label="تبديل الوضع الليلي والنهاري">{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
+        <button className="icon-btn" type="button" onClick={onOut} aria-label="خروج"><LogOut size={18} /></button>
+      </header>
+      <main className="page">
+        <PushAlways kinds={['team']} />
+        {me.duty && <DutyBar cafe={me.id} duty={me.duty} onChange={onChange} />}
+        <ClaimAccount />
+        <section className="card worker-home">
+          <span className="state-ico"><BellRing size={26} aria-hidden /></span>
+          <h2>{me.member_name}</h2>
+          <p className="muted">{JOB(me.kind)} في {me.name}. ابدأ دوامك وأنهِه من الشريط أعلاه، وتصلك تنبيهات الإدارة وتذكير الدوام على جوالك.</p>
+          <button className="btn" type="button" onClick={() => setPush(true)}><BellRing size={16} /> إشعارات الجوال</button>
+        </section>
+      </main>
+      <Credit />
+      {push && <Modal title="إشعارات الجوال" onClose={() => setPush(false)}><div className="form"><PushPanel locked options={[['team', 'الدوام والإدارة', 'تذكير الدوام وتنبيهات الإدارة']]} /></div></Modal>}
+    </div>
+  );
 }
 
 /** الشاشة تبقى مضاءة ما دامت مفتوحة (إن سمح الجهاز) */
@@ -168,7 +202,7 @@ function HallBoard({ me, onOut, onLost }: { me: Me; onOut: () => void; onLost: (
         {me.duty && <DutyBar cafe={me.id} duty={me.duty} onChange={() => lost.current()} />}
         <ClaimAccount />
         <div className="page-head">
-          <div><h2>نداءات الطاولات</h2><p className="muted"><ConnDot conn={conn} /> {me.member_name} · {JOB[me.kind]}</p></div>
+          <div><h2>نداءات الطاولات</h2><p className="muted"><ConnDot conn={conn} /> {me.member_name} · {JOB(me.kind)}</p></div>
           <div className="row row-start"><SoundBtn /><button className="btn btn-sm" type="button" onClick={() => setPush(true)}><BellRing size={15} /> إشعارات الجوال</button></div>
         </div>
         {!callsReady ? <Spinner /> : !open.length ? (

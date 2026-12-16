@@ -1,6 +1,7 @@
 // برايم كاش — عامل الخدمة: الشبكة أولاً دائماً، والنسخة المحفوظة فقط عند انقطاع الإنترنت.
 // لا يحفظ أي طلب إلى القاعدة (البيانات دائماً من الخادم).
-const PREFIX = 'primecash-';   // ذاكرة المتصفح مشتركة بين كل مواقع النطاق: لا نحذف إلا نسخنا
+// ذاكرة المتصفح مشتركة بين كل مواقع النطاق: لا نحذف إلا نسخنا (برايم تيم على ‎/primeteam/ له نسخه الخاصة)
+const PREFIX = self.location.pathname.startsWith('/primeteam/') ? 'primeteam-' : 'primecash-';
 const CACHE = `${PREFIX}v1`;
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE)); });
 self.addEventListener('activate', (e) => {
@@ -10,14 +11,14 @@ self.addEventListener('activate', (e) => {
 // نفس الملف يخدم تطبيقين: برايم كاش (‎/primecash/) وتطبيق الموظفين (‎/primecash/staff/)، ولكل منهما اشتراك إشعارات خاص
 const BASE = new URL('./', self.registration.scope);          // صفحات التطبيق (للفتح عند الضغط على الإشعار)
 const ROOT = new URL('./', self.location);                     // الملفات الثابتة (الأيقونات) في ‎/primecash/
-const STAFF = BASE.pathname.endsWith('/staff/');
+const STAFF = BASE.pathname.endsWith('/staff/') || BASE.pathname.startsWith('/primeteam/');
 self.addEventListener('push', (e) => {
   let m = {};
   try { m = e.data.json(); } catch { /* رسالة غير مفهومة: نعرض تنبيهاً عاماً */ }
   e.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: 'window' });
     const seen = open.some((c) => c.visibilityState === 'visible' && c.focused);   // البرنامج أمامه وفيه صوته: إشعار صامت
-    await self.registration.showNotification(m.title || (STAFF ? 'تطبيق الموظفين' : 'برايم كاش'), {
+    await self.registration.showNotification(m.title || (STAFF ? 'برايم تيم' : 'برايم كاش'), {
       body: m.body || '', tag: m.tag || 'pc', renotify: !seen, silent: seen, lang: 'ar', dir: 'rtl',
       icon: new URL(STAFF ? 'icons/staff-192.png' : 'icons/icon-192.png', ROOT).href, badge: new URL('icons/badge.png', ROOT).href,
       vibrate: seen ? undefined : [200, 100, 200], data: { path: m.path || '', cafe: m.cafe || '' },

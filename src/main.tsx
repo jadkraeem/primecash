@@ -15,7 +15,7 @@ import { DialogProvider } from './ui/dialog';
 import { ToolGate } from './ui/kit';
 import { RouteError } from './ui/RouteError';
 import { sb } from './lib/supabase';
-import { APP_BASE, BASE, STAFF_APP } from './lib/config';
+import { APP_BASE, BASE, OLD_STAFF, STAFF_APP, STAFF_URL } from './lib/config';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/app.css';
@@ -179,7 +179,18 @@ const router = createBrowserRouter([
   },
 ], { basename: APP_BASE.replace(/\/$/, '') || '/' });
 
-createRoot(document.getElementById('root')!).render(
+// الرابط القديم ‎/primecash/staff/: نلغي اشتراك إشعاراته (كي لا تصل مكررة) ثم ننتقل إلى «برايم تيم» بالمسار نفسه.
+// الجلسة محفوظة لأن النطاق واحد، فلا يحتاج العامل إلى الدخول من جديد.
+if (OLD_STAFF) {
+  const to = STAFF_URL + location.pathname.slice(APP_BASE.length) + location.search + location.hash;
+  const go = () => location.replace(to);
+  (async () => {
+    const r = await navigator.serviceWorker?.getRegistration(APP_BASE);
+    await (await r?.pushManager.getSubscription())?.unsubscribe();
+    await r?.unregister();
+  })().catch(() => undefined).finally(go);
+  setTimeout(go, 1500);
+} else createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <SessionProvider>
       <ToastProvider>
@@ -192,6 +203,6 @@ createRoot(document.getElementById('root')!).render(
 );
 
 // تطبيق قابل للتثبيت: عامل الخدمة (الشبكة أولاً، والنسخة المحفوظة عند الانقطاع)
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if ('serviceWorker' in navigator && import.meta.env.PROD && !OLD_STAFF) {
   navigator.serviceWorker.register(`${BASE}sw.js`, { scope: APP_BASE }).catch(() => { /* التطبيق يعمل دونه */ });
 }

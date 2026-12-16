@@ -10,7 +10,7 @@ import { BellRing, CalendarClock, Clock, Download, Pause, Pencil, Play, Search, 
 import { sb, errText } from '../lib/supabase';
 import { addDays, downloadCSV, fmtD, today } from '../lib/dates';
 import { toolsFor } from '../lib/tools';
-import { DAYS, fmtTime, inviteUrl, isPanelRole, minutesText, scheduleText, TEAM_ROLE, TEAM_ROLE_HINT, WEEK, type Schedule, type TeamRole } from '../lib/team';
+import { CALL_KINDS, DAYS, defaultCalls, fmtTime, HALL_CALL_ROLES, inviteUrl, isPanelRole, minutesText, scheduleText, TEAM_ROLE, TEAM_ROLE_HINT, WEEK, type CallKind, type Schedule, type TeamRole } from '../lib/team';
 import { useBusiness } from '../session/session';
 import { InstallNote, INSTALL_STEPS, QrImage, SendRow } from '../ui/StaffApp';
 import { Modal, useDialogs } from '../ui/dialog';
@@ -22,31 +22,41 @@ import { syncExternal } from '../lib/external';
 
 interface Person {
   user_id: string; name: string; role: TeamRole | 'owner'; phone: string | null; email: string | null; job: string | null;
-  tools: string[] | null; schedule: Schedule; enforce: boolean; override_until: string | null; suspended: boolean;
+  tools: string[] | null; calls: CallKind[] | null; schedule: Schedule; enforce: boolean; override_until: string | null; suspended: boolean;
   on_duty: boolean; clocked_in: string | null; last_seen: string | null; since: string; devices: number; push_seen: string | null;
   team: boolean; mine: boolean; can_edit: boolean;
 }
 interface Invite { id: number; name: string; role: TeamRole; job: string | null; expires_at: string }
-interface Access { name: string; role: TeamRole; job: string; tools: string[] | null; schedule: Schedule; enforce: boolean }
+interface Access { name: string; role: TeamRole; job: string; tools: string[] | null; calls: CallKind[] | null; schedule: Schedule; enforce: boolean }
 type Status = 'all' | 'working' | 'off' | 'suspended';
 
 const fmtDay = (ts: string) => fmtD(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Damascus' }).format(new Date(ts)), { weekday: 'short', day: 'numeric', month: 'short' });
 
-/** الأدوار المتاحة: أدوار اللوحة، وأعمال الصالة إن كان للنشاط طاولات وطلبات */
+/** الأدوار المتاحة: العمال (الصالة إن كان للنشاط طاولات وطلبات، والمطبخ، والمجلى، والعامل)، وحسابات اللوحة (مدير، كاشير) منفصلة */
 function useRoles(edit?: TeamRole) {
   const { business, profile } = useBusiness();
   const hall = profile.dineIn && !!business.modules.orders;
   const owner = business.role === 'owner';
-  let list: TeamRole[] = [...(owner ? ['manager' as const] : []), 'cashier', ...(profile.dineIn ? ['kitchen' as const] : []), ...(hall ? ['waiter', 'charcoal', 'hall'] as TeamRole[] : [])];
-  if (edit) list = list.filter((r) => isPanelRole(r) === isPanelRole(edit));   // التعديل لا يخلط بين حساب اللوحة وعامل الصالة
-  return list;
+  let workers: TeamRole[] = [...(hall ? HALL_CALL_ROLES : []), ...(profile.dineIn ? ['kitchen' as const] : []), 'dish', 'worker'];
+  let panel: TeamRole[] = [...(owner ? ['manager' as const] : []), 'cashier'];
+  if (edit) {
+    // التعديل لا يخلط بين حساب (مدير، كاشير، مطبخ) وعامل
+    const acc = isPanelRole(edit);
+    workers = workers.filter((r) => isPanelRole(r) === acc);
+    panel = panel.filter((r) => isPanelRole(r) === acc);
+  }
+  return { workers, panel, calls: hall };
 }
 
 /** نموذج الصلاحيات المشترك بين الدعوة والتعديل */
 function AccessForm({ init, edit, busy, err, submitLabel, onSubmit }: { init: Access; edit?: boolean; busy: boolean; err: string; submitLabel: string; onSubmit: (a: Access) => void }) {
   const { business, profile } = useBusiness();
-  const roles = useRoles(edit ? init.role : undefined);
+  const { workers, panel, calls: hasCalls } = useRoles(edit ? init.role : undefined);
   const [a, setA] = useState<Access>(init);
+  const [showPanel, setShowPanel] = useState(!workers.includes(init.role) && panel.includes(init.role));
+  const worker = !isPanelRole(a.role);
+  const myCalls = new Set(a.calls ?? defaultCalls(a.role));
+  const toggleCall = (k: CallKind) => { const s = new Set(myCalls); if (s.has(k)) s.delete(k); else s.add(k); set({ calls: CALL_KINDS.map(([c]) => c).filter((c) => s.has(c)) }); };
   const [all, setAll] = useState(init.tools === null);
   const [from, setFrom] = useState('09:00');
   const [to, setTo] = useState('17:00');
@@ -63,20 +73,49 @@ function AccessForm({ init, edit, busy, err, submitLabel, onSubmit }: { init: Ac
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    onSubmit({ ...a, tools: isPanelRole(a.role) && a.role !== 'kitchen' && !all ? [...sel] : null });
+    onSubmit({ ...a, tools: isPanelRole(a.role) && a.role !== 'kitchen' && !all ? [...sel] : null, calls: worker ? a.calls : null });
   }
   return (
     <form className="form" onSubmit={submit} noValidate>
       {!edit && <label className="field"><span>اسم الموظف</span><input className="input" maxLength={40} value={a.name} onChange={(e) => set({ name: e.target.value })} placeholder="مثلاً: سامر" autoFocus /></label>}
-      <div className="field"><span>الدور</span>
-        <div className="role-pick" role="radiogroup" aria-label="الدور">
-          {roles.map((r) => (
-            <button key={r} type="button" role="radio" aria-checked={a.role === r} className={`role-opt${a.role === r ? ' is-on' : ''}`} onClick={() => set({ role: r, tools: null })}>
-              <b>{TEAM_ROLE[r]}</b><small className="muted">{TEAM_ROLE_HINT[r]}</small>
-            </button>
-          ))}
+      {workers.length > 0 && (
+        <div className="field"><span>عمل الموظف</span>
+          <div className="role-pick" role="radiogroup" aria-label="عمل الموظف">
+            {workers.map((r) => (
+              <button key={r} type="button" role="radio" aria-checked={a.role === r} className={`role-opt${a.role === r ? ' is-on' : ''}`} onClick={() => set({ role: r, tools: null, calls: null })}>
+                <b>{TEAM_ROLE[r]}</b><small className="muted">{TEAM_ROLE_HINT[r]}</small>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
+      {panel.length > 0 && (showPanel || !workers.length ? (
+        <div className="field"><span>حساب لوحة (يعمل على شاشة البيع والإدارة)</span>
+          <div className="role-pick" role="radiogroup" aria-label="حساب لوحة">
+            {panel.map((r) => (
+              <button key={r} type="button" role="radio" aria-checked={a.role === r} className={`role-opt${a.role === r ? ' is-on' : ''}`} onClick={() => set({ role: r, tools: null, calls: null })}>
+                <b>{TEAM_ROLE[r]}</b><small className="muted">{TEAM_ROLE_HINT[r]}</small>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <button className="btn btn-ghost btn-sm role-more" type="button" onClick={() => setShowPanel(true)}>إضافة حساب لوحة بدلاً من عامل (مدير أو كاشير)</button>
+      ))}
+
+      {worker && hasCalls && (
+        <fieldset className="field tool-pick">
+          <legend>النداءات التي تصله من الطاولات</legend>
+          <div className="tool-grid">
+            {CALL_KINDS.map(([k, label]) => (
+              <label key={k} className={`tool-chip${myCalls.has(k) ? ' is-on' : ''}`}>
+                <input type="checkbox" checked={myCalls.has(k)} onChange={() => toggleCall(k)} /> <span>{label}</span>
+              </label>
+            ))}
+          </div>
+          <small className="muted">{a.calls === null ? `الافتراضي لدور ${TEAM_ROLE[a.role]}. غيّره كما تشاء.` : 'اختيارك الخاص لهذا الموظف.'}{!myCalls.size && ' لن تصله نداءات: يعمل بالدوام والإشعارات فقط.'}</small>
+        </fieldset>
+      )}
       <label className="field"><span>المسمى الوظيفي (اختياري)</span><input className="input" maxLength={40} value={a.job} onChange={(e) => set({ job: e.target.value })} placeholder="مثلاً: كاشير الوردية المسائية" /></label>
 
       {avail.length > 0 && (
@@ -144,7 +183,8 @@ function InviteModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
     const { data, error } = await sb.rpc('team_invite_create', { p_cafe: business.id, p_name: a.name.trim(), p_role: a.role, p_job: a.job.trim(), p_tools: a.tools, p_schedule: a.schedule, p_enforce: a.enforce });
     setBusy(false);
     if (error) { setErr(errText(error)); return; }
-    const d = data as { code: string; expires_at: string };
+    const d = data as { id: number; code: string; expires_at: string };
+    if (a.calls !== null) await sb.rpc('team_invite_calls', { p_cafe: business.id, p_id: d.id, p_calls: a.calls });
     setOut({ ...d, name: a.name.trim(), role: a.role }); onDone();
   }
   if (out) {
@@ -164,7 +204,7 @@ function InviteModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
   }
   return (
     <Modal title="دعوة موظف" onClose={onClose} wide>
-      <AccessForm init={{ name: '', role: 'cashier', job: '', tools: null, schedule: {}, enforce: false }} busy={busy} err={err} submitLabel="إنشاء رمز الدعوة" onSubmit={create} />
+      <AccessForm init={{ name: '', role: 'worker', job: '', tools: null, calls: null, schedule: {}, enforce: false }} busy={busy} err={err} submitLabel="إنشاء رمز الدعوة" onSubmit={create} />
     </Modal>
   );
 }
@@ -178,13 +218,14 @@ function EditModal({ p, onClose, onDone }: { p: Person; onClose: () => void; onD
     if (a.tools && !a.tools.length) { setErr('اختر أداة واحدة على الأقل، أو فعّل «كل الأدوات».'); return; }
     setBusy(true); setErr('');
     const { error } = await sb.rpc('team_save', { p_cafe: business.id, p_user: p.user_id, p_role: a.role, p_job: a.job.trim(), p_tools: a.tools, p_schedule: a.schedule, p_enforce: a.enforce });
+    const e2 = !error && !isPanelRole(a.role) ? (await sb.rpc('team_calls_set', { p_cafe: business.id, p_user: p.user_id, p_calls: a.calls })).error : null;
     setBusy(false);
-    if (error) { setErr(errText(error)); return; }
+    if (error || e2) { setErr(errText((error || e2)!)); return; }
     onDone();
   }
   return (
     <Modal title={`تعديل ${p.name}`} onClose={onClose} wide>
-      <AccessForm edit init={{ name: p.name, role: p.role as TeamRole, job: p.job || '', tools: p.tools, schedule: p.schedule || {}, enforce: p.enforce }}
+      <AccessForm edit init={{ name: p.name, role: p.role as TeamRole, job: p.job || '', tools: p.tools, calls: p.calls ?? null, schedule: p.schedule || {}, enforce: p.enforce }}
         busy={busy} err={err} submitLabel="حفظ" onSubmit={save} />
     </Modal>
   );

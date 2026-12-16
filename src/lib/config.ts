@@ -21,7 +21,8 @@ export const PRIMEVIEW_ADMIN = `${PRIMEVIEW_SITE}admin/`;
 // برايم كاش نفسه: للروابط التي تُرسل إلى الموظفين (التفعيل، الدخول برمز)
 export const APP_URL = 'https://jadkraeem.github.io/primecash/';
 // رابط تطبيق الموظفين (يُرسل للكرسون وعامل المطبخ). صفحته الرئيسية حقيقية، فيُثبَّت التطبيق الصحيح
-export const STAFF_URL = `${APP_URL}staff/`;
+// «برايم تيم»: تطبيق العمال المستقل على رابطه الخاص (نفس الكود مبنياً بـ VITE_TEAM=1، مستودع primeteam)
+export const STAFF_URL = 'https://jadkraeem.github.io/primeteam/';
 // رابط استعادة كلمة المرور في البريد. هذا العنوان مسموح به في Supabase (Authentication ← URL Configuration)،
 // وهو يحوّل فوراً إلى ‎/primecash/reset مع الرمز. لاستعمال الرابط المباشر: أضفه هناك أولاً ثم غيّره هنا.
 export const RESET_REDIRECT = `${PRIMEVIEW_SITE}app/`;
@@ -29,8 +30,11 @@ export const RESET_REDIRECT = `${PRIMEVIEW_SITE}app/`;
 // تطبيق الموظفين (عمّال الصالة والمطبخ) تطبيق مستقل على ‎/primecash/staff/: نفس الكود، لكن بجلسة وإشعارات
 // وأيقونة خاصة به. فيمكن على جوال واحد أن يبقى الكاشير مسجّلاً في برايم كاش، والكرسون في تطبيق الموظفين، معاً.
 export const BASE = import.meta.env.BASE_URL;   // ‎/primecash/
-export const STAFF_APP = typeof location !== 'undefined' && location.pathname.startsWith(`${BASE}staff`);
-export const APP_BASE = STAFF_APP ? `${BASE}staff/` : BASE;
+export const TEAM_BUILD = import.meta.env.VITE_TEAM === '1';   // نسخة «برايم تيم» المستقلة (‎/primeteam/)
+/** الرابط القديم ‎/primecash/staff/ يحوّل إلى برايم تيم */
+export const OLD_STAFF = !TEAM_BUILD && typeof location !== 'undefined' && location.pathname.startsWith(`${BASE}staff`);
+export const STAFF_APP = TEAM_BUILD || OLD_STAFF;
+export const APP_BASE = TEAM_BUILD ? BASE : OLD_STAFF ? `${BASE}staff/` : BASE;
 // مفتاح الجلسة (كان مشتركاً مع تطبيق PrimeView القديم، ونبقيه كي لا يخرج أحد من حسابه)
 export const AUTH_STORAGE_KEY = STAFF_APP ? 'pv-staff-auth' : 'pv-app-auth';
 // الفرع النشط

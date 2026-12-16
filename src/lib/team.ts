@@ -4,20 +4,32 @@
 import { STAFF_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config';
 import { sb } from './supabase';
 
-export type TeamRole = 'manager' | 'cashier' | 'kitchen' | 'waiter' | 'charcoal' | 'hall';
+export type TeamRole = 'manager' | 'cashier' | 'kitchen' | 'waiter' | 'captain' | 'charcoal' | 'hall' | 'dish' | 'worker';
 export const TEAM_ROLE: Record<TeamRole | 'owner', string> = {
-  owner: 'المالك', manager: 'مدير', cashier: 'كاشير', kitchen: 'مطبخ', waiter: 'كرسون', charcoal: 'أراكيل', hall: 'كرسون وأراكيل',
+  owner: 'المالك', manager: 'مدير', cashier: 'كاشير', kitchen: 'مطبخ', waiter: 'كرسون', captain: 'كابتن الصالة',
+  charcoal: 'مسؤول الأراكيل', hall: 'كرسون وأراكيل', dish: 'مجلى', worker: 'عامل',
 };
 export const TEAM_ROLE_HINT: Record<TeamRole, string> = {
-  manager: 'كل الأدوات التي تختارها، عدا إدارة المالك.',
-  cashier: 'البيع والدفع والصندوق، وما تختاره من أدوات.',
-  kitchen: 'شاشة المطبخ فقط: الطلبات وورقة المطبخ.',
+  manager: 'حساب لوحة: كل الأدوات التي تختارها، عدا إدارة المالك.',
+  cashier: 'حساب لوحة: البيع والدفع والصندوق، وما تختاره من أدوات.',
+  kitchen: 'شاشة المطبخ: الطلبات وورقة المطبخ.',
   waiter: 'نداءات «الكرسون» و«الحساب» من الطاولات.',
+  captain: 'يشرف على الصالة: تصله كل نداءات الطاولات.',
   charcoal: 'نداءات «تغيير الفحم».',
-  hall: 'كل نداءات الطاولات.',
+  hall: 'نداءات الكرسون والفحم والحساب.',
+  dish: 'الدوام والحضور والإشعارات.',
+  worker: 'الدوام والحضور والإشعارات، وما تختاره من نداءات.',
 };
-/** أدوار لها أدوات في اللوحة (والبقية شاشة الصالة) */
+/** أدوار لها أدوات في اللوحة (والبقية عمال: شاشة العامل) */
 export const isPanelRole = (r: string): r is 'manager' | 'cashier' | 'kitchen' => r === 'manager' || r === 'cashier' || r === 'kitchen';
+/** أدوار العمال التي تحتاج نداءات الطاولات */
+export const HALL_CALL_ROLES: TeamRole[] = ['waiter', 'captain', 'charcoal', 'hall'];
+
+// ---------- نداءات الطاولات التي تصل كل عامل ----------
+export type CallKind = 'waiter' | 'bill' | 'charcoal';
+export const CALL_KINDS: Array<[CallKind, string]> = [['waiter', 'نداء الكرسون'], ['bill', 'طلب الحساب'], ['charcoal', 'تغيير الفحم']];
+export const defaultCalls = (r: TeamRole): CallKind[] =>
+  r === 'waiter' ? ['waiter', 'bill'] : r === 'charcoal' ? ['charcoal'] : r === 'dish' || r === 'worker' ? [] : ['waiter', 'bill', 'charcoal'];
 
 // ---------- جدول الدوام: {"0": [["09:00","17:00"]]} المفتاح يوم الأسبوع (0 = الأحد) ----------
 export type Schedule = Record<string, Array<[string, string]>>;
