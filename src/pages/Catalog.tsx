@@ -1,10 +1,10 @@
 // =========================================================
 // «إدارة الأصناف / المنيو»: أقسام وأصناف، صور، حالة الصنف (متوفر، نفد، قريباً، مخفي…)،
-// ترتيب بالأسهم، ورابط + رمز QR لصفحة الزبائن. الصلاحيات في القاعدة (menu_* في pv_0005).
+// ترتيب بالأسهم (وإلى أول القسم وآخره)، وترتيب المتشابه في مكوناته تلقائياً، ورابط + رمز QR لصفحة الزبائن. الصلاحيات في القاعدة (menu_* في pv_0005).
 // =========================================================
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  ArrowDown, ArrowUp, Camera, Copy, Download, ExternalLink, FolderTree, ImageOff, Pencil, Plus, Printer, Save, Search, Trash2,
+  ArrowDown, ArrowUp, Camera, ChevronsDown, ChevronsUp, Copy, Combine, Download, ExternalLink, FolderTree, ImageOff, Pencil, Plus, Printer, Save, Search, Trash2,
 } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { PRIMEVIEW_SITE } from '../lib/config';
@@ -19,6 +19,7 @@ import { Modal, useDialogs } from '../ui/dialog';
 import { PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
+import { similarOrder } from '../lib/similar';
 
 interface Cat { id: number; name: string }
 interface Item {
@@ -253,8 +254,10 @@ function CatsDialog({ data, quick, onClose, reload, move }: { data: MenuData; qu
                 <small className="muted nowrap">{fmtNum(data.items.filter((x) => x.category_id === c.id).length)} {idn.item}</small>
                 <span className="row cat-acts">
                   {names[c.id] !== undefined && names[c.id] !== c.name && <button className="icon-btn icon-btn-sm" type="submit" aria-label="حفظ الاسم" disabled={busy}><Save size={16} /></button>}
+                  <button className="icon-btn icon-btn-sm" type="button" disabled={i === 0} aria-label="إلى الأول" title="إلى الأول" onClick={() => move('cat', c.id, -Infinity)}><ChevronsUp size={16} /></button>
                   <button className="icon-btn icon-btn-sm" type="button" disabled={i === 0} aria-label="إلى الأعلى" onClick={() => move('cat', c.id, -1)}><ArrowUp size={16} /></button>
                   <button className="icon-btn icon-btn-sm" type="button" disabled={i === cats.length - 1} aria-label="إلى الأسفل" onClick={() => move('cat', c.id, 1)}><ArrowDown size={16} /></button>
+                  <button className="icon-btn icon-btn-sm" type="button" disabled={i === cats.length - 1} aria-label="إلى الآخر" title="إلى الآخر" onClick={() => move('cat', c.id, Infinity)}><ChevronsDown size={16} /></button>
                   <button className="icon-btn icon-btn-sm is-danger" type="button" aria-label={`حذف ${the(idn.section)}`} onClick={() => del(c)}><Trash2 size={16} /></button>
                 </span>
               </form>
@@ -329,16 +332,38 @@ export default function Catalog() {
   async function move(kind: 'cat' | 'item', id: number, dir: number) {
     if (!data) return;
     const list = kind === 'cat' ? data.categories : data.items.filter((i) => i.category_id === data.items.find((x) => x.id === id)!.category_id);
-    const from = list.findIndex((x) => x.id === id), to = from + dir;
-    if (to < 0 || to >= list.length) return;
+    const from = list.findIndex((x) => x.id === id), to = Math.max(0, Math.min(list.length - 1, from + dir));
+    if (to === from) return;
     const ids = list.map((x) => x.id);
-    [ids[from], ids[to]] = [ids[to], ids[from]];
+    ids.splice(to, 0, ...ids.splice(from, 1));   // dir = ±1 خطوة، أو ±Infinity إلى الأول أو الآخر
     // نعرض الترتيب الجديد فوراً، ثم نحفظه
     setData(kind === 'cat'
       ? { ...data, categories: ids.map((x) => data.categories.find((c) => c.id === x)!) }
       : { ...data, items: [...data.items.filter((i) => !ids.includes(i.id)), ...ids.map((x) => data.items.find((i) => i.id === x)!)] });
     const { error: e } = await sb.rpc('menu_reorder', { p_cafe: business.id, p_kind: kind, p_ids: ids });
     if (e) { toast(errText(e), true); load(); }
+  }
+  /** ترتيب المتشابه: داخل كل قسم (أو القسم المختار) تتجاور الأصناف التي تشترك في مكوناتها أو في اسمها */
+  async function arrangeSimilar() {
+    if (!data) return;
+    const cats = data.categories.filter((c) => fcat === 'all' || String(c.id) === fcat);
+    if (!await dialogs.confirm(`ترتيب ${idn.items} ${fcat === 'all' ? `في كل ${idn.sections}` : `في «${catName(Number(fcat))}»`} حسب التشابه؟ تتجاور ${idn.items} التي تشترك في مكوناتها (من المقادير)، وما ليس له مقادير يُرتَّب حسب اسمه. يمكنك تعديل أي مكان بالأسهم بعدها.`, { ok: 'ترتيب' })) return;
+    // المقادير إن وُجدت (أداة «المقادير والكلفة»)؛ وإلا نكتفي بالأسماء
+    const recipes = new Map<number, number[]>();
+    const { data: inv } = await sb.rpc('inv_admin', { p_cafe: business.id });
+    for (const it of ((inv as { items?: Array<{ id: number; recipe: Array<{ material_id: number }> }> } | null)?.items || [])) recipes.set(it.id, it.recipe.map((r) => r.material_id));
+    let changed = 0;
+    for (const c of cats) {
+      const list = data.items.filter((i) => i.category_id === c.id);
+      if (list.length < 3) continue;
+      const ids = similarOrder(list, recipes);
+      if (ids.every((x, n) => x === list[n].id)) continue;
+      const { error: e } = await sb.rpc('menu_reorder', { p_cafe: business.id, p_kind: 'item', p_ids: ids });
+      if (e) { toast(errText(e), true); load(); return; }
+      changed++;
+    }
+    toast(changed ? `رُتّب ${fmtNum(changed)} ${changed === 1 ? idn.section : idn.sections} حسب التشابه` : 'الترتيب الحالي مناسب، لم يتغير شيء');
+    load();
   }
   async function del(it: Item) {
     if (!await dialogs.confirm(`حذف «${it.name}»؟`, { ok: 'حذف' })) return;
@@ -362,6 +387,7 @@ export default function Catalog() {
     <div>
       <PageHead title={`إدارة ${profile.catalog}`} sub={edit ? `أضف ${idn.sections} و${idn.items} وأسعارها${idn.image !== 'none' ? ' وصورها' : ''}.${idn.page ? ' ما تغيّره يظهر للزبائن فوراً.' : ''}` : `يمكنك تغيير حالة ${idn.items} («${idn.status.sold_out.label}» أو «${idn.status.available.label}»). تعديل الأسعار والإضافة من صلاحية المالك أو المدير.`}>
         {edit && <button className="btn" type="button" onClick={() => setModal({ k: 'cats' })}><FolderTree size={16} /> {the(idn.sections)}</button>}
+        {edit && data.items.length > 2 && <button className="btn" type="button" onClick={arrangeSimilar} title="تجاور الأصناف المتشابهة في مكوناتها"><Combine size={16} /> ترتيب المتشابه</button>}
         {edit && <button className="btn btn-primary" type="button" disabled={!data.categories.length} onClick={() => setModal({ k: 'item', item: null })}><Plus size={16} /> {idn.newItem}</button>}
       </PageHead>
 
@@ -416,8 +442,11 @@ export default function Catalog() {
                         <button className="btn btn-sm" type="button" onClick={() => setModal({ k: 'item', item: it })}><Pencil size={14} /> تعديل</button>
                         <button className="icon-btn icon-btn-sm is-danger" type="button" aria-label={`حذف ${it.name}`} onClick={() => del(it)}><Trash2 size={15} /></button>
                         <span className="spacer" />
+                        <span className="num muted small" title="المكان في القسم">{fmtNum(k + 1)}/{fmtNum(sib.length)}</span>
+                        <button className="icon-btn icon-btn-sm" type="button" disabled={k === 0} aria-label="إلى أول القسم" title="إلى أول القسم" onClick={() => move('item', it.id, -Infinity)}><ChevronsUp size={15} /></button>
                         <button className="icon-btn icon-btn-sm" type="button" disabled={k === 0} aria-label="إلى الأعلى في القسم" onClick={() => move('item', it.id, -1)}><ArrowUp size={15} /></button>
                         <button className="icon-btn icon-btn-sm" type="button" disabled={k === sib.length - 1} aria-label="إلى الأسفل في القسم" onClick={() => move('item', it.id, 1)}><ArrowDown size={15} /></button>
+                        <button className="icon-btn icon-btn-sm" type="button" disabled={k === sib.length - 1} aria-label="إلى آخر القسم" title="إلى آخر القسم" onClick={() => move('item', it.id, Infinity)}><ChevronsDown size={15} /></button>
                       </>}
                     </footer>
                   </article>
