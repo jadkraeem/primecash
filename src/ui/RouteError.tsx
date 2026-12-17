@@ -6,6 +6,7 @@
 import { useEffect } from 'react';
 import { useRouteError } from 'react-router';
 import { Spinner, StateBox } from './states';
+import { reportError } from '../lib/errors';
 
 const KEY = 'pc-chunk-reload';
 const isChunk = (e: unknown) => /dynamically imported module|importing a module script|preload CSS/i.test((e as Error)?.message || '');
@@ -19,7 +20,8 @@ export function RouteError() {
   const auto = mayReload();
   const detail = String((error as Error)?.message || (error as { statusText?: string })?.statusText || '').slice(0, 160);
   useEffect(() => {
-    if (!auto) { console.error(error); return; }
+    // تكرر الخطأ بعد إعادة التحميل: خطأ حقيقي، فنبلغ لوحة الإدارة
+    if (!auto) { console.error(error); reportError(error); return; }
     try { sessionStorage.setItem(KEY, String(Date.now())); } catch { return; }
     location.reload();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

@@ -1098,3 +1098,9 @@ html { scrollbar-gutter: stable; }
 .worker-home h2 { margin: 0; }
 .worker-home p { margin: 0; }
 .role-more { justify-self: start; }
+
+/* استيراد الأصناف من Excel (pv_0089) */
+.import-steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; font-size: 13.5px; }
+.import-table { max-height: 46vh; overflow-y: auto; }
+.import-table table.data th { position: sticky; top: 0; z-index: 1; }
+.import-table .badge svg { vertical-align: -2px; }

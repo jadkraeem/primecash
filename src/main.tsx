@@ -15,10 +15,13 @@ import { DialogProvider } from './ui/dialog';
 import { ToolGate } from './ui/kit';
 import { RouteError } from './ui/RouteError';
 import { sb } from './lib/supabase';
+import { watchErrors } from './lib/errors';
 import { APP_BASE, BASE, OLD_STAFF, STAFF_APP, STAFF_URL } from './lib/config';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/app.css';
+
+watchErrors();
 
 // كل أداة تُحمَّل عند فتحها فقط (فتح أول أسرع)، ثم تُجهَّز البقية بهدوء في الخلفية فيصير التنقل فورياً
 const loaders: Array<() => Promise<unknown>> = [];

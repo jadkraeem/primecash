@@ -1,10 +1,10 @@
 // =========================================================
 // «إدارة الأصناف / المنيو»: أقسام وأصناف، صور، حالة الصنف (متوفر، نفد، قريباً، مخفي…)،
-// ترتيب بالأسهم (وإلى أول القسم وآخره)، وترتيب المتشابه في مكوناته تلقائياً، ورابط + رمز QR لصفحة الزبائن. الصلاحيات في القاعدة (menu_* في pv_0005).
+// ترتيب بالأسهم (وإلى أول القسم وآخره)، وترتيب المتشابه في مكوناته تلقائياً، واستيراد من Excel (CatalogImport.tsx)، ورابط + رمز QR لصفحة الزبائن. الصلاحيات في القاعدة (menu_* في pv_0005).
 // =========================================================
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  ArrowDown, ArrowUp, Camera, ChevronsDown, ChevronsUp, Copy, Combine, Download, ExternalLink, FolderTree, ImageOff, Pencil, Plus, Printer, Save, Search, Trash2,
+  ArrowDown, ArrowUp, Camera, FileSpreadsheet, ChevronsDown, ChevronsUp, Copy, Combine, Download, ExternalLink, FolderTree, ImageOff, Pencil, Plus, Printer, Save, Search, Trash2,
 } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { PRIMEVIEW_SITE } from '../lib/config';
@@ -20,6 +20,7 @@ import { PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
 import { similarOrder } from '../lib/similar';
+import { ImportDialog } from './CatalogImport';
 
 interface Cat { id: number; name: string }
 interface Item {
@@ -307,7 +308,7 @@ export default function Catalog() {
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const [fcat, setFcat] = useState('all');
-  const [modal, setModal] = useState<null | { k: 'item'; item: Item | null } | { k: 'status'; ids: number[]; title: string } | { k: 'cats' }>(null);
+  const [modal, setModal] = useState<null | { k: 'item'; item: Item | null } | { k: 'status'; ids: number[]; title: string } | { k: 'cats' } | { k: 'import' }>(null);
 
   const load = useCallback(async () => {
     const { data: d, error: e } = await sb.rpc('menu_admin', { p_cafe: business.id });
@@ -387,6 +388,7 @@ export default function Catalog() {
     <div>
       <PageHead title={`إدارة ${profile.catalog}`} sub={edit ? `أضف ${idn.sections} و${idn.items} وأسعارها${idn.image !== 'none' ? ' وصورها' : ''}.${idn.page ? ' ما تغيّره يظهر للزبائن فوراً.' : ''}` : `يمكنك تغيير حالة ${idn.items} («${idn.status.sold_out.label}» أو «${idn.status.available.label}»). تعديل الأسعار والإضافة من صلاحية المالك أو المدير.`}>
         {edit && <button className="btn" type="button" onClick={() => setModal({ k: 'cats' })}><FolderTree size={16} /> {the(idn.sections)}</button>}
+        {edit && <button className="btn" type="button" onClick={() => setModal({ k: 'import' })} title="أضف أو حدّث عدداً كبيراً دفعة واحدة من ملف Excel"><FileSpreadsheet size={16} /> استيراد من Excel</button>}
         {edit && data.items.length > 2 && <button className="btn" type="button" onClick={arrangeSimilar} title="تجاور الأصناف المتشابهة في مكوناتها"><Combine size={16} /> ترتيب المتشابه</button>}
         {edit && <button className="btn btn-primary" type="button" disabled={!data.categories.length} onClick={() => setModal({ k: 'item', item: null })}><Plus size={16} /> {idn.newItem}</button>}
       </PageHead>
@@ -397,6 +399,7 @@ export default function Catalog() {
         <StateBox title={`${profile.catalog} فارغ بعد`}>
           <p>{edit ? idn.empty : `لم يُضف صاحب العمل ${idn.items} بعد.`}</p>
           {edit && <div className="chips">{quick.map((x) => <button key={x} className="chip" type="button" onClick={() => quickCat(x)}>+ {x}</button>)}</div>}
+          {edit && <button className="btn" type="button" onClick={() => setModal({ k: 'import' })}><FileSpreadsheet size={16} /> أو استورد {idn.items}ك كلها من ملف Excel</button>}
         </StateBox>
       ) : (
         <section className="section">
@@ -465,6 +468,7 @@ export default function Catalog() {
         <StatusForm items={data.items.filter((i) => modal.ids.includes(i.id))} title={modal.title} onClose={() => setModal(null)}
           onDone={(s, l) => { setModal(null); toast(`${modal.ids.length > 1 ? `${fmtNum(modal.ids.length)} ${idn.items}` : the(idn.item)}: ${s === 'custom' ? l : idn.status[s].label}`); load(); }} />
       )}
+      {modal?.k === 'import' && <ImportDialog cats={data.categories} items={data.items} onClose={() => setModal(null)} onDone={load} />}
       {modal?.k === 'cats' && <CatsDialog data={data} quick={quick} onClose={() => setModal(null)} reload={load} move={(kind, id, dir) => move(kind, id, dir)} />}
     </div>
   );
