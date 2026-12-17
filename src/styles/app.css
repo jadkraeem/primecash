@@ -1104,3 +1104,14 @@ html { scrollbar-gutter: stable; }
 .import-table { max-height: 46vh; overflow-y: auto; }
 .import-table table.data th { position: sticky; top: 0; z-index: 1; }
 .import-table .badge svg { vertical-align: -2px; }
+
+/* اقتراح المقادير */
+.sug-start { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sug-box { display: grid; gap: 10px; padding: 14px; border: 1px dashed var(--brand); background: var(--bg-2); }
+.sug-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.sug-head b { display: inline-flex; align-items: center; gap: 6px; }
+.sug-line { display: grid; grid-template-columns: auto minmax(0, 1fr) 96px auto; align-items: center; gap: 8px; }
+.sug-line input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--brand); }
+.sug-line.is-off { opacity: .55; }
+.sug-note { grid-column: 2 / -1; margin-top: -4px; }
+@media (max-width: 420px) { .sug-line { grid-template-columns: auto minmax(0, 1fr) 70px auto; gap: 6px; } }

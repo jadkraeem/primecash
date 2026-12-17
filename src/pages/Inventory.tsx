@@ -1,9 +1,9 @@
 // =========================================================
-// «المخزون والجرد»: المواد ورصيدها، الشراء والهدر، وصفة كل صنف (تُخصم تلقائياً عند البيع)،
+// «المخزون والجرد»: المواد ورصيدها، الشراء والهدر، وصفة كل صنف (تُخصم تلقائياً عند البيع) مع «اقتراح مقادير» (lib/recipe-suggest.ts)،
 // الجرد، سجل الحركات، وتقرير الكلفة والربح. الحسابات والصلاحيات في القاعدة (inv_* في pv_0008).
 // =========================================================
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ClipboardCheck, Pencil, Plus, Search, ShoppingCart, Trash2, X } from 'lucide-react';
+import { Check, ClipboardCheck, Pencil, Plus, Search, ShoppingCart, Sparkles, Trash2, X } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { fmtNum, fmtPrice, parseDecimal, parseNumber } from '../lib/format';
 import { fmtWhen, rangeDates, type RangeKey } from '../lib/dates';
@@ -15,6 +15,7 @@ import { ConnDot, Kpi, PageHead, RangeBar, Seg } from '../ui/kit';
 import { Bars } from '../ui/charts';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
+import { askAssistant, libraryFor, matchMaterial, type Suggestion } from '../lib/recipe-suggest';
 
 type Unit = 'g' | 'ml' | 'pc';
 interface Mat { id: number; name: string; unit: Unit; stock: number; min: number; cost: number; used_in: number }
@@ -161,21 +162,74 @@ function MoveForm({ mode, mats, start, onClose, onDone }: { mode: 'buy' | 'waste
   );
 }
 
+/** سطر مقترح: المادة الموجودة المطابقة (أو 0 = مادة جديدة بالاسم المقترح) والكمية قابلة للتعديل */
+interface SugLine { name: string; unit: Unit; qty: string; note?: string; mat: number; on: boolean }
+
 function RecipeForm({ it, mats, onClose, onDone }: { it: InvItem; mats: Mat[]; onClose: () => void; onDone: () => void }) {
   const { business } = useBusiness();
   const toast = useToast();
-  const [rows, setRows] = useState(it.recipe.map((l) => ({ material_id: l.material_id, qty: fmtDec(Number(l.qty)).replace(/,/g, '') })));
+  // material_id سالب = مادة جديدة من الاقتراح، تُنشأ عند «حفظ المقادير» فقط
+  const [rows, setRows] = useState<Array<{ material_id: number; qty: string; fresh?: { name: string; unit: Unit } }>>(it.recipe.map((l) => ({ material_id: l.material_id, qty: fmtDec(Number(l.qty)).replace(/,/g, '') })));
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sug, setSug] = useState<null | { src: 'lib' | 'ai'; title: string; note: string; lines: SugLine[] }>(null);
+  const [sugBusy, setSugBusy] = useState(false);
+  const [sugErr, setSugErr] = useState('');
+  const hasAI = !!business.modules.ai;
   const mat = (id: number) => mats.find((m) => m.id === id);
+  const unitOf = (r: { material_id: number; fresh?: { unit: Unit } }) => r.fresh?.unit ?? mat(r.material_id)?.unit ?? 'pc';
   const cost = rows.reduce((a, r) => a + (parseQty(r.qty) || 0) * Number(mat(r.material_id)?.cost || 0), 0);
   const mg = marginOf({ price: it.price, cost });
+
+  const toLines = (list: Suggestion[]): SugLine[] => list.map((x) => ({ name: x.name, unit: x.unit, qty: String(x.qty), note: x.note, mat: matchMaterial(x, mats)?.id ?? 0, on: true }));
+  async function askAI() {
+    setSugErr(''); setSugBusy(true);
+    try {
+      const r = await askAssistant(business.id, { name: it.name, category: it.category });
+      if (!r.lines.length) setSugErr('لم يجد المساعد مقادير مؤكدة لهذا الصنف. أضفها يدوياً بزر «مادة».');
+      else setSug({ src: 'ai', title: 'اقتراح المساعد الذكي', note: r.note || 'راجع الكميات: هي تقدير لحصة واحدة.', lines: toLines(r.lines) });
+    } catch (e) { setSugErr((e as Error).message); }
+    setSugBusy(false);
+  }
+  function suggest() {
+    const lib = libraryFor(it.name);
+    if (lib) { setSugErr(''); setSug({ src: 'lib', title: lib.title, note: lib.note, lines: toLines(lib.lines) }); return; }
+    if (hasAI) { askAI(); return; }
+    setSugErr('هذا الصنف ليس في مكتبة المقادير القياسية. أضف المقادير يدوياً، أو فعّل «المساعد الذكي» في باقتك ليقترحها.');
+  }
+  function applySug() {
+    if (!sug) return;
+    const picked = sug.lines.filter((l) => l.on);
+    if (!picked.length) { setSugErr('اختر مادة واحدة على الأقل.'); return; }
+    if (picked.some((l) => !(parseQty(l.qty) && parseQty(l.qty)! > 0))) { setSugErr('اكتب كمية صحيحة لكل مادة مختارة.'); return; }
+    let next = [...rows];
+    let tmp = Math.min(0, ...rows.map((r) => r.material_id)) - 1;
+    for (const l of picked) {
+      if (l.mat) {
+        const i = next.findIndex((r) => r.material_id === l.mat);
+        if (i >= 0) next[i] = { ...next[i], qty: l.qty }; else next.push({ material_id: l.mat, qty: l.qty });
+      } else {
+        const i = next.findIndex((r) => r.fresh && r.fresh.name === l.name);
+        if (i >= 0) next[i] = { ...next[i], qty: l.qty }; else next.push({ material_id: tmp--, qty: l.qty, fresh: { name: l.name, unit: l.unit } });
+      }
+    }
+    setRows(next); setSug(null); setSugErr('');
+    toast('أُضيفت المقادير المختارة. راجعها ثم اضغط «حفظ المقادير».');
+  }
+
   async function save() {
-    const lines = rows.map((r) => ({ material_id: r.material_id, qty: parseQty(r.qty) }));
-    if (lines.some((l) => !(l.qty && l.qty > 0))) { setErr('اكتب كمية لكل مادة (أو احذفها).'); return; }
+    const lines = rows.map((r) => ({ ...r, q: parseQty(r.qty) }));
+    if (lines.some((l) => !(l.q && l.q > 0))) { setErr('اكتب كمية لكل مادة (أو احذفها).'); return; }
     if (new Set(lines.map((l) => l.material_id)).size !== lines.length) { setErr('توجد مادة مكررة.'); return; }
-    setBusy(true);
-    const { error } = await sb.rpc('inv_set_recipe', { p_cafe: business.id, p_item: it.id, p_lines: lines.map((l) => ({ material_id: l.material_id, qty: String(round3(l.qty!)) })) });
+    setBusy(true); setErr('');
+    // المواد الجديدة المقترحة تُنشأ الآن فقط (بعد التأكيد)
+    const ids = new Map<number, number>();
+    for (const l of lines.filter((x) => x.fresh)) {
+      const { data, error } = await sb.rpc('inv_save_material', { p_cafe: business.id, p_id: null, p_name: l.fresh!.name, p_unit: l.fresh!.unit, p_min: 0 });
+      if (error) { setBusy(false); setErr(`تعذّر إنشاء المادة «${l.fresh!.name}»: ${errText(error)}`); return; }
+      ids.set(l.material_id, Number(data));
+    }
+    const { error } = await sb.rpc('inv_set_recipe', { p_cafe: business.id, p_item: it.id, p_lines: lines.map((l) => ({ material_id: ids.get(l.material_id) ?? l.material_id, qty: String(round3(l.q!)) })) });
     setBusy(false);
     if (error) { setErr(errText(error)); return; }
     onDone();
@@ -183,21 +237,60 @@ function RecipeForm({ it, mats, onClose, onDone }: { it: InvItem; mats: Mat[]; o
   return (
     <Modal title={`مقادير ${it.name} وكلفته`} onClose={onClose} wide>
       <div className="form">
+        {!sug && (
+          <div className="sug-start">
+            <button className="btn btn-sm" type="button" disabled={sugBusy} onClick={suggest}><Sparkles size={14} /> {sugBusy ? 'المساعد يحضّر الاقتراح…' : 'اقتراح مقادير'}</button>
+            <small className="muted">اقتراح فقط: تختار منه وتعدّل، ولا يُحفظ شيء قبل «حفظ المقادير».</small>
+          </div>
+        )}
+        {sugErr && <p className="form-error" role="alert">{sugErr}</p>}
+        {sug && (
+          <section className="card sug-box" aria-label="المقادير المقترحة">
+            <div className="sug-head">
+              <b><Sparkles size={15} /> {sug.title}</b>
+              <span className={`badge ${sug.src === 'lib' ? 'is-ok' : 'is-gold'}`}>{sug.src === 'lib' ? 'مقادير قياسية' : 'تقدير المساعد'}</span>
+            </div>
+            <p className="muted small">{sug.note}</p>
+            {sug.lines.map((l, i) => {
+              const set = (p: Partial<SugLine>) => setSug({ ...sug, lines: sug.lines.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+              const sameUnit = mats.filter((m) => m.unit === l.unit);
+              return (
+                <div key={i} className={`sug-line${l.on ? '' : ' is-off'}`}>
+                  <input type="checkbox" checked={l.on} aria-label={`اختيار ${l.name}`} onChange={(e) => set({ on: e.target.checked })} />
+                  <select className="input" value={l.mat} aria-label="المادة" onChange={(e) => set({ mat: Number(e.target.value) })}>
+                    <option value={0}>مادة جديدة: {l.name}</option>
+                    {sameUnit.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  </select>
+                  <input className="input num qty-in" inputMode="decimal" dir="ltr" value={l.qty} aria-label="الكمية" onChange={(e) => set({ qty: e.target.value })} />
+                  <small className="muted nowrap">{UNITS[l.unit].name}</small>
+                  {l.note && <small className="muted sug-note">{l.note}</small>}
+                </div>
+              );
+            })}
+            <div className="row row-start">
+              <button className="btn btn-primary btn-sm" type="button" onClick={applySug}><Check size={14} /> أضف المختار إلى المقادير</button>
+              {sug.src === 'lib' && hasAI && <button className="btn btn-sm" type="button" disabled={sugBusy} onClick={askAI}><Sparkles size={14} /> {sugBusy ? 'جارٍ السؤال…' : 'اسأل المساعد بدلاً من ذلك'}</button>}
+              <button className="btn btn-sm btn-ghost" type="button" onClick={() => setSug(null)}>إلغاء</button>
+            </div>
+          </section>
+        )}
         {rows.length ? rows.map((r, i) => (
-          <div key={i} className="cat-line">
-            <select className="input" value={r.material_id} aria-label="المادة" onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, material_id: Number(e.target.value) } : x)))}>
+          <div key={r.material_id} className="cat-line">
+            <select className="input" value={r.material_id} aria-label="المادة" onChange={(e) => setRows(rows.map((x, j) => (j === i ? { material_id: Number(e.target.value), qty: x.qty } : x)))}>
+              {r.fresh && <option value={r.material_id}>{r.fresh.name} (مادة جديدة)</option>}
               {mats.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
             <input className="input num qty-in" inputMode="decimal" dir="ltr" value={r.qty} aria-label="الكمية" onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))} />
-            <small className="muted nowrap">{UNITS[mat(r.material_id)?.unit ?? 'pc'].name}</small>
+            <small className="muted nowrap">{UNITS[unitOf(r)].name}</small>
             <button className="icon-btn icon-btn-sm is-danger" type="button" aria-label="احذف المادة" onClick={() => setRows(rows.filter((_, j) => j !== i))}><X size={15} /></button>
           </div>
-        )) : <p className="muted">لم تُحدَّد مقادير بعد. اضغط «مادة» وأضف ما يدخل في الصنف وكميته.</p>}
+        )) : <p className="muted">لم تُحدَّد مقادير بعد. اضغط «اقتراح مقادير»، أو «مادة» وأضف ما يدخل في الصنف وكميته.</p>}
         <div><button className="btn btn-sm" type="button" onClick={() => {
           const free = mats.find((m) => !rows.some((r) => r.material_id === m.id));
-          if (!free) { toast('كل المواد موجودة في الوصفة.', true); return; }
+          if (!free) { toast(mats.length ? 'كل المواد موجودة في الوصفة.' : 'لا توجد مواد بعد: استعمل «اقتراح مقادير» أو أضف مادة خام أولاً.', true); return; }
           setRows([...rows, { material_id: free.id, qty: '' }]);
         }}><Plus size={14} /> مادة</button></div>
+        {rows.some((r) => r.fresh) && <p className="muted small">المواد الجديدة تُضاف إلى المخزون عند الحفظ برصيد صفر. سجّل شراءها لتظهر كلفتها.</p>}
         <div className="card sum-box">
           <div><span>سعر البيع</span><b className="money">{fmtPrice(it.price)}</b></div>
           <div><span>كلفة المواد</span><b className="money">{fmtPrice(Math.round(cost))}</b></div>
@@ -443,7 +536,7 @@ export default function Inventory({ mode = 'stock' }: { mode?: 'stock' | 'recipe
                         <p className="muted small">{text}</p>
                         <p className="small">الكلفة <b className="money">{fmtPrice(it.cost)}</b> · الربح <b className={`money ${pctTone(mg.pct)}`}>{fmtPrice(mg.amount)} ({fmtNum(mg.pct)}٪)</b></p>
                       </> : <p className="small"><span className="badge is-warn">{rec ? 'بلا مقادير' : 'بلا وصفة'}</span> <span className="muted">لا يُخصم شيء عند بيعه</span></p>}
-                      <div className="row row-start"><button className="btn btn-sm" type="button" onClick={() => { if (!data.materials.length) { toast(rec ? 'أضف مادة خام أولاً بزر «مادة خام».' : 'أضف مواد أولاً من «المواد».', true); return; } setModal({ k: 'recipe', it }); }}><Pencil size={14} /> {it.recipe.length ? (rec ? 'تعديل المقادير' : 'تعديل الوصفة') : (rec ? 'أضف المقادير' : 'أضف وصفة')}</button></div>
+                      <div className="row row-start"><button className="btn btn-sm" type="button" onClick={() => setModal({ k: 'recipe', it })}><Pencil size={14} /> {it.recipe.length ? (rec ? 'تعديل المقادير' : 'تعديل الوصفة') : (rec ? 'أضف المقادير' : 'أضف وصفة')}</button></div>
                     </article>
                   );
                 })}
