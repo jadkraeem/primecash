@@ -17,7 +17,7 @@ export function ToolGate({ id, children }: { id: string; children: ReactNode }) 
   const { business } = useBusiness();
   const t = TOOLS.find((x) => x.id === id);
   if (!t) return null;
-  if (!t.roles.includes(business.role)) {
+  if (!t.roles.includes(business.role) && !(business.role === 'cashier' && t.perm && business.perms?.includes(t.perm))) {
     return (
       <StateBox icon="lock" title="هذه الأداة ليست ضمن صلاحياتك">
         <p>مخصّصة لـ: {t.roles.map((r) => ROLE_LABEL[r]).join('، ')}. إذا احتجتها فاطلب من صاحب العمل تغيير دورك.</p>

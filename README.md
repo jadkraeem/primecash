@@ -263,3 +263,11 @@ Powered by jad_kraeem · PrimeView برايم فيو
 
 ## تنبيهات الأخطاء
 أي خطأ يقع عند المستخدم (في برايم كاش أو تطبيق الموظفين) يُرسل تلقائياً إلى لوحة إدارة برايم فيو مع معرّف النشاط فقط ([src/lib/errors.ts](src/lib/errors.ts)، pv_0088)، فيصل المدير إشعار فوري. الضجيج المعتاد (انقطاع الإنترنت، تحميل نسخة جديدة) لا يُرسل.
+
+
+## الصلاحيات (pv_0092)
+- صفحة «الصلاحيات» (`/permissions`) للمالك فقط: يفتح للكاشير عمليات كانت للمالك والمدير.
+- المفاتيح: `price` (الخصم وتغيير السعر، محفوظ في `order_settings.cashier_price`)، `orders`، `tables`، `schedule`، `menu`، `inventory`، `suppliers`، `reports`، `expenses`، `credit`، `loyalty`، `wifi`، `print`، `audit`.
+- التخزين في `private.cashier_perms`، والقفل في القاعدة عبر `private.perm_ok(cafe, role, key)` داخل كل دالة معنية (pc_assert، inv_assert، loy_assert، wifi_assert، menu_assert_edit، report، dashboard، order_edit…).
+- `my_cafes` تعيد `perms` للكاشير، فتظهر له الأدوات المفتوحة (`Tool.perm` في lib/tools.ts) والأزرار (`can()` في lib/perms.ts).
+- لا تُفتح للكاشير أبداً: الفريق، الفروع، سعر الدولار، النسخ الاحتياطي، الإعدادات العامة، وصفحة الصلاحيات.

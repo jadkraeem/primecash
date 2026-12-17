@@ -18,6 +18,7 @@ import { Modal, useDialogs } from '../ui/dialog';
 import { ConnDot, Kpi, PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
+import { can } from '../lib/perms';
 
 interface Card { id: number; name: string | null; phone: string; token: string; stamps: number; needed: number; reward: string; ready: boolean; rewards: number; earned: number; last_at: string; found?: boolean }
 interface MoveRow { at: string; card: string | null; phone: string; kind: keyof typeof KIND; delta: number; note: string | null; by: string | null }
@@ -232,7 +233,7 @@ export default function Loyalty() {
   const [modal, setModal] = useState<null | { k: 'new'; phone?: string } | { k: 'edit' | 'adjust' | 'qr' }>(null);
   const foundRef = useRef<HTMLDivElement>(null);
   const [scan, setScan] = useState(false);
-  const boss = ['owner', 'manager'].includes(business.role);
+  const boss = can(business, 'loyalty');
 
   const load = useCallback(async () => {
     const { data: d, error: e } = await sb.rpc('loyalty_admin', { p_cafe: business.id });

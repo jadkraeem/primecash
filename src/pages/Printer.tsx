@@ -17,6 +17,7 @@ import { useBusiness } from '../session/session';
 import { PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
+import { can } from '../lib/perms';
 
 const KINDS: Record<'kitchen' | 'invoice', string> = { kitchen: 'ورقة المطبخ', invoice: 'الفاتورة' };
 const FIELDS: Record<keyof PaperKind, string> = { font: 'حجم الخط ٪', min: 'أقل طول للورقة (ملم)', extra: 'فراغ في آخر الورقة (ملم)' };
@@ -31,7 +32,7 @@ function Preview({ tpl, paper }: { tpl: string; paper: Paper }) {
 export default function Printer() {
   const { business, profile } = useBusiness();
   const toast = useToast();
-  const boss = business.role === 'owner' || business.role === 'manager';
+  const boss = can(business, 'print');
   const [st, setSt] = useState<PrintSettings | null>(null);
   const [error, setError] = useState('');
   const [design, setDesign] = useState<ReceiptDesign>(() => receiptDefault(business.kind));

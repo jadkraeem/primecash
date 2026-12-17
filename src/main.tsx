@@ -64,6 +64,7 @@ const Pin = lz(() => import('./pages/Pin'));
 const Hall = lz(() => import('./pages/Hall'));
 const Approvals = lz(() => import('./pages/Approvals'));
 const Audit = lz(() => import('./pages/Audit'));
+const Permissions = lz(() => import('./pages/Permissions'));
 const warm = () => loaders.forEach((f) => { f().catch(() => undefined); });
 if ('requestIdleCallback' in window) window.requestIdleCallback(() => setTimeout(warm, 1500)); else setTimeout(warm, 3000);
 
@@ -153,6 +154,7 @@ const router = createBrowserRouter([
       { path: 'school', element: <ToolGate id="school"><School /></ToolGate> },
       { path: 'approvals', element: <ToolGate id="approvals"><Approvals /></ToolGate> },
       { path: 'audit', element: <ToolGate id="audit"><Audit /></ToolGate> },
+      { path: 'permissions', element: <ToolGate id="perms"><Permissions /></ToolGate> },
       { path: 'preorders', element: <ToolGate id="preorders"><Preorders /></ToolGate> },
       { path: 'team', element: <ToolGate id="team"><Team /></ToolGate> },
       // الصفحتان القديمتان صارتا ضمن «الفريق والدوام»

@@ -19,6 +19,7 @@ import { Modal } from '../../ui/dialog';
 import { Seg } from '../../ui/kit';
 import { Spinner } from '../../ui/states';
 import { useToast } from '../../ui/toast';
+import { can } from '../../lib/perms';
 
 const PRINT_KEY = 'pv-pay-print';
 const printAfter = () => { try { return localStorage.getItem(PRINT_KEY) === '1'; } catch { return false; } };
@@ -202,7 +203,7 @@ export function EditDialog({ o, canPrice = false, onClose, onDone }: { o: Order;
   const discChanged = dOk && (dPct !== origPct || (dPct > 0 && disc.reason.trim() !== (o.discount_reason || '')));
   // الخصم الجديد للمالك والمدير، أو للكاشير المسموح له بالأسعار؛ وإلا يُرسل للموافقة
   const discNeedsOk = discChanged && dPct! > 0 && !isBoss(business.role) && !canPrice;
-  const direct = (isBoss(business.role) || orderDirect(o)) && !discNeedsOk;
+  const direct = (can(business, 'orders') || orderDirect(o)) && !discNeedsOk;
   const [lines, setLines] = useState(o.lines.map((l) => ({ ...l, note: l.note || '', orig: { qty: l.qty, note: l.note || '' } })));
   const [added, setAdded] = useState<Array<{ item: number; name: string; price: number; qty: number }>>([]);
   const [menu, setMenu] = useState<MenuItem[] | null>(null);

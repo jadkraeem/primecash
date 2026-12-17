@@ -6,7 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard, ReceiptText, ChefHat, Wallet, ChartColumn, Trophy, BriefcaseBusiness, Package, BookOpen,
   BadgePercent, DollarSign, Printer, History, BellRing, ScanEye, Users, Store, Ticket, Wifi, Nfc, DatabaseBackup,
-  HandCoins, CalendarClock, Clock, Truck, GraduationCap, Settings, CircleHelp, Headset, Hand, Scale, QrCode,
+  HandCoins, CalendarClock, Clock, Truck, GraduationCap, Settings, CircleHelp, Headset, Hand, Scale, QrCode, ShieldCheck,
 } from 'lucide-react';
 import { identityOf } from '../business/identity';
 import type { BusinessKind, BusinessProfile } from '../business/profiles';
@@ -31,6 +31,8 @@ export interface Tool {
   /** أنواع النشاط التي تناسبها الأداة (غيابها: كلها) */
   kinds?: BusinessKind[];
   path: string;
+  /** صلاحية تفتح الأداة للكاشير إن منحها المالك (صفحة «الصلاحيات») */
+  perm?: string;
 }
 
 // المطبخ: شاشة الطلبات وحدها (تحضير ← جاهز + ورقة المطبخ)، ولا يرى أي أداة أخرى
@@ -40,7 +42,7 @@ const BOSS: Role[] = ['owner', 'manager'];
 
 export const TOOLS: Tool[] = [
   // ---------- البيع اليومي ----------
-  { id: 'dashboard', group: 'sell', icon: LayoutDashboard, label: () => 'نظرة عامة', module: 'accounting', roles: BOSS, path: '/' },
+  { id: 'dashboard', group: 'sell', icon: LayoutDashboard, label: () => 'نظرة عامة', module: 'accounting', roles: BOSS, perm: 'reports', path: '/' },
   { id: 'orders', group: 'sell', icon: ReceiptText, label: (p) => `${p.sales} والبيع`, module: 'orders', roles: STAFF, path: '/orders' },
   { id: 'kitchen', group: 'sell', icon: ChefHat, label: () => 'شاشة المطبخ', module: 'kitchen', roles: ALL, dineIn: true, path: '/kitchen' },
   { id: 'tables', group: 'sell', icon: QrCode, label: () => 'الطاولات ورموز QR', module: 'orders', roles: STAFF, dineIn: true, path: '/tables' },
@@ -56,21 +58,22 @@ export const TOOLS: Tool[] = [
 
   // ---------- المنيو والمخزون ----------
   { id: 'catalog', group: 'stock', icon: BookOpen, label: (p) => `إدارة ${p.catalog}`, module: 'menu', roles: STAFF, kinds: ['cafe', 'restaurant', 'shop', 'pharmacy', 'library', 'flowers', 'warehouse'], path: '/catalog' },
-  { id: 'recipes', group: 'stock', icon: Scale, label: () => 'المقادير والكلفة', module: 'inventory', roles: BOSS, kinds: ['cafe', 'restaurant'], path: '/recipes' },
+  { id: 'recipes', group: 'stock', icon: Scale, label: () => 'المقادير والكلفة', module: 'inventory', roles: BOSS, perm: 'inventory', kinds: ['cafe', 'restaurant'], path: '/recipes' },
   { id: 'inventory', group: 'stock', icon: Package, label: () => 'المخزون والجرد', module: 'inventory', roles: STAFF, kinds: ['cafe', 'restaurant', 'shop', 'pharmacy', 'library', 'flowers', 'warehouse'], path: '/inventory' },
-  { id: 'suppliers', group: 'stock', icon: Truck, label: () => 'الموردون والمشتريات', module: 'suppliers', roles: BOSS, path: '/suppliers' },
+  { id: 'suppliers', group: 'stock', icon: Truck, label: () => 'الموردون والمشتريات', module: 'suppliers', roles: BOSS, perm: 'suppliers', path: '/suppliers' },
   { id: 'fx', group: 'stock', icon: DollarSign, label: () => 'سعر الدولار', module: 'menu', roles: ['owner'], kinds: ['cafe', 'restaurant', 'shop', 'pharmacy', 'library', 'flowers'], path: '/fx' },
 
   // ---------- المحاسبة ----------
   { id: 'cash', group: 'money', icon: Wallet, label: () => 'الصندوق والورديات', module: 'accounting', roles: STAFF, path: '/cash' },
-  { id: 'reports', group: 'money', icon: ChartColumn, label: () => 'التقارير', module: 'accounting', roles: BOSS, path: '/reports' },
-  { id: 'items', group: 'money', icon: Trophy, label: (p) => `تقرير ال${identityOf(p.kind).items}`, module: 'accounting', roles: BOSS, kinds: ['cafe', 'restaurant', 'shop', 'pharmacy', 'library', 'flowers', 'warehouse'], path: '/items' },
+  { id: 'reports', group: 'money', icon: ChartColumn, label: () => 'التقارير', module: 'accounting', roles: BOSS, perm: 'reports', path: '/reports' },
+  { id: 'items', group: 'money', icon: Trophy, label: (p) => `تقرير ال${identityOf(p.kind).items}`, module: 'accounting', roles: BOSS, perm: 'reports', kinds: ['cafe', 'restaurant', 'shop', 'pharmacy', 'library', 'flowers', 'warehouse'], path: '/items' },
   { id: 'payroll', group: 'money', icon: BriefcaseBusiness, label: () => 'الرواتب', module: 'accounting', roles: STAFF, path: '/payroll' },
   { id: 'school', group: 'money', icon: GraduationCap, label: () => 'الطلاب والأقساط', module: 'school', roles: STAFF, kinds: ['school'], path: '/school' },
 
   // ---------- الفريق ----------
   { id: 'team', group: 'team', icon: Users, label: () => 'الفريق والدوام', module: null, roles: BOSS, path: '/team' },
-  { id: 'audit', group: 'team', icon: ScanEye, label: () => 'سجل التتبع', module: null, roles: BOSS, path: '/audit' },
+  { id: 'audit', group: 'team', icon: ScanEye, label: () => 'سجل التتبع', module: null, roles: BOSS, perm: 'audit', path: '/audit' },
+  { id: 'perms', group: 'team', icon: ShieldCheck, label: () => 'الصلاحيات', module: null, roles: ['owner'], path: '/permissions' },
   { id: 'branches', group: 'team', icon: Store, label: () => 'الفروع', module: 'branch', roles: ['owner'], path: '/branches' },
 
   // ---------- النظام ----------
@@ -86,7 +89,7 @@ export const TOOLS: Tool[] = [
 
 /** الأدوات المفتوحة لهذا الحساب ولدوره ولنوع نشاطه، وضمن ما اختارته الإدارة له (المساعدة والإعدادات دائماً) */
 export const toolsFor = (b: Business, p: BusinessProfile) =>
-  TOOLS.filter((t) => (!t.module || b.modules?.[t.module]) && t.roles.includes(b.role) && (!t.dineIn || p.dineIn) && (!t.kinds || t.kinds.includes(p.kind))
+  TOOLS.filter((t) => (!t.module || b.modules?.[t.module]) && (t.roles.includes(b.role) || (b.role === 'cashier' && !!t.perm && !!b.perms?.includes(t.perm))) && (!t.dineIn || p.dineIn) && (!t.kinds || t.kinds.includes(p.kind))
     && (!b.tools || t.id === 'help' || t.id === 'settings' || b.tools.includes(t.id))
     // مشروع خاص: أدواته في تطبيقه، وهنا الفريق والإعدادات والمساعدة فقط
     && (!b.external || t.id === 'team' || t.id === 'settings' || t.id === 'help'));

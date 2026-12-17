@@ -17,6 +17,7 @@ import { Modal, useDialogs } from '../ui/dialog';
 import { ConnDot, Kpi, PageHead } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
+import { can } from '../lib/perms';
 
 interface Expense { id: number; at: string; category: string; note: string | null; amount: number; from_drawer: boolean; by: string; mine?: boolean }
 interface OpenShift extends ShiftDoc { orders: number }
@@ -133,7 +134,9 @@ export default function Cash() {
   const { business } = useBusiness();
   const toast = useToast();
   const dialogs = useDialogs();
-  const boss = business.role === 'owner' || business.role === 'manager';
+  // تعديل المصاريف دون موافقة، وسجل الورديات: للمالك والمدير، أو للكاشير إن فتحهما له المالك
+  const boss = can(business, 'expenses');
+  const seeShifts = can(business, 'reports');
   const [cur, setCur] = useState<Current | null>(null);
   const [past, setPast] = useState<Past[] | null>(null);
   const [pending, setPending] = useState<Map<number, Pending>>(new Map());
@@ -150,11 +153,11 @@ export default function Cash() {
     const { data: rq } = await sb.rpc('requests_list', { p_cafe: business.id, p_pending_only: true });
     const rows = ((rq as { rows?: Pending[] } | null)?.rows || []).filter((r) => r.status === 'pending' && r.expense_id);
     setPending(new Map(rows.map((r) => [r.expense_id!, r])));
-    if (boss) {
+    if (seeShifts) {
       const { data: h, error: he } = await sb.rpc('shifts_list', { p_cafe: business.id, p_limit: 30 });
       if (!he) setPast(h as Past[]);
     }
-  }, [business.id, boss]);
+  }, [business.id, seeShifts]);
 
   useEffect(() => { setCur(null); load(); }, [load]);
   const conn = useCafeChanges(business.id, load);
@@ -242,7 +245,7 @@ export default function Cash() {
         </>
       )}
 
-      {boss && (
+      {seeShifts && (
         <section className="section">
           <h3>الورديات السابقة</h3>
           {!past?.length ? <p className="empty">لا توجد ورديات مغلقة بعد.</p> : (

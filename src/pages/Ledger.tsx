@@ -15,6 +15,8 @@ import { Modal, useDialogs } from '../ui/dialog';
 import { Kpi, PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
+import { can } from '../lib/perms';
+import type { Business } from '../session/types';
 
 type Mode = 'credit' | 'suppliers';
 interface Party { id: number; name: string; phone: string; note: string; active: boolean; balance: number; last_at: string | null; credit_limit?: number | null; bought_30?: number }
@@ -197,7 +199,7 @@ export default function Ledger({ mode }: { mode: Mode }) {
   const parties = useMemo(() => (data ? (mode === 'credit' ? data.customers : data.suppliers) || [] : []), [data, mode]);
   if (!data) return error ? <StateBox title="تعذّر التحميل"><p>{error}</p><button className="btn" type="button" onClick={load}>إعادة المحاولة</button></StateBox> : <Spinner />;
 
-  const boss = data.role === 'owner' || data.role === 'manager';
+  const boss = can({ role: data.role as Business['role'], perms: business.perms }, mode === 'credit' ? 'credit' : 'suppliers');
   const total = parties.reduce((a, p) => a + Math.max(p.balance, 0), 0);
   const open = parties.filter((p) => p.balance > 0).length;
   const shown = parties.filter((p) => (!q.trim() || p.name.includes(q.trim()) || p.phone.includes(q.trim())) && (!onlyOpen || p.balance > 0));

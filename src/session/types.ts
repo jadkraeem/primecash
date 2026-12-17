@@ -34,6 +34,8 @@ export interface Business {
   duty?: Duty | null;
   /** مشروع خاص من برايم فيو (مثل ديلي دوز): له تطبيقه، وهنا إدارة فريقه فقط */
   external?: External | null;
+  /** صلاحيات فتحها المالك للكاشير (pv_0092) */
+  perms?: string[] | null;
 }
 
 export const ROLE_LABEL: Record<Role, string> = { owner: 'المالك', manager: 'مدير', cashier: 'كاشير', kitchen: 'مطبخ' };

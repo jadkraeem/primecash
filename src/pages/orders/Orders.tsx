@@ -21,7 +21,8 @@ import { ConnDot, PageHead, Seg } from '../../ui/kit';
 import { Spinner, StateBox } from '../../ui/states';
 import { useToast } from '../../ui/toast';
 import Pos from './Pos';
-import { EditDialog, MoveDialog, PayDialog, SettingsDialog, isBoss, orderDirect, type Paid } from './dialogs';
+import { EditDialog, MoveDialog, PayDialog, SettingsDialog, orderDirect, type Paid } from './dialogs';
+import { can } from '../../lib/perms';
 
 type View = 'active' | 'new' | 'preparing' | 'ready' | 'unpaid' | 'today' | 'history';
 type PayF = 'all' | 'paid' | 'unpaid' | 'cash' | 'card' | 'transfer';
@@ -164,7 +165,8 @@ export default function Orders() {
   const toast = useToast();
   const dialogs = useDialogs();
   const [params, setParams] = useSearchParams();
-  const boss = isBoss(business.role);
+  const boss = can(business, 'orders');
+  const tablesBoss = can(business, 'tables');
   const canPay = !!business.modules?.accounting && business.role !== 'kitchen';
   const dineIn = profile.dineIn;
   const flow = flowOf(profile.kind);
@@ -174,7 +176,7 @@ export default function Orders() {
   const [pending, setPending] = useState<Map<number, Pending>>(new Map());
   const [modal, setModal] = useState<null | { k: 'pay' | 'edit' | 'move'; o: Order } | { k: 'settings' }>(null);
   // الرابط من صفحة الإعدادات (?settings=1) يفتح النافذة مرة واحدة بعد وصول البيانات
-  const wantSettings = useRef(params.get('settings') === '1' && boss);
+  const wantSettings = useRef(params.get('settings') === '1' && tablesBoss);
   const allDay = view === 'today' || view === 'unpaid';
   // تصفية موسّعة: بحث، نوع الطلب، الحالة، الدفع، الطاولة، وأيام سابقة
   const [q, setQ] = useState('');
@@ -289,7 +291,7 @@ export default function Orders() {
   const head = (
     <PageHead title={`${profile.sales} والبيع`} sub={<><ConnDot conn={conn} /> {dineIn ? 'تصل الطلبات من صفحة الزبائن ومن نقطة البيع لحظياً، مع صوت تنبيه.' : 'كل عملية بيع تُسجَّل هنا لحظياً.'}</>}>
       <button className="btn btn-primary" type="button" onClick={() => { setPos(true); window.scrollTo(0, 0); }}><Plus size={16} /> {profile.sale} جديد</button>
-      {boss && <button className="btn" type="button" disabled={!callsReady} onClick={() => setModal({ k: 'settings' })}><Settings size={16} /> {dineIn ? 'الطاولات والإعدادات' : 'الإعدادات'}</button>}
+      {tablesBoss && <button className="btn" type="button" disabled={!callsReady} onClick={() => setModal({ k: 'settings' })}><Settings size={16} /> {dineIn ? 'الطاولات والإعدادات' : 'الإعدادات'}</button>}
     </PageHead>
   );
   const tools = <div className="row row-start order-toolbar"><SoundBtn />{dineIn && <AutoPrintBtn />}</div>;

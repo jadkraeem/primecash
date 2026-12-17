@@ -16,6 +16,7 @@ import { Bars } from '../ui/charts';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
 import { askAssistant, libraryFor, matchMaterial, type Suggestion } from '../lib/recipe-suggest';
+import { can } from '../lib/perms';
 
 type Unit = 'g' | 'ml' | 'pc';
 interface Mat { id: number; name: string; unit: Unit; stock: number; min: number; cost: number; used_in: number }
@@ -423,7 +424,7 @@ export default function Inventory({ mode = 'stock' }: { mode?: 'stock' | 'recipe
   const [tab, setTab] = useState<Tab>(rec ? 'recipes' : 'materials');
   const [q, setQ] = useState('');
   const [modal, setModal] = useState<null | { k: 'mat'; m: Mat | null } | { k: 'buy' | 'waste'; id: number } | { k: 'recipe'; it: InvItem }>(null);
-  const boss = ['owner', 'manager'].includes(business.role);
+  const boss = can(business, 'inventory');
   const canBuy = business.role !== 'kitchen';
 
   const load = useCallback(async () => {
