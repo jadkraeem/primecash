@@ -193,7 +193,12 @@ function RecipeForm({ it, mats, onClose, onDone }: { it: InvItem; mats: Mat[]; o
   }
   function suggest() {
     const lib = libraryFor(it.name);
-    if (lib) { setSugErr(''); setSug({ src: 'lib', title: lib.title, note: lib.note, lines: toLines(lib.lines) }); return; }
+    // في الاسم كلمة لا تعرفها المكتبة (مثل «جزر» في «كيك جزر»): المساعد أدق، وإلا فتنبيه بها
+    if (lib && lib.extra.length && hasAI) { askAI(); return; }
+    if (lib) {
+      const warn = lib.extra.length ? ` انتبه: في اسم الصنف «${lib.extra.join(' ')}» ولم تُضَف لها مادة؛ أضفها إن كانت مكوّناً.` : '';
+      setSugErr(''); setSug({ src: 'lib', title: lib.title, note: lib.note + warn, lines: toLines(lib.lines) }); return;
+    }
     if (hasAI) { askAI(); return; }
     setSugErr('هذا الصنف ليس في مكتبة المقادير القياسية. أضف المقادير يدوياً، أو فعّل «المساعد الذكي» في باقتك ليقترحها.');
   }
