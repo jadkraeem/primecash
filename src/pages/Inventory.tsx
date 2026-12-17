@@ -185,7 +185,7 @@ function RecipeForm({ it, mats, onClose, onDone }: { it: InvItem; mats: Mat[]; o
   async function askAI() {
     setSugErr(''); setSugBusy(true);
     try {
-      const r = await askAssistant(business.id, { name: it.name, category: it.category });
+      const r = await askAssistant(business.id, { id: it.id, name: it.name, category: it.category });
       if (!r.lines.length) setSugErr('لم يجد المساعد مقادير مؤكدة لهذا الصنف. أضفها يدوياً بزر «مادة».');
       else setSug({ src: 'ai', title: 'اقتراح المساعد الذكي', note: r.note || 'راجع الكميات: هي تقدير لحصة واحدة.', lines: toLines(r.lines) });
     } catch (e) { setSugErr((e as Error).message); }
