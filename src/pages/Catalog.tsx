@@ -4,7 +4,7 @@
 // =========================================================
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  ArrowDown, ArrowUp, Camera, FileSpreadsheet, ChevronsDown, ChevronsUp, Copy, Combine, Download, ExternalLink, FolderTree, ImageOff, Pencil, Plus, Printer, Save, Search, Trash2,
+  ArrowDown, ArrowUp, Camera, FileSpreadsheet, ChevronsDown, ChevronsUp, Copy, Combine, Download, ExternalLink, FolderTree, ImageOff, Pencil, Plus, Printer, Save, Search, Tags, Trash2,
 } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { PRIMEVIEW_SITE } from '../lib/config';
@@ -21,6 +21,7 @@ import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
 import { similarOrder } from '../lib/similar';
 import { ImportDialog } from './CatalogImport';
+import { BulkOutDialog } from './CatalogBulkOut';
 
 interface Cat { id: number; name: string }
 interface Item {
@@ -308,7 +309,7 @@ export default function Catalog() {
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const [fcat, setFcat] = useState('all');
-  const [modal, setModal] = useState<null | { k: 'item'; item: Item | null } | { k: 'status'; ids: number[]; title: string } | { k: 'cats' } | { k: 'import' }>(null);
+  const [modal, setModal] = useState<null | { k: 'item'; item: Item | null } | { k: 'status'; ids: number[]; title: string } | { k: 'cats' } | { k: 'import' } | { k: 'bulkOut' }>(null);
 
   const load = useCallback(async () => {
     const { data: d, error: e } = await sb.rpc('menu_admin', { p_cafe: business.id });
@@ -389,6 +390,7 @@ export default function Catalog() {
       <PageHead title={`إدارة ${profile.catalog}`} sub={edit ? `أضف ${idn.sections} و${idn.items} وأسعارها${idn.image !== 'none' ? ' وصورها' : ''}.${idn.page ? ' ما تغيّره يظهر للزبائن فوراً.' : ''}` : `يمكنك تغيير حالة ${idn.items} («${idn.status.sold_out.label}» أو «${idn.status.available.label}»). تعديل الأسعار والإضافة من صلاحية المالك أو المدير.`}>
         {edit && <button className="btn" type="button" onClick={() => setModal({ k: 'cats' })}><FolderTree size={16} /> {the(idn.sections)}</button>}
         {edit && <button className="btn" type="button" onClick={() => setModal({ k: 'import' })} title="أضف أو حدّث عدداً كبيراً دفعة واحدة من ملف Excel"><FileSpreadsheet size={16} /> استيراد من Excel</button>}
+        {edit && profile.dineIn && data.items.length > 0 && <button className="btn" type="button" onClick={() => setModal({ k: 'bulkOut' })} title="اضبط سعر السفري والكاونتر لكل الأصناف أو لقسم دفعة واحدة"><Tags size={16} /> سعر السفري دفعة واحدة</button>}
         {edit && data.items.length > 2 && <button className="btn" type="button" onClick={arrangeSimilar} title="تجاور الأصناف المتشابهة في مكوناتها"><Combine size={16} /> ترتيب المتشابه</button>}
         {edit && <button className="btn btn-primary" type="button" disabled={!data.categories.length} onClick={() => setModal({ k: 'item', item: null })}><Plus size={16} /> {idn.newItem}</button>}
       </PageHead>
@@ -469,6 +471,7 @@ export default function Catalog() {
           onDone={(s, l) => { setModal(null); toast(`${modal.ids.length > 1 ? `${fmtNum(modal.ids.length)} ${idn.items}` : the(idn.item)}: ${s === 'custom' ? l : idn.status[s].label}`); load(); }} />
       )}
       {modal?.k === 'import' && <ImportDialog cats={data.categories} items={data.items} onClose={() => setModal(null)} onDone={load} />}
+      {modal?.k === 'bulkOut' && <BulkOutDialog cats={data.categories} items={data.items} defCat={fcat} rate={data.rate != null ? Number(data.rate) : null} onClose={() => setModal(null)} onDone={load} />}
       {modal?.k === 'cats' && <CatsDialog data={data} quick={quick} onClose={() => setModal(null)} reload={load} move={(kind, id, dir) => move(kind, id, dir)} />}
     </div>
   );

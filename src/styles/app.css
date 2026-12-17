@@ -1115,3 +1115,9 @@ html { scrollbar-gutter: stable; }
 .sug-line.is-off { opacity: .55; }
 .sug-note { grid-column: 2 / -1; margin-top: -4px; }
 @media (max-width: 420px) { .sug-line { grid-template-columns: auto minmax(0, 1fr) 70px auto; gap: 6px; } }
+
+/* معاينة سعر السفري دفعة واحدة */
+.bulk-preview { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--bg-2); }
+.bulk-preview ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.bulk-preview li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.bulk-preview li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 120px; }
