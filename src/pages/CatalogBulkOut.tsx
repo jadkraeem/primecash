@@ -4,7 +4,7 @@
 // الحساب والحفظ في القاعدة (menu_bulk_price_out في pv_0091)، وهنا معاينة فقط.
 // =========================================================
 import { useMemo, useState, type FormEvent } from 'react';
-import { Tags } from 'lucide-react';
+import { ArrowLeft, Tags } from 'lucide-react';
 import { errText, sb } from '../lib/supabase';
 import { fmtNum, fmtPrice, parseDecimal } from '../lib/format';
 import { useBusiness } from '../session/session';
@@ -82,7 +82,7 @@ export function BulkOutDialog({ cats, items, defCat, rate, onClose, onDone }: { 
             <ul>
               {preview.map((it) => {
                 const v = calc(it);
-                return <li key={it.id}><span>{it.name}</span><span className="num">{fmtPrice(it.price)} ← <b>{mode === 'clear' ? 'نفس سعر الطاولة' : v != null ? fmtPrice(v) : 'يُتخطّى'}</b></span></li>;
+                return <li key={it.id}><span>{it.name}</span><span className="bulk-p"><span className="num">{fmtPrice(it.price)}</span><ArrowLeft size={14} aria-label="يصبح" /><b className="num">{mode === 'clear' ? 'نفس سعر الطاولة' : v != null ? fmtPrice(v) : 'يُتخطّى'}</b></span></li>;
               })}
             </ul>
           </div>
