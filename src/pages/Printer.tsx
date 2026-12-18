@@ -9,7 +9,7 @@ import { Download, Printer as PrinterIcon, RotateCcw, Save } from 'lucide-react'
 import { sb, errText } from '../lib/supabase';
 import {
   LIMITS, PAPER_DEFAULT, RECEIPT_MAX, RECEIPT_STYLES, autoPrintOn, cleanPaper, getPaper, kitchenTpl, loadPrintSettings,
-  measureThermal, previewThermal, printThermal, receiptDefault, receiptDesign, receiptTpl, sampleOrder, setAutoPrint, setPaper,
+  measureThermal, previewThermal, printThermal, receiptDefault, receiptDesign, receiptTpl, RECEIPT_DISC, sampleOrder, setAutoPrint, setPaper,
   type Paper, type PaperKind, type PrintSettings, type ReceiptDesign,
 } from '../lib/print';
 import { identityOf } from '../business/identity';
@@ -97,6 +97,8 @@ export default function Printer() {
             {text('header', 'عبارة تحت الاسم (اختياري)', 'مثلاً: أهلاً وسهلاً', 2)}
             {text('footer', 'عبارة النهاية', '', 2)}
             {text('footer2', 'سطر صغير تحتها (اختياري)', 'مثلاً: تابعونا على إنستغرام', 2)}
+            <label className="field"><span>السعر بعد الخصم</span>
+              <select className="input" value={design.disc} onChange={(e) => setDesign({ ...design, disc: e.target.value as ReceiptDesign['disc'] })}>{Object.entries(RECEIPT_DISC).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
             <div className="field"><span>ما يظهر في الفاتورة</span>
               <div className="rc-flags">{FLAGS.map(([k, l]) => <label key={k} className="check"><input type="checkbox" checked={design[k] as boolean} onChange={(e) => setDesign({ ...design, [k]: e.target.checked })} /> {k === 'count' ? id.countLabel : l}</label>)}</div></div>
             {derr && <p className="form-error" role="alert">{derr}</p>}

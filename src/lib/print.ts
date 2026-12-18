@@ -47,13 +47,15 @@ export const setAutoPrint = (on: boolean) => store.set(AUTO_KEY, !!on);
 
 // ---------- شكل الفاتورة (للنشاط كله) ----------
 export const RECEIPT_STYLES = { classic: 'الكلاسيكي', lines: 'خطوط عريضة', boxed: 'إطارات', simple: 'بسيط' } as const;
+/** السعر بعد الخصم: تحت السعر الأصلي المشطوب، أو في عمود مستقل */
+export const RECEIPT_DISC = { same: 'في العمود نفسه (الأصلي مشطوب)', col: 'في عمود ثالث «بعد الخصم»' } as const;
 export interface ReceiptDesign {
   style: keyof typeof RECEIPT_STYLES; title: string; titleSize: 'normal' | 'big'; header: string; address: string; phone: string;
-  footer: string; footer2: string; cup: boolean; price: boolean; count: boolean; totalDark: boolean;
+  footer: string; footer2: string; cup: boolean; price: boolean; count: boolean; totalDark: boolean; disc: keyof typeof RECEIPT_DISC;
 }
 export const RECEIPT_DEFAULT: ReceiptDesign = {
   style: 'classic', title: '', titleSize: 'normal', header: '', address: '', phone: '',
-  footer: 'شكراً لزيارتكم', footer2: '', cup: true, price: true, count: true, totalDark: false,
+  footer: 'شكراً لزيارتكم', footer2: '', cup: true, price: true, count: true, totalDark: false, disc: 'same',
 };
 export const RECEIPT_MAX = { title: 40, header: 120, address: 120, phone: 40, footer: 200, footer2: 200 } as const;
 /** الشكل الافتراضي لنوع النشاط: عبارة نهايته من هويته (فنجان القهوة وعبارة الزيارة ليسا لمحل الورد) */
@@ -66,6 +68,7 @@ export function receiptDesign(raw: unknown, kind?: string | null): ReceiptDesign
   if (r.footer === RECEIPT_DEFAULT.footer) d.footer = identityOf(kind).receipt.footer;
   (Object.keys(RECEIPT_MAX) as Array<keyof typeof RECEIPT_MAX>).forEach((k) => { d[k] = String(d[k]).slice(0, RECEIPT_MAX[k]); });
   if (!(String(d.style) in RECEIPT_STYLES)) d.style = 'classic';
+  if (!(String(d.disc) in RECEIPT_DISC)) d.disc = 'same';
   if (d.titleSize !== 'big') d.titleSize = 'normal';
   return d as unknown as ReceiptDesign;
 }
@@ -116,13 +119,27 @@ function groupLines(list: PrintLine[]) {
   return [...map.values()].map((g) => ({ ...g, note: g.notes.join(' · ') }));
 }
 
+/** خصم الفاتورة موزَّعاً على الأسطر: السعر قبله (price) وبعده (unit)، ومجموع الأسطر يساوي الإجمالي تماماً رغم التقريب */
+function discounted(o: PrintOrder) {
+  const cut = Number(o.discount) || 0, factor = cut > 0 ? Number(o.total) / (Number(o.total) + cut) : 1;
+  let exact = 0, given = 0;
+  return groupLines(o.lines).map((l) => {
+    exact += l.price * l.qty * factor;
+    const sum = Math.round(exact) - given; given += sum;
+    return { ...l, unit: Math.round(sum / Math.max(1, l.qty)), sum };
+  });
+}
+const wasTpl = (was: number, now: number) => (was > now ? `<del>${esc(fmtNum(was))}</del>` : '');
+
 /** فاتورة الزبون (got/change إن كان الدفع نقداً مع حساب الباقي) */
 export function receiptTpl(o: PrintOrder, s: Pick<PrintSettings, 'cafe' | 'receipt' | 'kind'> | null = settings) {
   const id = identityOf(s?.kind).receipt;
   const d = receiptDesign(s?.receipt, s?.kind);
   // المتجر والمستودع والمدرسة بلا طاولات: لا يُكتب «كاونتر»، ويُكتفى باسم الزبون إن وُجد
   const place = id.place ? placeText(o, s?.kind) : o.kind === 'takeaway' ? placeText(o, s?.kind) : (o.name || '');
-  const g = groupLines(o.lines);
+  const g = discounted(o);
+  const col = d.price && d.disc === 'col' && g.some((l) => l.price > l.unit);   // عمود «بعد الخصم» عند وجود خصم فقط
+  const pct = o.discount_pct ? Number(o.discount_pct) : Math.round((Number(o.discount) / Math.max(1, Number(o.total) + Number(o.discount))) * 1000) / 10;
   const count = (o.lines || []).reduce((a, l) => a + Number(l.qty), 0);
   return `<div class="receipt st-${d.style}${d.totalDark ? ' total-dark' : ''}">
     <h1 class="${d.titleSize === 'big' ? 'huge' : ''}">${d.cup ? `<span class="cup">${logoSvg(id.icon)}</span> ` : ''}${esc(d.title || s?.cafe || '')}</h1>
@@ -134,14 +151,14 @@ export function receiptTpl(o: PrintOrder, s: Pick<PrintSettings, 'cafe' | 'recei
     ${o.phone ? `<div class="center small" dir="ltr">${esc(o.phone)}</div>` : ''}
     <hr>
     <table class="items">
-      <thead><tr><th>${esc(id.itemCol)}</th>${d.price ? '<th>السعر</th>' : ''}<th>العدد</th><th>الإجمالي</th></tr></thead>
+      <thead><tr><th>${esc(id.itemCol)}</th>${d.price ? '<th>السعر</th>' : ''}${col ? '<th>بعد الخصم</th>' : ''}<th>العدد</th><th>الإجمالي</th></tr></thead>
       <tbody>${g.map((l) => `<tr><td>${esc(l.name)}${l.note ? `<div class="note">ملاحظة: ${esc(l.note)}</div>` : ''}</td>
-        ${d.price ? `<td class="n">${esc(fmtNum(l.price))}</td>` : ''}<td class="n">${esc(fmtNum(l.qty))}</td><td class="n">${esc(fmtNum(l.price * l.qty))}</td></tr>`).join('')}</tbody>
+        ${d.price ? `<td class="n">${col ? esc(fmtNum(l.price)) : `${wasTpl(l.price, l.unit)}${esc(fmtNum(l.unit))}`}</td>` : ''}${col ? `<td class="n">${esc(fmtNum(l.unit))}</td>` : ''}<td class="n">${esc(fmtNum(l.qty))}</td><td class="n">${d.price ? '' : wasTpl(l.price * l.qty, l.sum)}${esc(fmtNum(l.sum))}</td></tr>`).join('')}</tbody>
     </table>
     <hr>
     ${d.count ? `<div class="line"><span>${esc(id.countLabel)}</span><span>${esc(fmtNum(count))}</span></div>` : ''}
     ${Number(o.discount) > 0 ? `<div class="line"><span>المجموع قبل الخصم</span><span>${esc(fmtPrice(Number(o.total) + Number(o.discount)))}</span></div>
-      <div class="line"><span>خصم${o.discount_pct ? ` ${esc(fmtNum(Number(o.discount_pct)))}%` : ''}</span><span>−${esc(fmtPrice(Number(o.discount)))}</span></div>` : ''}
+      <div class="line"><span>الخصم</span><span>(${esc(fmtNum(pct))}%) −${esc(fmtPrice(Number(o.discount)))}</span></div>` : ''}
     <div class="line total"><span>${esc(id.totalLabel)}</span><span>${esc(fmtPrice(o.total))}</span></div>
     ${o.paid && o.pay_method ? `<div class="line"><span>الدفع</span><span>${esc(PAY[o.pay_method] || o.pay_method)}</span></div>
       ${o.pay_method === 'cash' && o.got != null ? `<div class="line"><span>المستلم</span><span>${esc(fmtPrice(o.got))}</span></div>
@@ -223,6 +240,7 @@ const css = (body: number, k: number) => {
   .items td.n { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .items td.n:last-child { font-weight: bold; padding-inline-end: 0; }
   .items tr:last-child td { border-bottom: 0; }
+  .items del { display: block; font-size: ${px(12)}; font-weight: normal; text-decoration: line-through; text-decoration-thickness: 1.5px; }
   .items .note { padding-inline-start: 0; }
   .ticket { line-height: 1.35; } .ticket hr { margin: 1mm 0; }
   .ticket .item { font-size: ${px(17)}; font-weight: bold; padding: .4mm 0; }
@@ -398,10 +416,11 @@ export async function reprint(cafeId: string, row: LogRow) {
 /** طلب تجربة (لا يُحفظ) */
 export function sampleOrder(kind?: string | null): PrintOrder {
   const s = identityOf(kind).receipt.sample;
-  const total = s.lines.reduce((t, l) => t + l.price * l.qty, 0);
+  const full = s.lines.reduce((t, l) => t + l.price * l.qty, 0);
+  const discount = Math.round(full * 0.1), total = full - discount;   // خصم للتجربة، كي تظهر طريقة عرضه
   const got = cashSteps(total).at(-1) ?? total;
   return {
-    no: 'تجربة', kind: s.kind, table: s.table ?? null, name: s.name ?? '', created_at: new Date().toISOString(), total, paid: true, pay_method: 'cash', got, change: got - total,
+    no: 'تجربة', kind: s.kind, table: s.table ?? null, name: s.name ?? '', created_at: new Date().toISOString(), total, discount, discount_pct: 10, paid: true, pay_method: 'cash', got, change: got - total,
     lines: s.lines.map((l) => ({ ...l, note: l.note ?? '' })),
   };
 }
