@@ -9,6 +9,7 @@ import { sb, errText } from '../../lib/supabase';
 import { PRIMEVIEW_SITE } from '../../lib/config';
 import { cashSteps, fmtNum, fmtPrice, parseDecimal, parseNumber } from '../../lib/format';
 import { qrCard, printCards } from '../../lib/qr';
+import { isNetError, queueAux } from '../../lib/offline';
 import { cutUp, useRoundStep } from '../../lib/round';
 import { flowOf, loyaltyOf } from '../../business/identity';
 import { CardScanner } from '../../ui/CardScanner';
@@ -116,9 +117,11 @@ function LoyaltyBox({ o, onWheel }: { o: Order; onWheel: (pct: number) => void }
   );
 }
 
-export interface Paid extends Order { got: number | null; change: number | null; print: boolean }
+/** queued: حُفظ الدفع على الجهاز دون إنترنت */
+export interface Paid extends Order { got: number | null; change: number | null; print: boolean; queued?: boolean }
 const DISC_STEPS = [5, 10, 15, 20, 25, 50];
-export function PayDialog({ o, onClose, onPaid }: { o: Order; onClose: () => void; onPaid: (d: Paid) => void }) {
+/** localRef: طلب محفوظ على الجهاز لم يصل بعد، فيُحفظ دفعه معه ويُرسل بعده */
+export function PayDialog({ o, localRef, onClose, onPaid }: { o: Order; localRef?: string; onClose: () => void; onPaid: (d: Paid) => void }) {
   const { business } = useBusiness();
   // خصم محفوظ من «تعديل الطلب»: يظهر جاهزاً، والمبلغ الأساسي قبل الخصم
   const had = Number(o.discount_pct) > 0;
@@ -148,20 +151,31 @@ export function PayDialog({ o, onClose, onPaid }: { o: Order; onClose: () => voi
     setBusy(true);
     // بلا نسبة = يبقى المحفوظ، 0 = إلغاء خصم كان محفوظاً
     const sendPct = pctOk ? pct : had ? 0 : null;
-    const { data, error } = await sb.rpc('order_pay', { p_cafe: business.id, p_id: o.id, p_method: method, p_pct: sendPct, p_reason: pctOk ? disc.reason.trim() : null });
-    setBusy(false);
-    if (error) { setErr(errText(error)); return; }
-    try { localStorage.setItem(PRINT_KEY, print ? '1' : '0'); } catch { /* تجاهل */ }
-    const paidTotal = Number((data as Order).total);
     const cash = method === 'cash' && g !== null;
+    const offline = !!localRef || !navigator.onLine;
+    const { data, error } = offline ? { data: null, error: null }
+      : await sb.rpc('order_pay', { p_cafe: business.id, p_id: o.id, p_method: method, p_pct: sendPct, p_reason: pctOk ? disc.reason.trim() : null });
+    setBusy(false);
+    if (error && !isNetError(error)) { setErr(errText(error)); return; }
+    try { localStorage.setItem(PRINT_KEY, print ? '1' : '0'); } catch { /* تجاهل */ }
+    if (offline || error) {
+      // الخصم يُحسب ويُتحقق منه في الخادم: لا يُحفظ دون اتصال إلا الخصم المسجَّل على الطلب كما هو
+      if (pctOk ? !had || pct !== Number(o.discount_pct) : had) { setErr('الخصم الجديد يحتاج إلى الإنترنت. أكّد الدفع دون خصم، أو انتظر عودة الاتصال.'); return; }
+      try {
+        queueAux(business.id, { op: 'pay', title: localRef ? `دفع ${placeOf(o)}` : `دفع الطلب #${fmtNum(o.no)}`, sub: localRef ? '' : placeOf(o), total, method, orderId: localRef ? null : o.id, orderRef: localRef ?? null, args: {} });
+      } catch (e) { setErr(errText(e)); return; }
+      onPaid({ ...o, paid: true, pay_method: method, total, got: cash ? g : null, change: cash ? g! - total : null, print, queued: true });
+      return;
+    }
+    const paidTotal = Number((data as Order).total);
     onPaid({ ...(data as Order), got: cash ? g : null, change: cash ? g! - paidTotal : null, print });
   }
   return (
-    <Modal title={`دفع #${o.no}`} onClose={onClose}>
+    <Modal title={localRef ? `دفع ${placeOf(o)}` : `دفع #${o.no}`} onClose={onClose}>
       <div className="form">
         <p className="pay-total money">{cut > 0 && <span className="pay-was">{fmtPrice(base)}</span>}{fmtPrice(total)}</p>
         {wheelPct && !disc.on ? <p className="banner">جائزة عجلة الحظ لهذا الطلب: خصم {wheelPct}%. تُطبَّق فقط إن ضغطت «إضافة خصم» واخترتها.</p> : null}
-        {!disc.on
+        {localRef ? <p className="banner is-warn">الطلب محفوظ على هذا الجهاز. يُحفظ دفعه معه ويُرسلان عند عودة الإنترنت.</p> : !disc.on
           ? <button className="link-btn" type="button" onClick={() => setDisc({ ...disc, on: true })}><Percent size={14} /> إضافة خصم</button>
           : (
             <div className="pay-disc">
@@ -182,7 +196,7 @@ export function PayDialog({ o, onClose, onPaid }: { o: Order; onClose: () => voi
           <div className="chips">{quick.map((x) => <button key={x} className="chip num" type="button" onClick={() => setGot(fmtNum(x))}>{fmtNum(x)}</button>)}</div>
           {g !== null && <p className={`diff-box ${g < total ? 'is-bad' : 'is-ok'}`}>{g < total ? `ينقص ${fmtPrice(total - g)}` : `الباقي: ${fmtPrice(g - total)}`}</p>}
         </>}
-        {business.modules?.loyalty && <LoyaltyBox o={o} onWheel={(p) => setWheelPct(p)} />}
+        {business.modules?.loyalty && !localRef && <LoyaltyBox o={o} onWheel={(p) => setWheelPct(p)} />}
         <label className="check"><input type="checkbox" checked={print} onChange={(e) => setPrint(e.target.checked)} /> اطبع الفاتورة بعد الدفع</label>
         {err && <p className="form-error" role="alert">{err}</p>}
         <button className="btn btn-primary btn-block" type="button" disabled={busy} onClick={pay}>{busy ? 'جارٍ التسجيل…' : 'تأكيد الدفع'}</button>

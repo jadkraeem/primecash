@@ -8,7 +8,7 @@ import { CircleAlert, Lock, Pencil, Play, Plus, Printer, Trash2, Hourglass } fro
 import { sb, errText } from '../lib/supabase';
 import { Link } from 'react-router';
 import { fmtNum, fmtPrice, fmtTime, parseNumber } from '../lib/format';
-import { outbox } from '../lib/offline';
+import { addExpense, auxbox, cacheGet, cacheSet, isNetError, outbox, useOutbox } from '../lib/offline';
 import { dayOf, fmtWhen } from '../lib/dates';
 import { useCafeChanges } from '../lib/live';
 import { printShift, type ShiftDoc } from '../lib/print';
@@ -18,6 +18,7 @@ import { ConnDot, Kpi, PageHead } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
 import { can } from '../lib/perms';
+import { AuxList } from '../ui/AuxList';
 
 interface Expense { id: number; at: string; category: string; note: string | null; amount: number; from_drawer: boolean; by: string; mine?: boolean }
 interface OpenShift extends ShiftDoc { orders: number }
@@ -53,14 +54,15 @@ function ExpenseForm({ exp, shiftOpen, direct, onDone, onClose }: { exp?: Expens
     if (exp && a === Number(exp.amount) && c === exp.category && n === (exp.note || '')) { setErr('لم تغيّر شيئاً.'); return; }
     if (exp && !direct && why.trim().length < 3) { setErr('اكتب سبب التعديل (3 أحرف على الأقل).'); return; }
     setBusy(true);
+    const add = exp ? null : await addExpense(business.id, { title: `مصروف ${c}`, sub: [n, drawer ? 'من الدرج' : ''].filter(Boolean).join(' · '), total: a, args: { p_amount: a, p_category: c, p_note: n, p_from_drawer: drawer } });
     const { error } = !exp
-      ? await sb.rpc('expense_add', { p_cafe: business.id, p_amount: a, p_category: c, p_note: n, p_from_drawer: drawer })
+      ? { error: add!.error }
       : direct
         ? await sb.rpc('expense_edit', { p_cafe: business.id, p_id: exp.id, p_amount: a, p_category: c, p_note: n })
         : await sb.rpc('request_create', { p_cafe: business.id, p_kind: 'expense_edit', p_target: exp.id, p_payload: { amount: a, category: c, note: n }, p_reason: why.trim() });
     setBusy(false);
     if (error) { setErr(errText(error)); return; }
-    onDone(!exp ? 'سُجّل المصروف ✓' : direct ? 'عُدّل المصروف ✓' : 'أُرسل التعديل إلى المالك والمدير ✓');
+    onDone(add?.queued ? 'لا يوجد اتصال: حُفظ المصروف على هذا الجهاز، وسيُرسل عند عودة الإنترنت.' : !exp ? 'سُجّل المصروف ✓' : direct ? 'عُدّل المصروف ✓' : 'أُرسل التعديل إلى المالك والمدير ✓');
   }
 
   return (
@@ -95,7 +97,7 @@ function CloseShift({ s, unpaid, onDone, onClose }: { s: OpenShift; unpaid: numb
   const [print, setPrint] = useState(true);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const waiting = outbox(business.id).length;
+  const waiting = outbox(business.id).length + auxbox(business.id).length;
   const v = parseNumber(count);
   const d = v === null ? null : v - s.expected_cash;
   async function submit(e: FormEvent) {
@@ -118,7 +120,7 @@ function CloseShift({ s, unpaid, onDone, onClose }: { s: OpenShift; unpaid: numb
           <li><b>المتوقع في الدرج</b><b className="money tone-brand">{fmtPrice(s.expected_cash)}</b></li>
         </ul>
         {unpaid > 0 && <p className="banner is-warn"><CircleAlert size={16} /> يوجد {fmtNum(unpaid)} طلب لم يُدفع بعد. إذا قبضت ثمنها فسجّل الدفع قبل الإغلاق.</p>}
-        {waiting > 0 && <p className="banner is-warn"><CircleAlert size={16} /> يوجد {fmtNum(waiting)} طلب محفوظ على هذا الجهاز لم يصل بعد. انتظر وصوله وسجّل دفعه قبل الإغلاق.</p>}
+        {waiting > 0 && <p className="banner is-warn"><CircleAlert size={16} /> توجد عمليات محفوظة على هذا الجهاز لم تصل بعد ({fmtNum(waiting)}): طلبات أو دفعات أو مصاريف. انتظر وصولها قبل الإغلاق كي يطابق الدرج.</p>}
         <label className="field"><span>عُدّ النقد في الدرج واكتب المبلغ</span><input className="input num" inputMode="numeric" dir="ltr" value={count} onChange={(e) => setCount(e.target.value)} /></label>
         {d !== null && <p className={`diff-box ${d === 0 ? 'is-ok' : 'is-bad'}`}>{d === 0 ? 'الدرج مطابق ✓' : `${d > 0 ? 'زيادة' : 'نقص'} ${fmtPrice(Math.abs(d))}`}</p>}
         <label className="field"><span>ملاحظة (اختياري)</span><input className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً: سُحب 500 للبنك" /></label>
@@ -148,8 +150,13 @@ export default function Cash() {
 
   const load = useCallback(async () => {
     const { data, error: e } = await sb.rpc('shift_current', { p_cafe: business.id });
-    if (e) { setError(errText(e)); return; }
-    setError(''); setCur(data as Current);
+    if (e) {
+      // دون إنترنت: آخر أرقام محفوظة، كي يبقى تسجيل المصاريف ممكناً
+      const old = isNetError(e) ? cacheGet<Current>(`shift-${business.id}`) : null;
+      if (old) setCur((c) => c ?? old); else setError(errText(e));
+      return;
+    }
+    setError(''); setCur(data as Current); cacheSet(`shift-${business.id}`, data);
     const { data: rq } = await sb.rpc('requests_list', { p_cafe: business.id, p_pending_only: true });
     const rows = ((rq as { rows?: Pending[] } | null)?.rows || []).filter((r) => r.status === 'pending' && r.expense_id);
     setPending(new Map(rows.map((r) => [r.expense_id!, r])));
@@ -161,6 +168,11 @@ export default function Cash() {
 
   useEffect(() => { setCur(null); load(); }, [load]);
   const conn = useCafeChanges(business.id, load);
+  const ob = useOutbox(business.id, {
+    onSent: () => { load(); },
+    onAuxSent: (it) => { toast(`وصل إلى النظام: ${it.title}`); load(); },
+    onAuxFailed: (it, msg) => toast(`لم يُقبل «${it.title}»: ${msg}`, true),
+  });
   // رصيد البداية المقترح = آخر ما عُدّ في الدرج
   const opening = typed ?? (past?.[0] ? fmtNum(past[0].counted_cash) : '');
 
@@ -198,6 +210,8 @@ export default function Cash() {
         {s && <button className="btn btn-danger" type="button" onClick={() => setModal({ kind: 'close' })}><Lock size={16} /> إغلاق الوردية</button>}
       </PageHead>
 
+      {!ob.online && <p className="banner is-bad" role="status"><CircleAlert size={16} /> لا يوجد اتصال بالإنترنت. هذه آخر أرقام وصلت، والمصاريف الجديدة تُحفظ على هذا الجهاز وتُرسل عند عودته.</p>}
+      {ob.aux.length > 0 && <section className="section"><h3>محفوظة على هذا الجهاز (لم تصل بعد)</h3><AuxList list={ob.aux} flush={ob.flush} /></section>}
       {!s ? (
         <section className="card panel">
           <label className="field"><span>النقد الموجود في الدرج الآن (رصيد البداية)</span>

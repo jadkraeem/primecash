@@ -38,7 +38,7 @@ const newKey = () => Math.random().toString(36).slice(2, 9);
 
 export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
   settings: BoardSettings; canPay: boolean; onBack: () => void;
-  onSent: (o: Order, andPay: boolean) => void; onQueued: (it: OutItem) => void;
+  onSent: (o: Order, andPay: boolean) => void; onQueued: (it: OutItem, andPay: boolean) => void;
 }) {
   const { business, profile } = useBusiness();
   const idn = identityOf(business.kind);
@@ -164,8 +164,8 @@ export default function Pos({ settings, canPay, onBack, onSent, onQueued }: {
     if (res.error) { setErr(errText(res.error)); return; }
     setLines([]); setEditing(null); setTable(''); setName(''); setNote(''); setQ('');
     if (res.queued) {
-      toast(`لا يوجد اتصال: حُفظ الطلب على هذا الجهاز، وسيُرسل تلقائياً عند عودة الإنترنت${andPay ? '. سجّل الدفع بعد وصوله' : ''}.`);
-      onQueued(res.queued);
+      toast(`لا يوجد اتصال: حُفظ الطلب على هذا الجهاز، وسيُرسل تلقائياً عند عودة الإنترنت.`);
+      onQueued(res.queued, andPay);
       return;
     }
     toast(`أُرسل ${profile.sale} #${res.data!.no}`);

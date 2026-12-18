@@ -10,8 +10,8 @@ import { addDays, today } from '../../lib/dates';
 import { search } from '../../lib/search';
 import { sb, errText } from '../../lib/supabase';
 import { fmtNum, fmtPrice, fmtTime } from '../../lib/format';
-import { autoPrintOn, kitchenTpl, printInvoice, printKitchen, printThermal, setAutoPrint } from '../../lib/print';
-import { dropFromOutbox, markPrinted, retryItem, useOutbox, type OutItem } from '../../lib/offline';
+import { autoPrintOn, kitchenTpl, printInvoice, printInvoiceLocal, printKitchen, printThermal, setAutoPrint } from '../../lib/print';
+import { dropFromOutbox, markPrinted, dropAux, auxbox, retryItem, useOutbox, type AuxItem, type OutItem } from '../../lib/offline';
 import { flowOf } from '../../business/identity';
 import { CALL, CALL_LATE, METHODS, STATUS, elapsed, lateClass, minutesSince, placeOf, setStatus, useCalls, useNow, useOrdersFeed, type Order, type OrderKind, type OrderStatus } from '../../lib/orders';
 import { toggleSound, useSound } from '../../lib/sound';
@@ -20,6 +20,7 @@ import { useDialogs } from '../../ui/dialog';
 import { ConnDot, PageHead, Seg } from '../../ui/kit';
 import { Spinner, StateBox } from '../../ui/states';
 import { useToast } from '../../ui/toast';
+import { AuxList } from '../../ui/AuxList';
 import Pos from './Pos';
 import { EditDialog, MoveDialog, PayDialog, SettingsDialog, orderDirect, type Paid } from './dialogs';
 import { can } from '../../lib/perms';
@@ -52,8 +53,14 @@ export function Timer({ since }: { since: string }) {
   return <span className="timer num">{elapsed(since)}</span>;
 }
 
-function OrderCard({ o, fresh, pending, canPay, boss, dineIn, kind, act }: {
-  o: Order; fresh: boolean; pending?: Pending; canPay: boolean; boss: boolean; dineIn: boolean; kind: string;
+/** طلب محفوظ على الجهاز بشكل طلب عادي (لنافذة الدفع والفاتورة) */
+const localOrder = (it: OutItem): Order => ({
+  id: 0, no: 0, kind: it.view.kind as OrderKind, table: it.view.table, name: it.view.name, note: it.view.note, status: 'new', created_at: new Date(it.at).toISOString(),
+  total: it.view.total, paid: false, pay_method: null, ticket_at: null, printed_at: null, lines: it.view.lines.map((l, i) => ({ id: i, ...l })),
+});
+
+function OrderCard({ o, fresh, pending, payWait = false, canPay, boss, dineIn, kind, act }: {
+  o: Order; fresh: boolean; pending?: Pending; payWait?: boolean; canPay: boolean; boss: boolean; dineIn: boolean; kind: string;
   act: (k: 'to' | 'pay' | 'unpay' | 'cancel' | 'ticket' | 'invoice' | 'edit' | 'move', o: Order, to?: Order['status']) => void;
 }) {
   useNow(5000);
@@ -89,7 +96,7 @@ function OrderCard({ o, fresh, pending, canPay, boss, dineIn, kind, act }: {
       </div>
       <div className="order-foot">
         {flow.stages || o.status === 'cancelled' ? <span className={`badge ${STATUS[o.status].badge}`}>{o.status === 'cancelled' ? STATUS[o.status].label : flow.status[o.status as 'new' | 'preparing' | 'ready' | 'done']}</span> : null}
-        {canPay && o.status !== 'cancelled' && (o.paid ? <span className="badge is-ok">مدفوع {METHODS[o.pay_method || ''] || ''}</span> : <span className="badge is-bad">غير مدفوع</span>)}
+        {canPay && o.status !== 'cancelled' && (o.paid ? <span className="badge is-ok">مدفوع {METHODS[o.pay_method || ''] || ''}{payWait ? ' · بانتظار الاتصال' : ''}</span> : <span className="badge is-bad">غير مدفوع</span>)}
         <b className="money order-total">{fmtPrice(o.total)}{Number(o.discount) > 0 && <small className="muted order-disc" title={o.discount_reason || undefined}> بعد خصم {fmtNum(Number(o.discount_pct ?? 0))}%</small>}</b>
       </div>
       {(live || o.status === 'done') && (
@@ -99,8 +106,8 @@ function OrderCard({ o, fresh, pending, canPay, boss, dineIn, kind, act }: {
           {o.status === 'ready' && <button className="btn btn-sm" type="button" onClick={() => act('to', o, 'done')}>تم التسليم</button>}
           {!flow.stages && live && <button className="btn btn-sm" type="button" onClick={() => act('to', o, 'done')}>تم</button>}
           {canPay && unpaid && <button className="btn btn-primary btn-sm" type="button" onClick={() => act('pay', o)}><Wallet size={14} /> دفع</button>}
-          {canPay && o.paid && boss && <button className="btn btn-ghost btn-sm" type="button" onClick={() => act('unpay', o)}>تراجع عن الدفع</button>}
-          {!pending && <button className="btn btn-ghost btn-sm" type="button" onClick={() => act('cancel', o)}><X size={14} /> إلغاء</button>}
+          {canPay && o.paid && boss && !payWait && <button className="btn btn-ghost btn-sm" type="button" onClick={() => act('unpay', o)}>تراجع عن الدفع</button>}
+          {!pending && !payWait && <button className="btn btn-ghost btn-sm" type="button" onClick={() => act('cancel', o)}><X size={14} /> إلغاء</button>}
         </div>
       )}
       {o.status !== 'cancelled' && (
@@ -115,19 +122,22 @@ function OrderCard({ o, fresh, pending, canPay, boss, dineIn, kind, act }: {
   );
 }
 
-function OutboxPanel({ list, online, flush }: { list: OutItem[]; online: boolean; flush: () => void }) {
+function OutboxPanel({ list, aux, online, flush, onPay }: { list: OutItem[]; aux: AuxItem[]; online: boolean; flush: () => void; onPay?: (it: OutItem) => void }) {
   const { business, profile } = useBusiness();
   const flow = flowOf(profile.kind);
   const toast = useToast();
   const dialogs = useDialogs();
-  const waiting = list.filter((x) => !x.error).length, failed = list.length - waiting;
-  if (online && !list.length) return null;
+  const all = [...list, ...aux];
+  const waiting = all.filter((x) => !x.error).length, failed = all.length - waiting;
+  const pays = aux.filter((x) => x.op === 'pay');
+  const shown = pays.filter((x) => x.error || !list.some((o) => o.ref === x.orderRef));   // دفع الطلب المحفوظ يظهر على بطاقته
+  if (online && !all.length) return null;
   return (
     <>
       <p className={`banner ${online ? 'is-warn' : 'is-bad'} net-bar`} role="status">
-        {!online ? <><WifiOff size={16} /> لا يوجد اتصال بالإنترنت. الطلبات الجديدة تُحفظ على هذا الجهاز وتُرسل تلقائياً عند عودته.{list.length > 0 && <span className="badge num">{fmtNum(list.length)} محفوظ</span>}</>
-          : waiting ? <><RefreshCw size={16} /> جارٍ إرسال {fmtNum(waiting)} طلب محفوظ… <button className="btn btn-sm" type="button" onClick={flush}>إرسال الآن</button></>
-            : failed ? <>{fmtNum(failed)} طلب محفوظ لم يُقبل. راجعه في الأسفل.</> : null}
+        {!online ? <><WifiOff size={16} /> لا يوجد اتصال بالإنترنت. الطلبات والدفع والمصاريف تُحفظ على هذا الجهاز وتُرسل تلقائياً عند عودته.{all.length > 0 && <span className="badge num">{fmtNum(all.length)} محفوظ</span>}</>
+          : waiting ? <><RefreshCw size={16} /> جارٍ إرسال المحفوظ على الجهاز ({fmtNum(waiting)})… <button className="btn btn-sm" type="button" onClick={flush}>إرسال الآن</button></>
+            : failed ? <>لم يُقبل بعض المحفوظ على الجهاز ({fmtNum(failed)}). راجعه في الأسفل{aux.some((x) => x.op === 'expense' && x.error) ? ' وفي «الصندوق»' : ''}.</> : null}
       </p>
       {list.length > 0 && (
         <section className="section">
@@ -143,12 +153,13 @@ function OutboxPanel({ list, online, flush }: { list: OutItem[]; online: boolean
                   {it.view.note && <div className="order-line order-note">ملاحظة: {it.view.note}</div>}
                   {it.error && <div className="order-line pending-req">السبب: {it.error}</div>}
                 </div>
-                <div className="order-foot"><b className="money order-total">{fmtPrice(it.view.total)}</b></div>
+                <div className="order-foot">{pays.some((p) => p.orderRef === it.ref) && <span className="badge is-ok">مدفوع {METHODS[pays.find((p) => p.orderRef === it.ref)!.method || '']}</span>}<b className="money order-total">{fmtPrice(it.view.total)}</b></div>
                 <div className="order-foot order-tools">
+                  {onPay && !it.error && !pays.some((p) => p.orderRef === it.ref) && <button className="btn btn-primary btn-sm" type="button" onClick={() => onPay(it)}><Wallet size={14} /> دفع</button>}
                   <button className="btn btn-ghost btn-sm" type="button" onClick={() => { printThermal(kitchenTpl({ ...it.view, no: 'مؤقت', created_at: new Date(it.at).toISOString() })); markPrinted(business.id, it.ref); }}><ChefHat size={14} /> {it.printed ? 'نسخة ورقة المطبخ' : 'ورقة المطبخ'}</button>
                   {it.error && <>
                     <button className="btn btn-sm" type="button" onClick={() => { retryItem(business.id, it.ref); flush(); }}>إعادة المحاولة</button>
-                    <button className="btn btn-ghost btn-sm" type="button" onClick={async () => { if (await dialogs.confirm('حذف هذا الطلب من الجهاز؟ لن يصل ولن يُسجَّل.', { ok: 'حذف' })) { dropFromOutbox(business.id, it.ref); toast('حُذف الطلب المحفوظ'); } }}>حذف من الجهاز</button>
+                    <button className="btn btn-ghost btn-sm" type="button" onClick={async () => { if (await dialogs.confirm('حذف هذا الطلب ودفعه من الجهاز؟ لن يصلا ولن يُسجَّلا.', { ok: 'حذف' })) { auxbox(business.id).filter((p) => p.orderRef === it.ref).forEach((p) => dropAux(business.id, p.ref)); dropFromOutbox(business.id, it.ref); toast('حُذف الطلب المحفوظ'); } }}>حذف من الجهاز</button>
                   </>}
                 </div>
               </article>
@@ -156,6 +167,7 @@ function OutboxPanel({ list, online, flush }: { list: OutItem[]; online: boolean
           </div>
         </section>
       )}
+      {shown.length > 0 && <section className="section"><h3>دفعات محفوظة على هذا الجهاز</h3><AuxList list={shown} flush={flush} /></section>}
     </>
   );
 }
@@ -174,7 +186,7 @@ export default function Orders() {
   const [pos, setPos] = useState(params.get('new') === '1');
   const [fresh, setFresh] = useState<Set<number>>(new Set());
   const [pending, setPending] = useState<Map<number, Pending>>(new Map());
-  const [modal, setModal] = useState<null | { k: 'pay' | 'edit' | 'move'; o: Order } | { k: 'settings' }>(null);
+  const [modal, setModal] = useState<null | { k: 'pay' | 'edit' | 'move'; o: Order; ref?: string } | { k: 'settings' }>(null);
   // الرابط من صفحة الإعدادات (?settings=1) يفتح النافذة مرة واحدة بعد وصول البيانات
   const wantSettings = useRef(params.get('settings') === '1' && tablesBoss);
   const allDay = view === 'today' || view === 'unpaid';
@@ -231,7 +243,15 @@ export default function Orders() {
   const ob = useOutbox<Order>(business.id, {
     onSent: (o) => { toast(`وصل الطلب المحفوظ: #${o.no}`); replace(o); reload(); },
     onFailed: (_it, msg) => toast(`لم يُقبل طلب محفوظ: ${msg}`, true),
+    onAuxSent: (it, d) => {
+      const o = it.op === 'pay' ? (d as Order) : null;
+      toast(o && Number(o.total) !== it.total ? `سُجّل دفع الطلب #${o.no}. إجماليه في النظام ${fmtPrice(o.total)}، وكان على الجهاز ${fmtPrice(it.total)}` : `وصل إلى النظام: ${it.title}`, !!o && Number(o.total) !== it.total);
+      if (o) replace(o);
+      reload();
+    },
+    onAuxFailed: (it, msg) => toast(`لم يُقبل «${it.title}»: ${msg}`, true),
   });
+  const payLocal = (it: OutItem) => setModal({ k: 'pay', o: localOrder(it), ref: it.ref });
 
   const loadPending = useCallback(async () => {
     if (business.role === 'kitchen') return;
@@ -282,6 +302,12 @@ export default function Orders() {
   }
   function paid(d: Paid) {
     setModal(null);
+    if (d.queued) {
+      toast('حُفظ الدفع على هذا الجهاز، وسيُرسل عند عودة الإنترنت.');
+      if (d.print) printInvoiceLocal(business.id, { ...d, no: d.id ? d.no : 'مؤقت' });
+      ob.flush();
+      return;
+    }
     replace(d);
     toast(`دُفع الطلب #${d.no}`);
     if (d.print) printInvoice(business.id, d).then(replace).catch((e) => toast(errText(e), true));
@@ -300,19 +326,22 @@ export default function Orders() {
     return (
       <div>
         {board ? <Pos settings={board.settings} canPay={canPay} onBack={closePos} onSent={afterSent}
-          onQueued={(it) => { if (autoPrintOn()) { printThermal(kitchenTpl({ ...it.view, no: 'مؤقت', created_at: new Date(it.at).toISOString() })); markPrinted(business.id, it.ref); } }} /> : <Spinner />}
-        {modal?.k === 'pay' && <PayDialog o={modal.o} onClose={() => setModal(null)} onPaid={paid} />}
+          onQueued={(it, andPay) => { if (andPay) payLocal(it); if (autoPrintOn()) { printThermal(kitchenTpl({ ...it.view, no: 'مؤقت', created_at: new Date(it.at).toISOString() })); markPrinted(business.id, it.ref); } }} /> : <Spinner />}
+        {modal?.k === 'pay' && <PayDialog o={modal.o} localRef={modal.ref} onClose={() => setModal(null)} onPaid={paid} />}
       </div>
     );
   }
-  if (!board) return <>{head}{tools}<OutboxPanel list={ob.list} online={ob.online} flush={ob.flush} /><Spinner label="جارٍ تحميل الطلبات…" /></>;
+  if (!board) return <>{head}{tools}<OutboxPanel list={ob.list} aux={ob.aux} online={ob.online} flush={ob.flush} onPay={canPay ? payLocal : undefined} />{modal?.k === 'pay' && <PayDialog o={modal.o} localRef={modal.ref} onClose={() => setModal(null)} onPaid={paid} />}<Spinner label="جارٍ تحميل الطلبات…" /></>;
 
-  const live = board.orders.filter((o) => ['new', 'preparing', 'ready'].includes(o.status));
+  // دفع محفوظ على الجهاز: يظهر الطلب مدفوعاً كي لا يُقبض مرتين
+  const waitPay = new Map(ob.aux.filter((x) => x.op === 'pay' && !x.error && x.orderId).map((x) => [x.orderId!, x.method || null]));
+  const orders = board.orders.map((o) => (waitPay.has(o.id) && !o.paid ? { ...o, paid: true, pay_method: waitPay.get(o.id)! } : o));
+  const live = orders.filter((o) => ['new', 'preparing', 'ready'].includes(o.status));
   const isUnpaid = (o: Order) => !o.paid && o.status !== 'cancelled';
-  const count = (k: View) => (k === 'active' ? live.length : k === 'today' ? 0 : k === 'unpaid' ? (allDay ? board.orders : live).filter(isUnpaid).length : live.filter((o) => o.status === k).length);
+  const count = (k: View) => (k === 'active' ? live.length : k === 'today' ? 0 : k === 'unpaid' ? (allDay ? orders : live).filter(isUnpaid).length : live.filter((o) => o.status === k).length);
   const views: Array<[View, string]> = ([['active', 'الجارية'], ...(flow.stages ? [['new', flow.status.new], ['preparing', flow.status.preparing], ['ready', flow.status.ready]] : []), ['unpaid', 'غير مدفوع'], ['today', 'كل اليوم'], ['history', 'أيام سابقة']] as Array<[View, string]>)
     .filter(([k]) => (k !== 'unpaid' || canPay) && (k !== 'history' || business.role !== 'kitchen'));
-  const base = view === 'history' ? [...(hist?.orders || [])].reverse() : view === 'today' ? [...board.orders].reverse() : view === 'unpaid' ? board.orders.filter(isUnpaid) : view === 'active' ? live : live.filter((o) => o.status === view);
+  const base = view === 'history' ? [...(hist?.orders || [])].reverse() : view === 'today' ? [...orders].reverse() : view === 'unpaid' ? orders.filter(isUnpaid) : view === 'active' ? live : live.filter((o) => o.status === view);
   const wide = view === 'today' || view === 'history';   // حالة الطلب تُختار من القائمة في «كل اليوم» و«أيام سابقة»
   const filtering = !!q.trim() || fKind !== 'all' || (wide && fStatus !== 'all') || fPay !== 'all' || !!fTable;
   const qOk = new Set(q.trim() ? search(base, q, (o) => [String(o.no), o.name, o.phone, o.note, o.table_label, o.table != null ? String(o.table) : '', ...o.lines.map((l) => l.name)]).map((o) => o.id) : []);
@@ -332,7 +361,7 @@ export default function Orders() {
   return (
     <div>
       {head}{tools}
-      <OutboxPanel list={ob.list} online={ob.online} flush={ob.flush} />
+      <OutboxPanel list={ob.list} aux={ob.aux} online={ob.online} flush={ob.flush} onPay={canPay ? payLocal : undefined} />
       {openCalls.length > 0 && (
         <section className="calls-bar" aria-live="polite">
           <h3>نداءات الطاولات <span className="badge is-gold num">{fmtNum(openCalls.length)}</span></h3>
@@ -389,11 +418,11 @@ export default function Orders() {
           : <StateBox title={view === 'today' ? 'لا توجد طلبات اليوم بعد' : 'لا توجد طلبات حالياً'}><p>{dineIn ? 'تظهر هنا طلبات صفحة الزبائن تلقائياً مع صوت تنبيه.' : `اضغط «${profile.sale} جديد» لتسجيل عملية بيع.`}</p></StateBox>
       ) : (
         <div className="orders-grid">
-          {list.map((o) => <OrderCard key={o.id} o={o} fresh={fresh.has(o.id)} pending={pending.get(o.id)} canPay={canPay} boss={boss} dineIn={dineIn} kind={profile.kind} act={act} />)}
+          {list.map((o) => <OrderCard key={o.id} o={o} fresh={fresh.has(o.id)} pending={pending.get(o.id)} payWait={waitPay.has(o.id)} canPay={canPay} boss={boss} dineIn={dineIn} kind={profile.kind} act={act} />)}
         </div>
       )}
 
-      {modal?.k === 'pay' && <PayDialog o={modal.o} onClose={() => setModal(null)} onPaid={paid} />}
+      {modal?.k === 'pay' && <PayDialog o={modal.o} localRef={modal.ref} onClose={() => setModal(null)} onPaid={paid} />}
       {modal?.k === 'edit' && <EditDialog o={modal.o} canPrice={!!board?.settings.can_price} onClose={() => setModal(null)} onDone={(d) => { setModal(null); if (typeof d === 'object') replace(d); reload(); if (view === 'history') loadHist(); loadPending(); }} />}
       {modal?.k === 'move' && <MoveDialog o={modal.o} settings={board.settings} onClose={() => setModal(null)} onDone={(msg, d) => { setModal(null); if (d) replace(d); reload(); toast(msg); }} />}
       {modal?.k === 'settings' && <SettingsDialog settings={board.settings} calls={calls.settings} onClose={() => setModal(null)}

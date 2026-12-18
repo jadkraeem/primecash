@@ -364,6 +364,12 @@ export async function printInvoice<T extends PrintOrder>(cafeId: string, o: T): 
   logPrint(cafeId, 'invoice', orderLog(doc));
   return data as T;
 }
+/** فاتورة دُفعت دون إنترنت: تُطبع من بيانات الجهاز، ولا تُعلَّم على الطلب */
+export async function printInvoiceLocal(cafeId: string, o: PrintOrder) {
+  try { await loadPrintSettings(cafeId); } catch { /* تُطبع دون الاسم */ }
+  printThermal(receiptTpl(o));
+  logPrint(cafeId, 'invoice', orderLog(typeof o.id === 'number' && o.id > 0 ? o : { ...o, id: undefined }));
+}
 export async function printShift(cafeId: string, sh: ShiftDoc) {
   try { await loadPrintSettings(cafeId); } catch { /* تُطبع دون الاسم */ }
   printThermal(shiftTpl(sh));

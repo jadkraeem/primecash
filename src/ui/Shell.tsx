@@ -19,7 +19,8 @@ import { Megaphone } from 'lucide-react';
 import { runDueBackup } from '../lib/backup';
 import { useToast } from './toast';
 import { Spinner } from './states';
-import { useOutbox } from '../lib/offline';
+import { sb } from '../lib/supabase';
+import { cacheSet, useOutbox } from '../lib/offline';
 import { PushHint } from './PushHint';
 import { nativePushListen } from '../lib/native';
 import { DutyBar, OffDuty } from './Duty';
@@ -59,7 +60,17 @@ function OutboxSync({ cafeId }: { cafeId: string }) {
   useOutbox<{ no: number | string }>(cafeId, {
     onSent: (o) => toast(`وصل الطلب المحفوظ: #${o.no}`),
     onFailed: (_it, msg) => toast(`لم يُقبل طلب محفوظ: ${msg}. راجعه في شاشة الطلبات.`, true),
+    onAuxSent: (it) => toast(`وصل إلى النظام: ${it.title}`),
+    onAuxFailed: (it, msg) => toast(`لم يُقبل «${it.title}»: ${msg}. راجعه في شاشة ${it.op === 'pay' ? 'الطلبات' : 'الصندوق'}.`, true),
   });
+  return null;
+}
+
+/** حالة الصندوق تُحفظ على الجهاز مسبقاً، كي تفتح صفحته وتُسجَّل المصاريف إن انقطع الإنترنت */
+function CashCache({ cafeId }: { cafeId: string }) {
+  useEffect(() => {
+    sb.rpc('shift_current', { p_cafe: cafeId }).then(({ data, error }) => { if (!error) cacheSet(`shift-${cafeId}`, data); });
+  }, [cafeId]);
   return null;
 }
 
@@ -189,6 +200,7 @@ export default function Shell() {
           <PushOpen />
           <PushHint />
           {loc.pathname !== '/orders' && <OutboxSync key={business.id} cafeId={business.id} />}
+          {!!business.modules?.accounting && business.role !== 'kitchen' && <CashCache cafeId={business.id} />}
           {/* المفتاح = الفرع والمسار: تبديل الفرع يبدأ الصفحة من جديد فلا تبقى بيانات الفرع السابق */}
           {duty && !locked && <DutyBar cafe={business.id} duty={duty} onChange={refresh} />}
           {locked && duty ? <OffDuty cafe={business.id} name={business.member_name || ''} duty={duty} onChange={refresh} onOut={signOut} /> : (

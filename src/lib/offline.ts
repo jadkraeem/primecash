@@ -40,6 +40,44 @@ export const dropFromOutbox = (cafeId: string, ref: string) => save(cafeId, outb
 export const markPrinted = (cafeId: string, ref: string) => patch(cafeId, ref, (x) => ({ ...x, printed: true }));
 export const retryItem = (cafeId: string, ref: string) => patch(cafeId, ref, (x) => { const { error: _e, ...rest } = x; return rest; });
 
+// ---------- الدفع والمصاريف دون إنترنت (pv_0101) ----------
+// صندوق مستقل عن الطلبات (المفتاح القديم تقرؤه واجهة PrimeView أيضاً)، ويُرسل بعدها: دفع طلب محفوظ ينتظر وصول الطلب نفسه
+export interface AuxItem {
+  ref: string; at: number; op: 'pay' | 'expense'; title: string; sub: string; total: number; method?: string;
+  orderId?: number | null; orderRef?: string | null; args: Record<string, unknown>; error?: string;
+}
+const AUX = (cafeId: string) => `pv-outbox-cash-${cafeId}`;
+export const auxbox = (cafeId: string) => store.get<AuxItem[]>(AUX(cafeId), []);
+function saveAux(cafeId: string, list: AuxItem[]) {
+  if (!store.set(AUX(cafeId), list)) throw new Error('ذاكرة الجهاز ممتلئة');
+  emit();
+}
+export const dropAux = (cafeId: string, ref: string) => saveAux(cafeId, auxbox(cafeId).filter((x) => x.ref !== ref));
+export const retryAux = (cafeId: string, ref: string) => saveAux(cafeId, auxbox(cafeId).map((x) => { if (x.ref !== ref) return x; const { error: _e, ...rest } = x; return rest; }));
+/** يحفظ دفعة أو مصروفاً على الجهاز. يرمي خطأ إن لم يُحفظ */
+export function queueAux(cafeId: string, it: Omit<AuxItem, 'ref' | 'at'> & { ref?: string; at?: number }): AuxItem {
+  const item: AuxItem = { ref: crypto.randomUUID(), at: Date.now(), ...it };
+  saveAux(cafeId, [...auxbox(cafeId), item]);
+  return item;
+}
+const callAux = (cafeId: string, it: AuxItem) => {
+  const p_at = new Date(it.at).toISOString();
+  return it.op === 'pay'
+    ? sb.rpc('order_pay_offline', { p_ref: it.ref, p_cafe: cafeId, p_id: it.orderId ?? null, p_order_ref: it.orderRef ?? null, p_method: it.method, p_total: it.total, p_at })
+    : sb.rpc('expense_add_ref', { p_ref: it.ref, p_cafe: cafeId, ...it.args, p_at });
+};
+/** مصروف جديد: بالرقم المرجعي نفسه متصلاً أو لا، فلا يتكرر إن انقطع الاتصال أثناء الحفظ */
+export async function addExpense(cafeId: string, it: Omit<AuxItem, 'ref' | 'at' | 'op'>): Promise<{ error?: unknown; queued?: boolean }> {
+  const item: AuxItem = { ref: crypto.randomUUID(), at: Date.now(), op: 'expense', ...it };
+  if (navigator.onLine) {
+    const { error } = await callAux(cafeId, item);
+    if (!error) return {};
+    if (!isNetError(error)) return { error };
+  }
+  try { queueAux(cafeId, item); } catch (error) { return { error }; }
+  return { queued: true };
+}
+
 const call = (cafeId: string, it: OutItem) => sb.rpc('staff_place_order_ref', { p_ref: it.ref, p_cafe: cafeId, p_printed: !!it.printed, ...it.args });
 
 /** إرسال طلب من نقطة البيع: { data } عند النجاح، { error } عند الرفض، { queued } إن حُفظ على الجهاز */
@@ -54,17 +92,19 @@ export async function placeOrder<T>(cafeId: string, args: Record<string, unknown
   return { queued: it };
 }
 
+const refusal = (error: { message?: string }, d: string) => (/[؀-ۿ]/.test(error.message || '') ? error.message! : d);
+interface Handlers<T> { onSent?: (o: T, it: OutItem) => void; onFailed?: (it: OutItem, msg: string) => void; onAuxSent?: (it: AuxItem, data: unknown) => void; onAuxFailed?: (it: AuxItem, msg: string) => void }
 let flushing = false;
-export async function flushOutbox<T>(cafeId: string, h: { onSent?: (o: T, it: OutItem) => void; onFailed?: (it: OutItem, msg: string) => void } = {}) {
+export async function flushOutbox<T>(cafeId: string, h: Handlers<T> = {}) {
   if (flushing || !navigator.onLine) return;
   flushing = true;
   try {
     for (const it of outbox(cafeId)) {
       if (it.error) continue;   // رفضه الخادم: ينتظر قرار الكاشير
       const { data, error } = await call(cafeId, it);
-      if (error && isNetError(error)) break;
+      if (error && isNetError(error)) return;
       if (error) {
-        const msg = /[؀-ۿ]/.test(error.message || '') ? error.message : 'رفض الخادم الطلب';
+        const msg = refusal(error, 'رفض الخادم الطلب');
         patch(cafeId, it.ref, (x) => ({ ...x, error: msg }));
         h.onFailed?.(it, msg);
         continue;
@@ -72,20 +112,39 @@ export async function flushOutbox<T>(cafeId: string, h: { onSent?: (o: T, it: Ou
       dropFromOutbox(cafeId, it.ref);
       h.onSent?.(data as T, it);
     }
+    for (const it of auxbox(cafeId)) {
+      if (it.error || (it.orderRef && outbox(cafeId).some((x) => x.ref === it.orderRef))) continue;   // الطلب نفسه لم يصل بعد
+      const { data, error } = await callAux(cafeId, it);
+      if (error && isNetError(error)) return;
+      if (error) {
+        const msg = refusal(error, 'رفض الخادم العملية');
+        saveAux(cafeId, auxbox(cafeId).map((x) => (x.ref === it.ref ? { ...x, error: msg } : x)));
+        h.onAuxFailed?.(it, msg);
+        continue;
+      }
+      dropAux(cafeId, it.ref);
+      h.onAuxSent?.(it, data);
+    }
   } finally { flushing = false; }
 }
 
+/** يستدعي آخر نسخة من دوال الشاشة */
+const live = <T,>(r: { current: Handlers<T> }): Handlers<T> => ({
+  onSent: (o, it) => r.current.onSent?.(o, it), onFailed: (it, m) => r.current.onFailed?.(it, m),
+  onAuxSent: (it, d) => r.current.onAuxSent?.(it, d), onAuxFailed: (it, m) => r.current.onAuxFailed?.(it, m),
+});
 /** صندوق الصادر وحالة الاتصال، مع الإرسال التلقائي (عند عودة الاتصال، وكل 15 ثانية، وعند العودة إلى الشاشة) */
-export function useOutbox<T>(cafeId: string, h: { onSent?: (o: T, it: OutItem) => void; onFailed?: (it: OutItem, msg: string) => void }) {
+export function useOutbox<T>(cafeId: string, h: Handlers<T>) {
   const hr = useRef(h);
   hr.current = h;
   const [list, setList] = useState(() => outbox(cafeId));
+  const [aux, setAux] = useState(() => auxbox(cafeId));
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
-    const paint = () => { setList(outbox(cafeId)); setOnline(navigator.onLine); };
-    const go = () => flushOutbox<T>(cafeId, { onSent: (o, it) => hr.current.onSent?.(o, it), onFailed: (it, m) => hr.current.onFailed?.(it, m) });
+    const paint = () => { setList(outbox(cafeId)); setAux(auxbox(cafeId)); setOnline(navigator.onLine); };
+    const go = () => flushOutbox<T>(cafeId, live(hr));
     const net = () => { paint(); go(); };
-    const st = (e: StorageEvent) => { if (e.key === OUT(cafeId)) paint(); };
+    const st = (e: StorageEvent) => { if (e.key === OUT(cafeId) || e.key === AUX(cafeId)) paint(); };
     const vis = () => { if (!document.hidden) go(); };
     subs.add(paint);
     window.addEventListener('online', net); window.addEventListener('offline', net);
@@ -95,5 +154,5 @@ export function useOutbox<T>(cafeId: string, h: { onSent?: (o: T, it: OutItem) =
     paint(); go();
     return () => { subs.delete(paint); window.removeEventListener('online', net); window.removeEventListener('offline', net); window.removeEventListener('storage', st); document.removeEventListener('visibilitychange', vis); clearInterval(t); };
   }, [cafeId]);
-  return { list, online, flush: () => flushOutbox<T>(cafeId, { onSent: (o, it) => hr.current.onSent?.(o, it), onFailed: (it, m) => hr.current.onFailed?.(it, m) }) };
+  return { list, aux, online, flush: () => flushOutbox<T>(cafeId, live(hr)) };
 }
