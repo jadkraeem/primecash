@@ -1,0 +1,52 @@
+# «برايم كاش» — بناء تطبيق أندرويد (APK) موقّع ونشره كإصدار على GitHub.
+# رابط التنزيل الثابت: https://github.com/jadkraeem/primecash/releases/latest/download/primecash.apk
+# التطبيق يفتح الموقع المنشور نفسه، فلا حاجة لإعادة بنائه إلا عند تغيير ملفات أندرويد.
+name: Android
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'capacitor.config.ts', 'package.json', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - name: مفتاح التوقيع
+        env:
+          KS: ${{ secrets.PT_KEYSTORE_B64 }}
+        run: echo "$KS" | base64 -d > "$RUNNER_TEMP/release.p12"
+      - name: بناء APK
+        working-directory: android
+        env:
+          PT_KEYSTORE_FILE: ${{ runner.temp }}/release.p12
+          PT_KEYSTORE_PASSWORD: ${{ secrets.PT_KEYSTORE_PASSWORD }}
+          PT_KEY_ALIAS: ${{ secrets.PT_KEY_ALIAS }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/primecash.apk"
+      - name: نشر الإصدار
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "$RUNNER_TEMP/primecash.apk" --title "برايم كاش — أندرويد ${GITHUB_RUN_NUMBER}" --notes "تطبيق برايم كاش الشامل لأندرويد: المالك والكاشير والمطبخ والعمال، بإشعارات فورية." --latest
+          # نُبقي آخر ثلاثة إصدارات فقط
+          gh release list --limit 50 --json tagName --jq '.[].tagName' | grep '^android-' | sort -t- -k2 -n -r | tail -n +4 | while read t; do gh release delete "$t" --yes --cleanup-tag; done

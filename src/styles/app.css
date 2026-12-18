@@ -1131,3 +1131,9 @@ html { scrollbar-gutter: stable; }
 .perm-note { margin-top: 14px; padding: 14px 16px; display: grid; gap: 6px; font-size: 14px; }
 .perm-note p { margin: 0; display: flex; gap: 8px; align-items: flex-start; }
 .perm-note svg { flex-shrink: 0; margin-top: 3px; }
+
+/* عرض تنزيل تطبيق أندرويد (إشعارات فورية) */
+.apk-offer { display: flex; align-items: center; gap: 10px; margin-block-start: 14px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--brand-soft); border: 1px solid var(--line); }
+.apk-offer > svg { flex: none; color: var(--brand); }
+.apk-offer p { flex: 1; margin: 0; }
+.apk-offer .btn { flex: none; }

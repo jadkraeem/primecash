@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">برايم كاش</string>
+    <string name="title_activity_main">برايم كاش</string>
+    <string name="package_name">com.primeview.primecash</string>
+    <string name="custom_url_scheme">com.primeview.primecash</string>
+</resources>

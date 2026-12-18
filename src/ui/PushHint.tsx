@@ -2,13 +2,13 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { BellRing, X } from 'lucide-react';
-import { isIOS, isInstalled, pushSupported } from '../lib/push';
+import { isIOS, isInstalled, pushAsk, pushSupported } from '../lib/push';
 
 const KEY = 'pc-push-hint';
 const show = () => {
   try { if (localStorage.getItem(KEY)) return false; } catch { return false; }
   if (!matchMedia('(pointer: coarse)').matches) return false;
-  return pushSupported() ? Notification.permission === 'default' : isIOS() && !isInstalled();
+  return pushSupported() ? pushAsk() : isIOS() && !isInstalled();
 };
 export function PushHint() {
   const [on, setOn] = useState(show);

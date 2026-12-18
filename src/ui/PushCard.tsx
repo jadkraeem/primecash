@@ -1,9 +1,10 @@
 // بطاقة «إشعارات الجوال»: تفعيل على هذا الجهاز، واختيار ما يصل، وإشعار تجربة. تُستعمل في الإعدادات وشاشة الصالة
 import { useCallback, useEffect, useState } from 'react';
-import { BellRing, BellOff, Send } from 'lucide-react';
-import { isInstalled, isIOS, pushDisable, pushEnable, pushSetKinds, pushState, pushSupported, pushTest, type PushKind } from '../lib/push';
+import { BellRing, BellOff, Download, Send, Smartphone } from 'lucide-react';
+import { isInstalled, isIOS, pushDenied, pushDisable, pushEnable, pushSetKinds, pushState, pushSupported, pushTest, type PushKind } from '../lib/push';
 import { errText, sb } from '../lib/supabase';
 import { useToast } from './toast';
+import { APK_URL, isAndroid, isNative } from '../lib/native';
 
 export type PushOption = [PushKind, string, string];
 const hourText = (h: number) => `${h % 12 || 12} ${h < 5 ? 'بعد منتصف الليل' : h < 12 ? 'صباحاً' : h < 16 ? 'ظهراً' : h < 19 ? 'عصراً' : 'مساءً'}`;
@@ -34,11 +35,27 @@ function ReportTime() {
   );
 }
 
-export function PushPanel({ options, locked = false }: { options: PushOption[]; locked?: boolean }) {
+/** من متصفح أندرويد: تطبيق برايم كاش الشامل، إشعاراته تصل فوراً ودون تأخير */
+function ApkOffer() {
+  if (!isAndroid() || isNative()) return null;
+  return (
+    <div className="apk-offer">
+      <Smartphone size={20} aria-hidden />
+      <p className="small"><b>تطبيق برايم كاش لأندرويد</b> تصل فيه الإشعارات فوراً ودون تأخير. بعد التنزيل افتح الملف واختر «تثبيت».</p>
+      <a className="btn btn-primary btn-sm" href={APK_URL} rel="noopener"><Download size={16} aria-hidden /> تنزيل</a>
+    </div>
+  );
+}
+
+export function PushPanel(p: { options: PushOption[]; locked?: boolean }) {
+  return <><PushPanelBody {...p} /><ApkOffer /></>;
+}
+
+function PushPanelBody({ options, locked = false }: { options: PushOption[]; locked?: boolean }) {
   const toast = useToast();
   const all = options.map(([k]) => k);
   const [on, setOn] = useState<PushKind[] | null | 'wait'>('wait');
-  const [denied, setDenied] = useState(() => pushSupported() && Notification.permission === 'denied');
+  const [denied, setDenied] = useState(pushDenied);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const load = useCallback(() => { pushState().then(setOn, () => setOn(null)); }, []);

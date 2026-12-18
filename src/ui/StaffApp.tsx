@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BellRing, Download, KeyRound, Send } from 'lucide-react';
 import { drawQr, qrMatrix } from '../lib/qr';
-import { isInstalled, isIOS, pushEnable, pushState, pushSupported, type PushKind } from '../lib/push';
+import { isInstalled, isIOS, pushAsk, pushDenied, pushEnable, pushState, pushSupported, type PushKind } from '../lib/push';
+import { isNative } from '../lib/native';
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../lib/config';
 import { sb } from '../lib/supabase';
 import { Modal } from './dialog';
@@ -63,8 +64,8 @@ export function PushAlways({ kinds }: { kinds: PushKind[] }) {
     let alive = true;
     (async () => {
       if (!pushSupported()) { if (isIOS() && !isInstalled()) setNeed('ios'); return; }
-      if (Notification.permission === 'denied') { setNeed('denied'); return; }
-      if (Notification.permission !== 'granted') { setNeed('ask'); return; }
+      if (pushDenied()) { setNeed('denied'); return; }
+      if (pushAsk() || (isNative() && !(await pushState().catch(() => null)))) { if (alive) setNeed('ask'); return; }
       // مسموح: نتأكد بهدوء أن الجهاز مشترك بكل الأنواع
       try {
         const on = await pushState();

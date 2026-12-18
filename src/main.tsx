@@ -16,7 +16,8 @@ import { ToolGate } from './ui/kit';
 import { RouteError } from './ui/RouteError';
 import { sb } from './lib/supabase';
 import { watchErrors } from './lib/errors';
-import { APP_BASE, BASE, OLD_STAFF, STAFF_APP, STAFF_URL } from './lib/config';
+import { APP_BASE, AUTH_STORAGE_KEY, BASE, OLD_STAFF, STAFF_APP, STAFF_URL } from './lib/config';
+import { isNative } from './lib/native';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/app.css';
@@ -184,6 +185,10 @@ const router = createBrowserRouter([
   },
 ], { basename: APP_BASE.replace(/\/$/, '') || '/' });
 
+// تطبيق أندرويد الشامل: العامل الداخل من «دخول العمال» (جلسة برايم تيم) يعود إلى شاشاته مباشرة عند فتح التطبيق
+const WORKER_HOME = isNative() && !STAFF_APP && (() => { try { return !localStorage.getItem(AUTH_STORAGE_KEY) && !!localStorage.getItem('pv-staff-auth'); } catch { return false; } })();
+if (WORKER_HOME) location.replace(STAFF_URL);
+
 // الرابط القديم ‎/primecash/staff/: نلغي اشتراك إشعاراته (كي لا تصل مكررة) ثم ننتقل إلى «برايم تيم» بالمسار نفسه.
 // الجلسة محفوظة لأن النطاق واحد، فلا يحتاج العامل إلى الدخول من جديد.
 if (OLD_STAFF) {
@@ -195,7 +200,7 @@ if (OLD_STAFF) {
     await r?.unregister();
   })().catch(() => undefined).finally(go);
   setTimeout(go, 1500);
-} else createRoot(document.getElementById('root')!).render(
+} else if (!WORKER_HOME) createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <SessionProvider>
       <ToastProvider>

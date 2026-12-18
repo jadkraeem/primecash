@@ -271,3 +271,11 @@ Powered by jad_kraeem · PrimeView برايم فيو
 - التخزين في `private.cashier_perms`، والقفل في القاعدة عبر `private.perm_ok(cafe, role, key)` داخل كل دالة معنية (pc_assert، inv_assert، loy_assert، wifi_assert، menu_assert_edit، report، dashboard، order_edit…).
 - `my_cafes` تعيد `perms` للكاشير، فتظهر له الأدوات المفتوحة (`Tool.perm` في lib/tools.ts) والأزرار (`can()` في lib/perms.ts).
 - لا تُفتح للكاشير أبداً: الفريق، الفروع، سعر الدولار، النسخ الاحتياطي، الإعدادات العامة، وصفحة الصلاحيات.
+
+## تطبيق أندرويد الشامل (APK)
+- تطبيق واحد للجميع: المالك والكاشير يدخلان بالبريد، والمطبخ والصالة بالرمز، والعمال من «دخول العمال: الدوام والنداءات» (شاشات برايم تيم داخل التطبيق نفسه، ويعودون إليها تلقائياً عند فتحه).
+- يفتح البرنامج المنشور نفسه، فيتحدّث تلقائياً مع كل نشر دون إعادة تثبيت.
+- الإشعارات فيه تصل عبر خدمة Google مباشرة (FCM) بقناة «التنبيهات» عالية الأهمية، فتصل فوراً حتى والجوال مقفل؛ ونقرة الإشعار تفتح شاشته (الكود في \`src/lib/native.ts\`).
+- رابط التنزيل الثابت: https://github.com/jadkraeem/primecash/releases/latest/download/primecash.apk ، ويظهر زر التنزيل في صفحة الدخول وفي إعدادات الإشعارات لمن يفتح برايم كاش من متصفح أندرويد.
+- يُبنى ويُوقَّع تلقائياً على GitHub (\`.github/workflows/android.yml\`) عند تغيير ملفات \`android/\`. لاحقاً يُنشر على متجر Google Play بالمفتاح نفسه.
+- يحتاج مرة واحدة: \`android/app/google-services.json\` من مشروع Firebase «PrimeView»، وسرّ الدوال \`FCM_SERVICE_ACCOUNT\` في Supabase.

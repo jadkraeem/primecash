@@ -21,6 +21,7 @@ import { useToast } from './toast';
 import { Spinner } from './states';
 import { useOutbox } from '../lib/offline';
 import { PushHint } from './PushHint';
+import { nativePushListen } from '../lib/native';
 import { DutyBar, OffDuty } from './Duty';
 
 const mediaUrl = (path: string) => `${SUPABASE_URL}/storage/v1/object/public/cafe-media/${path.split('/').map(encodeURIComponent).join('/')}`;
@@ -65,6 +66,7 @@ function OutboxSync({ cafeId }: { cafeId: string }) {
 /** نقرة على إشعار والبرنامج مفتوح: إلى فرع الحدث وشاشته */
 function PushOpen() {
   const nav = useNavigate();
+  const toast = useToast();
   const { businesses, business, switchTo } = useSession();
   const at = useRef({ businesses, id: business?.id });
   useEffect(() => { at.current = { businesses, id: business?.id }; });
@@ -76,8 +78,13 @@ function PushOpen() {
       if (path) nav(`/${path}`);
     };
     navigator.serviceWorker?.addEventListener('message', on);
-    return () => navigator.serviceWorker?.removeEventListener('message', on);
-  }, [nav, switchTo]);
+    // تطبيق أندرويد: نقرة على الإشعار تفتح شاشته، وإشعار وصل والتطبيق أمامك يظهر تنبيهاً صغيراً
+    const off = nativePushListen(
+      (path, cafe) => on(new MessageEvent('message', { data: { type: 'pc-open', path, cafe } })),
+      (title, body) => toast(body ? `${title}: ${body}` : title),
+    );
+    return () => { navigator.serviceWorker?.removeEventListener('message', on); off(); };
+  }, [nav, switchTo, toast]);
   return null;
 }
 
