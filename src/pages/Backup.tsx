@@ -6,17 +6,17 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Download, FolderOpen, Save, Share2 } from 'lucide-react';
 import { errText } from '../lib/supabase';
-import { fmtNum } from '../lib/format';
 import { DAYS, canPickFolder, forgetFolder, getFolder, getLog, getPlan, makeBackup, nextDue, pickFolder, setPlan, type Plan } from '../lib/backup';
 import { identityOf } from '../business/identity';
 import { useBusiness } from '../session/session';
 import { PageHead, Seg } from '../ui/kit';
+import { CountList, RestoreBackup } from '../ui/RestoreBackup';
 import { useToast } from '../ui/toast';
 
 const NAMES: Record<string, string> = {
   menu_items: 'الأصناف', menu_categories: 'الأقسام', orders: 'الطلبات', order_lines: 'أسطر الطلبات', shifts: 'الورديات',
   expenses: 'المصاريف', employees: 'الموظفون', salary_payments: 'دفعات الرواتب', inv_materials: 'مواد المخزون', inv_moves: 'حركات المخزون',
-  loyalty_cards: 'بطاقات الولاء', offers: 'العروض', cafe_events: 'الفعاليات', audit_log: 'سجل التتبع',
+  loyalty_cards: 'بطاقات الولاء', pc_customers: 'زبائن الديون', pc_suppliers: 'الموردون', table_reservations: 'الحجوزات', offers: 'العروض', cafe_events: 'الفعاليات', audit_log: 'سجل التتبع',
 };
 const fmtAt = (ts: string) => new Intl.DateTimeFormat('ar-SY-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
 const fmtSize = (b: number) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} م.ب` : `${Math.max(1, Math.round(b / 1024))} ك.ب`);
@@ -79,7 +79,7 @@ export default function Backup() {
         <button className="btn btn-primary" type="button" disabled={busy} onClick={now}><Download size={16} /> {busy ? 'جارٍ التجهيز…' : 'تنزيل نسخة الآن'}</button>
         {result && <>
           <p className="tone-ok">حُفظت النسخة. محتواها:</p>
-          <ul className="bk-counts">{Object.entries(NAMES).filter(([k]) => k in result.counts).map(([k, l]) => <li key={k}><span>{l}</span><b className="num">{fmtNum(result.counts[k])}</b></li>)}</ul>
+          <CountList counts={result.counts} names={NAMES} />
           {canShare && <button className="btn" type="button" onClick={share}><Share2 size={16} /> مشاركة الملف (واتساب أو البريد…)</button>}
         </>}
       </section>
@@ -117,6 +117,8 @@ export default function Backup() {
           <li key={x.at}><span>{fmtAt(x.at)}{x.auto && <> <span className="badge">تلقائية</span></>}</span><small className="muted">{x.where} · {fmtSize(x.size)}</small></li>
         ))}</ul> : <p className="muted">لم تُؤخذ أي نسخة من هذا الجهاز بعد.</p>}
       </section>
+
+      <RestoreBackup names={NAMES} />
     </div>
   );
 }
