@@ -1,22 +1,22 @@
 // =========================================================
 // «سعر الدولار» (للمالك فقط): سعر الصرف، وسعر بالدولار لبعض الأصناف.
-// عند الحفظ يحسب الخادم سعرها بالليرة (تقريب لأقرب 5 للأعلى). الكاشير والدفع بالليرة دائماً،
+// عند الحفظ يحسب الخادم سعرها بالليرة (تقريب لأقرب 5 أو 10 للأعلى حسب إعداد المحل). الكاشير والدفع بالليرة دائماً،
 // وصفحة الزبائن تعرض عملة واحدة يختارها المالك: الليرة (الافتراضي) أو الدولار.
 // =========================================================
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Save, Search } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
-import { fmtNum, fmtPrice, parseDecimal } from '../lib/format';
+import { fmtNum, fmtPrice, parseDecimal, roundStep, setRoundStep, sypFromUsd } from '../lib/format';
 import { useBusiness } from '../session/session';
 import { PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
 
 interface Item { id: number; name: string; category: string; price: number; usd: number | null }
-interface Data { rate: number | null; updated_at: string | null; currency?: 'SYP' | 'USD'; items: Item[] }
+interface Data { rate: number | null; updated_at: string | null; currency?: 'SYP' | 'USD'; round?: number; items: Item[] }
 
 /** نفس حساب الخادم (الخادم هو المعتمد) */
-const sypPrice = (usd: number, rate: number) => Math.ceil(Number((usd * rate / 5).toFixed(6))) * 5;
+const sypPrice = (usd: number, rate: number) => sypFromUsd(usd, rate);
 const parseMoney = parseDecimal;
 const fmtDT = (ts: string) => new Intl.DateTimeFormat('ar-SY-u-nu-latn', { timeZone: 'Asia/Damascus', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
 const ok = (n: number | null): n is number => n != null && !Number.isNaN(n) && n > 0;
@@ -36,6 +36,7 @@ export default function Fx() {
     const { data: d, error: e } = await sb.rpc('fx_admin', { p_cafe: business.id });
     if (e) { setError(errText(e)); return; }
     const dd = d as Data;
+    setRoundStep(dd.round);
     setError(''); setData(dd);
     setRate(dd.rate == null ? '' : String(Number(dd.rate)));
     setUsd(Object.fromEntries(dd.items.map((i) => [i.id, i.usd == null ? '' : String(Number(i.usd))])));
@@ -90,7 +91,7 @@ export default function Fx() {
 
   return (
     <form onSubmit={submit} noValidate>
-      <PageHead title="سعر الدولار" sub="حدّد سعراً بالدولار للأصناف التي تتأثر بالصرف، وعند تغيير سعر الصرف تتحدّث أسعارها بالليرة وحدها (بالتقريب لأقرب 5 للأعلى). الكاشير والدفع بالليرة دائماً." />
+      <PageHead title="سعر الدولار" sub={`حدّد سعراً بالدولار للأصناف التي تتأثر بالصرف، وعند تغيير سعر الصرف تتحدّث أسعارها بالليرة وحدها (بالتقريب لأقرب ${roundStep()} للأعلى). الكاشير والدفع بالليرة دائماً.`} />
       <section className="card panel fx-rate">
         <label className="field"><span>سعر صرف الدولار (ليرة لكل 1$)</span>
           <input className="input num" inputMode="decimal" dir="ltr" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="155" /></label>

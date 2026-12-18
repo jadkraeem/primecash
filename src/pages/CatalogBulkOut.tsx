@@ -6,7 +6,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { ArrowLeft, Tags } from 'lucide-react';
 import { errText, sb } from '../lib/supabase';
-import { fmtNum, fmtPrice, parseDecimal } from '../lib/format';
+import { fmtNum, fmtPrice, parseDecimal, roundStep, sypFromUsd } from '../lib/format';
 import { useBusiness } from '../session/session';
 import { Modal } from '../ui/dialog';
 import { Seg } from '../ui/kit';
@@ -16,7 +16,6 @@ interface Cat { id: number; name: string }
 interface Item { id: number; category_id: number; name: string; price: number; price_out?: number | null; usd?: number | null }
 type Mode = 'pct' | 'amount' | 'clear';
 const ROUNDS = [1, 5, 10, 25, 50, 100, 250, 500, 1000];
-const sypFromUsd = (usd: number, rate: number) => Math.ceil(Number((usd * rate / 5).toFixed(6))) * 5;
 
 export function BulkOutDialog({ cats, items, defCat, rate, onClose, onDone }: { cats: Cat[]; items: Item[]; defCat: string; rate: number | null; onClose: () => void; onDone: () => void }) {
   const { business } = useBusiness();
@@ -24,7 +23,7 @@ export function BulkOutDialog({ cats, items, defCat, rate, onClose, onDone }: { 
   const [cat, setCat] = useState(defCat);
   const [mode, setMode] = useState<Mode>('pct');
   const [val, setVal] = useState('10');
-  const [round, setRound] = useState(5);
+  const [round, setRound] = useState(roundStep());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const n = parseDecimal(val);

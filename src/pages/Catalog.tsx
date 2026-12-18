@@ -4,11 +4,11 @@
 // =========================================================
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  ArrowDown, ArrowUp, Camera, FileSpreadsheet, ChevronsDown, ChevronsUp, Copy, Combine, Download, ExternalLink, FolderTree, ImageOff, Pencil, Plus, Printer, Save, Search, Tags, Trash2,
+  ArrowDown, ArrowUp, Camera, FileSpreadsheet, ChevronsDown, ChevronsUp, Copy, Combine, Download, ExternalLink, FolderTree, ImageOff, Pencil, Plus, Printer, Ratio, Save, Search, Tags, Trash2,
 } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { PRIMEVIEW_SITE } from '../lib/config';
-import { fmtNum, fmtPrice, parseDecimal, parseNumber } from '../lib/format';
+import { fmtNum, fmtPrice, parseDecimal, parseNumber, setRoundStep, sypFromUsd } from '../lib/format';
 import { mediaUrl, removeImages, uploadImage } from '../lib/media';
 import { drawQr, qrMatrix, qrCard, printCards, downloadCanvas } from '../lib/qr';
 import { useCafeChanges } from '../lib/live';
@@ -22,6 +22,7 @@ import { useToast } from '../ui/toast';
 import { similarOrder } from '../lib/similar';
 import { ImportDialog } from './CatalogImport';
 import { BulkOutDialog } from './CatalogBulkOut';
+import { RoundDialog } from './CatalogRound';
 
 interface Cat { id: number; name: string }
 interface Item {
@@ -30,9 +31,7 @@ interface Item {
   // سعر السفري والكاونتر (فارغ = نفس سعر الطاولة)
   price_out?: number | null; usd_out?: number | null; offer_out?: number | null;
 }
-interface MenuData { can_edit: boolean; categories: Cat[]; items: Item[]; rate?: number | null; currency?: 'SYP' | 'USD' }
-// نفس تقريب القاعدة (syp_from_usd): لأقرب 5 ليرات للأعلى
-const sypFromUsd = (usd: number, rate: number) => Math.ceil(Number((usd * rate / 5).toFixed(6))) * 5;
+interface MenuData { can_edit: boolean; categories: Cat[]; items: Item[]; rate?: number | null; currency?: 'SYP' | 'USD'; round?: number }
 
 type Status = StatusKey;
 const BADGE: Record<Status, string> = { available: 'is-ok', sold_out: 'is-warn', soon: 'is-gold', custom: 'is-gold', hidden: 'is-bad' };
@@ -309,11 +308,12 @@ export default function Catalog() {
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const [fcat, setFcat] = useState('all');
-  const [modal, setModal] = useState<null | { k: 'item'; item: Item | null } | { k: 'status'; ids: number[]; title: string } | { k: 'cats' } | { k: 'import' } | { k: 'bulkOut' }>(null);
+  const [modal, setModal] = useState<null | { k: 'item'; item: Item | null } | { k: 'status'; ids: number[]; title: string } | { k: 'cats' } | { k: 'import' } | { k: 'bulkOut' } | { k: 'round' }>(null);
 
   const load = useCallback(async () => {
     const { data: d, error: e } = await sb.rpc('menu_admin', { p_cafe: business.id });
     if (e) { setError(errText(e)); return; }
+    setRoundStep((d as MenuData).round);
     setError(''); setData(d as MenuData);
   }, [business.id]);
   useEffect(() => { load(); }, [load]);
@@ -391,6 +391,7 @@ export default function Catalog() {
         {edit && <button className="btn" type="button" onClick={() => setModal({ k: 'cats' })}><FolderTree size={16} /> {the(idn.sections)}</button>}
         {edit && <button className="btn" type="button" onClick={() => setModal({ k: 'import' })} title="أضف أو حدّث عدداً كبيراً دفعة واحدة من ملف Excel"><FileSpreadsheet size={16} /> استيراد من Excel</button>}
         {edit && profile.dineIn && data.items.length > 0 && <button className="btn" type="button" onClick={() => setModal({ k: 'bulkOut' })} title="اضبط سعر السفري والكاونتر لكل الأصناف أو لقسم دفعة واحدة"><Tags size={16} /> سعر السفري دفعة واحدة</button>}
+        {edit && data.items.length > 0 && <button className="btn" type="button" onClick={() => setModal({ k: 'round' })} title="قرّب كل الأسعار لأقرب 5 أو 10"><Ratio size={16} /> تقريب الأسعار</button>}
         {edit && data.items.length > 2 && <button className="btn" type="button" onClick={arrangeSimilar} title="تجاور الأصناف المتشابهة في مكوناتها"><Combine size={16} /> ترتيب المتشابه</button>}
         {edit && <button className="btn btn-primary" type="button" disabled={!data.categories.length} onClick={() => setModal({ k: 'item', item: null })}><Plus size={16} /> {idn.newItem}</button>}
       </PageHead>
@@ -471,7 +472,9 @@ export default function Catalog() {
           onDone={(s, l) => { setModal(null); toast(`${modal.ids.length > 1 ? `${fmtNum(modal.ids.length)} ${idn.items}` : the(idn.item)}: ${s === 'custom' ? l : idn.status[s].label}`); load(); }} />
       )}
       {modal?.k === 'import' && <ImportDialog cats={data.categories} items={data.items} onClose={() => setModal(null)} onDone={load} />}
+      {modal?.k === 'round' && <RoundDialog items={data.items} rate={data.rate != null ? Number(data.rate) : null} onClose={() => setModal(null)} onDone={load} />}
       {modal?.k === 'bulkOut' && <BulkOutDialog cats={data.categories} items={data.items} defCat={fcat} rate={data.rate != null ? Number(data.rate) : null} onClose={() => setModal(null)} onDone={load} />}
+      {modal?.k === 'round' && <RoundDialog items={data.items} rate={data.rate != null ? Number(data.rate) : null} onClose={() => setModal(null)} onDone={load} />}
       {modal?.k === 'cats' && <CatsDialog data={data} quick={quick} onClose={() => setModal(null)} reload={load} move={(kind, id, dir) => move(kind, id, dir)} />}
     </div>
   );

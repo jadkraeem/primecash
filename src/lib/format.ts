@@ -59,3 +59,11 @@ export function cashSteps(total: number, max = 4): number[] {
   for (const n of NOTES) if (n >= total / 50) out.add(Math.ceil(total / n) * n);
   return [...out].filter((x) => x >= total).sort((a, b) => a - b).slice(0, max);
 }
+
+// ===== تقريب أسعار المنيو (pv_0095: fx_settings.price_round = 5 أو 10) =====
+let ROUND_STEP = 5;
+/** تحفظ خطوة تقريب المحل كما قرأتها الصفحة من القاعدة */
+export const setRoundStep = (s: unknown) => { ROUND_STEP = Number(s) === 10 ? 10 : 5; };
+export const roundStep = () => ROUND_STEP;
+/** نفس حساب القاعدة (syp_from_usd): لأقرب خطوة للأعلى (القاعدة هي المعتمدة) */
+export const sypFromUsd = (usd: number, rate: number, step = ROUND_STEP) => Math.ceil(Number((usd * rate / step).toFixed(6))) * step;
