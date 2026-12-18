@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(LivePushPlugin.class);   // إشعارات دون Google (الاتصال الدائم)
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

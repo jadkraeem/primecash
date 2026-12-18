@@ -66,7 +66,6 @@ function OutboxSync({ cafeId }: { cafeId: string }) {
 /** نقرة على إشعار والبرنامج مفتوح: إلى فرع الحدث وشاشته */
 function PushOpen() {
   const nav = useNavigate();
-  const toast = useToast();
   const { businesses, business, switchTo } = useSession();
   const at = useRef({ businesses, id: business?.id });
   useEffect(() => { at.current = { businesses, id: business?.id }; });
@@ -78,13 +77,10 @@ function PushOpen() {
       if (path) nav(`/${path}`);
     };
     navigator.serviceWorker?.addEventListener('message', on);
-    // تطبيق أندرويد: نقرة على الإشعار تفتح شاشته، وإشعار وصل والتطبيق أمامك يظهر تنبيهاً صغيراً
-    const off = nativePushListen(
-      (path, cafe) => on(new MessageEvent('message', { data: { type: 'pc-open', path, cafe } })),
-      (title, body) => toast(body ? `${title}: ${body}` : title),
-    );
+    // تطبيق أندرويد: نقرة على التنبيه تفتح شاشته
+    const off = nativePushListen((path, cafe) => on(new MessageEvent('message', { data: { type: 'pc-open', path, cafe } })));
     return () => { navigator.serviceWorker?.removeEventListener('message', on); off(); };
-  }, [nav, switchTo, toast]);
+  }, [nav, switchTo]);
   return null;
 }
 

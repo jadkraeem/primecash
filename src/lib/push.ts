@@ -5,7 +5,7 @@
 // =========================================================
 import { APP_BASE, BASE, PUSH_PUBLIC_KEY, STAFF_APP, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config';
 import { errText, sb } from './supabase';
-import { isNative, nativeGranted, nativeRegister, nativeToken, savedToken } from './native';
+import { isNative, nativeEndpoint, nativeGranted, nativeRegister, nativeStop } from './native';
 
 export type PushKind = 'order' | 'call' | 'approval' | 'report' | 'team';
 // { uid, kinds }: ما اختاره هذا المستخدم على هذا الجهاز. لكل تطبيق اشتراكه (برايم كاش وتطبيق الموظفين)
@@ -52,9 +52,9 @@ async function register(sub: PushSubscription, kinds: PushKind[]) {
 /** الأنواع المفعّلة على هذا الجهاز، أو null إن كانت متوقفة */
 export async function pushState(): Promise<PushKind[] | null> {
   if (isNative()) {
-    const token = savedToken();
-    if (!token || !(await nativeGranted())) return null;
-    const { data, error } = await sb.rpc('push_state', { p_endpoint: 'fcm:' + token });
+    const end = nativeEndpoint();
+    if (!end || !(await nativeGranted())) return null;
+    const { data, error } = await sb.rpc('push_state', { p_endpoint: end });
     if (error) throw new Error(errText(error));
     return data as PushKind[] | null;
   }
@@ -85,7 +85,7 @@ export async function pushSetKinds(kinds: PushKind[]) {
 }
 export async function pushDisable() {
   save(null);
-  if (isNative()) { const token = savedToken(); if (token) await sb.rpc('push_off', { p_endpoint: 'fcm:' + token }); return; }
+  if (isNative()) { await nativeStop(); const end = nativeEndpoint(); if (end) await sb.rpc('push_off', { p_endpoint: end }); return; }
   const sub = await current();
   if (!sub) return;
   await sb.rpc('push_off', { p_endpoint: sub.endpoint });
@@ -101,8 +101,7 @@ export async function pushSync() {
     if (!s || s.uid !== await userId()) return;
     if (isNative()) {
       if (!(await nativeGranted())) return;
-      const before = savedToken(), token = await nativeToken();   // قد تجدّد Google رمز الجهاز
-      if (token === before && await pushState()) return;
+      // نعيد تسجيل الجهاز وتشغيل الاتصال (مثلاً بعد تحديث التطبيق أو تغيّر المستخدم)
       await nativeRegister(s.kinds, false);
       return;
     }
@@ -115,7 +114,7 @@ export async function pushSync() {
 }
 
 export async function pushTest() {
-  const endpoint = isNative() ? (savedToken() ? 'fcm:' + savedToken() : '') : (await current())?.endpoint || '';
+  const endpoint = isNative() ? nativeEndpoint() : (await current())?.endpoint || '';
   const { data: { session } } = await sb.auth.getSession();
   let res: Response;
   try {
