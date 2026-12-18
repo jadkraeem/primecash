@@ -12,3 +12,9 @@ binding = "AI"
 ALLOWED_ORIGINS = "https://jadkraeem.github.io"
 SUPABASE_URL = "https://wsgpvqwapdpmpqsdjbks.supabase.co"
 AI_MODEL = "@cf/openai/gpt-oss-120b"
+
+# حد اقتراح الترجمة: 30 طلباً في الدقيقة لكل محل
+[[ratelimits]]
+name = "TR_LIMIT"
+namespace_id = "7103"
+simple = { limit = 30, period = 60 }

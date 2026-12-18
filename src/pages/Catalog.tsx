@@ -4,7 +4,7 @@
 // =========================================================
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  ArrowDown, ArrowUp, Camera, FileSpreadsheet, ChevronsDown, ChevronsUp, Copy, Combine, Download, ExternalLink, FolderTree, ImageOff, Pencil, Plus, Printer, Ratio, Save, Search, Tags, Trash2,
+  ArrowDown, ArrowUp, Camera, Languages, FileSpreadsheet, ChevronsDown, ChevronsUp, Copy, Combine, Download, ExternalLink, FolderTree, ImageOff, Pencil, Plus, Printer, Ratio, Save, Search, Tags, Trash2,
 } from 'lucide-react';
 import { sb, errText } from '../lib/supabase';
 import { PRIMEVIEW_SITE } from '../lib/config';
@@ -23,10 +23,11 @@ import { similarOrder } from '../lib/similar';
 import { ImportDialog } from './CatalogImport';
 import { BulkOutDialog } from './CatalogBulkOut';
 import { RoundDialog } from './CatalogRound';
+import { useEnSuggest } from '../lib/translate';
 
 interface Cat { id: number; name: string }
 interface Item {
-  id: number; category_id: number; name: string; description: string | null; price: number; image_path: string | null;
+  id: number; category_id: number; name: string; name_en?: string | null; description: string | null; price: number; image_path: string | null;
   available: boolean; hidden: boolean; off_label: string | null; offer_price: number | null; barcode?: string | null; usd?: number | null;
   // سعر السفري والكاونتر (فارغ = نفس سعر الطاولة)
   price_out?: number | null; usd_out?: number | null; offer_out?: number | null;
@@ -42,6 +43,7 @@ function ItemForm({ item, cats, defCat, rate, onClose, onSaved }: { item: Item |
   const { business } = useBusiness();
   const idn = identityOf(business.kind);
   const [name, setName] = useState(item?.name ?? '');
+  const [nameEn, setNameEn] = useState(item?.name_en ?? '');
   const [cat, setCat] = useState(item ? String(item.category_id) : defCat);
   const [price, setPrice] = useState(item ? String(item.price) : '');
   // عملة السعر: بالليرة، أو بالدولار فيُحسب سعر الليرة من سعر الصرف ويتحدّث معه
@@ -94,7 +96,7 @@ function ItemForm({ item, cats, defCat, rate, onClose, onSaved }: { item: Item |
       if (file) newPath = await uploadImage(business.id, file, 900);
       const old = item?.image_path || '';
       const image_path = newPath ?? (dropImg ? '' : old);
-      const body: Record<string, unknown> = { category_id: Number(cat), name: name.trim(), description: desc.trim(), price: p, image_path, available: avail };
+      const body: Record<string, unknown> = { category_id: Number(cat), name: name.trim(), name_en: nameEn.trim(), description: desc.trim(), price: p, image_path, available: avail };
       if (item) body.id = item.id;
       if (dine) body.price_out = pOut;
       const { data: id, error } = await sb.rpc('menu_save_item', { p_cafe: business.id, p_item: body });
@@ -121,55 +123,79 @@ function ItemForm({ item, cats, defCat, rate, onClose, onSaved }: { item: Item |
       setBusy(false);
     }
   }
+  // اقتراح الاسم الإنكليزي: يظهر زراً، ولا يُكتب إلا بالضغط عليه
+  const sug = useEnSuggest(business.id, name, nameEn);
   return (
     <Modal title={item ? `تعديل «${item.name}»` : idn.newItem} onClose={onClose}>
-      <form className="form" onSubmit={submit} noValidate>
-        {idn.image !== 'none' && <div className="img-pick">
-          <span className="img-preview">{preview ? <img src={preview} alt="" /> : <Camera size={26} aria-hidden="true" />}</span>
-          <div className="row row-start">
-            <label className="btn btn-sm"><Camera size={14} /> {preview ? 'تغيير الصورة' : 'اختيار صورة'}
-              <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setFile(f); setDropImg(false); } }} /></label>
-            {preview && <button className="btn btn-ghost btn-sm" type="button" onClick={() => { setFile(null); setDropImg(true); }}><ImageOff size={14} /> بلا صورة</button>}
+      <form className="form item-form" onSubmit={submit} noValidate>
+        <section className="if-sec" aria-labelledby="if-h1">
+          <h3 className="if-h" id="if-h1">البيانات الأساسية</h3>
+          {idn.image !== 'none' && <div className="img-pick">
+            <span className="img-preview">{preview ? <img src={preview} alt="" /> : <Camera size={26} aria-hidden="true" />}</span>
+            <div className="row row-start">
+              <label className="btn btn-sm"><Camera size={14} /> {preview ? 'تغيير الصورة' : 'اختيار صورة'}
+                <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setFile(f); setDropImg(false); } }} /></label>
+              {preview && <button className="btn btn-ghost btn-sm" type="button" onClick={() => { setFile(null); setDropImg(true); }}><ImageOff size={14} /> بلا صورة</button>}
+            </div>
+          </div>}
+          <label className="field"><span>اسم {the(idn.item)}</span><input className="input" maxLength={80} value={name} placeholder={idn.ph.name} onChange={(e) => setName(e.target.value)} autoFocus /></label>
+          <div className="field">
+            <label htmlFor="if-en">الاسم بالإنكليزية (اختياري)</label>
+            <input id="if-en" className="input" dir="ltr" lang="en" maxLength={80} value={nameEn} placeholder="English name" onChange={(e) => setNameEn(e.target.value)} />
+            {sug.busy
+              ? <small className="muted if-sug-wait" role="status"><Languages size={14} aria-hidden="true" /> جارٍ اقتراح ترجمة…</small>
+              : sug.text && <button type="button" className="if-sug" onClick={() => setNameEn(sug.text)}>
+                  <Languages size={15} aria-hidden="true" /><span>اقتراح:</span><bdi dir="ltr" lang="en">{sug.text}</bdi><small>اضغط للاعتماد</small></button>}
           </div>
-        </div>}
-        <label className="field"><span>اسم {the(idn.item)}</span><input className="input" maxLength={80} value={name} placeholder={idn.ph.name} onChange={(e) => setName(e.target.value)} autoFocus /></label>
-        <div className="form-2">
           <label className="field"><span>{the(idn.section)}</span>
             <select className="input" value={cat} onChange={(e) => setCat(e.target.value)}>
               <option value="">اختر {the(idn.section)}</option>
               {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select></label>
-          {cur === 'SYP'
-            ? <label className="field"><span>{dine ? 'سعر الطاولات' : idn.priceLabel} (ل.س)</span><input className="input num" inputMode="numeric" dir="ltr" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={idn.ph.price} /></label>
-            : <label className="field"><span>{dine ? 'سعر الطاولات' : idn.priceLabel} ($)</span><input className="input num" inputMode="decimal" dir="ltr" value={usd} onChange={(e) => setUsd(e.target.value)} placeholder="2.5" /></label>}
-        </div>
-        {dine && (
-          <label className="field"><span>سعر السفري والكاونتر (اختياري) {cur === 'USD' ? '($)' : '(ل.س)'}</span>
+          <label className="field"><span>{idn.descLabel}</span>
+            <textarea className="input textarea" rows={2} maxLength={300} value={desc} placeholder={idn.ph.desc} onChange={(e) => setDesc(e.target.value)} />
+            <small className="muted">يظهر للزبون تحت اسم {the(idn.item)}. <span className="num">{fmtNum(desc.length)}/300</span></small></label>
+        </section>
+
+        <section className="if-sec" aria-labelledby="if-h2">
+          <h3 className="if-h" id="if-h2">السعر</h3>
+          <div className="field item-cur">
+            <span>عملة التسعير</span>
+            <Seg label="عملة التسعير" value={cur} options={[['SYP', 'ليرة سورية'], ['USD', 'دولار']]} onChange={setCur} />
+            {cur === 'USD' && (rate
+              ? <small className="muted">{usdN != null && !Number.isNaN(usdN) && usdN > 0 ? <>يُباع بـ <b className="num">{fmtPrice(sypFromUsd(usdN, rate))}</b> حسب سعر الصرف {fmtNum(rate)}، ويتحدّث وحده عند تغيير سعر الصرف.</> : `سعر الصرف الحالي ${fmtNum(rate)} ل.س. يُحسب سعر الليرة وحده.`}</small>
+              : <small className="tone-warn">لم يُحدَّد سعر صرف الدولار بعد. حدّده من صفحة «سعر الدولار» (للمالك).</small>)}
+          </div>
+          <div className="form-2">
             {cur === 'SYP'
-              ? <input className="input num" inputMode="numeric" dir="ltr" value={priceOut} onChange={(e) => setPriceOut(e.target.value)} placeholder="نفس سعر الطاولات" />
-              : <input className="input num" inputMode="decimal" dir="ltr" value={usdOut} onChange={(e) => setUsdOut(e.target.value)} placeholder="نفس سعر الطاولات" />}
-            <small className="muted">
-              {cur === 'USD' && rate && usdOutN != null && !Number.isNaN(usdOutN) && usdOutN > 0
-                ? <>يُباع للسفري والكاونتر بـ <b className="num">{fmtPrice(sypFromUsd(usdOutN, rate))}</b>. </>
-                : null}
-              يُطبَّق على طلبات السفري والكاونتر ومنيو الزبون بلا رقم طاولة. اتركه فارغاً ليبقى السعر نفسه.
-            </small></label>
-        )}
-        <div className="field item-cur">
-          <span>عملة التسعير</span>
-          <Seg label="عملة التسعير" value={cur} options={[['SYP', 'ليرة سورية'], ['USD', 'دولار']]} onChange={setCur} />
-          {cur === 'USD' && (rate
-            ? <small className="muted">{usdN != null && !Number.isNaN(usdN) && usdN > 0 ? <>يُباع بـ <b className="num">{fmtPrice(sypFromUsd(usdN, rate))}</b> حسب سعر الصرف {fmtNum(rate)}، ويتحدّث وحده عند تغيير سعر الصرف.</> : `سعر الصرف الحالي ${fmtNum(rate)} ل.س. يُحسب سعر الليرة وحده.`}</small>
-            : <small className="tone-warn">لم يُحدَّد سعر صرف الدولار بعد. حدّده من صفحة «سعر الدولار» (للمالك).</small>)}
-        </div>
-        <label className="field"><span>{idn.descLabel}</span><input className="input" maxLength={300} value={desc} placeholder={idn.ph.desc} onChange={(e) => setDesc(e.target.value)} /></label>
-        {hasBarcode && (
-          <label className="field"><span>الباركود (اختياري)</span>
-            <input className="input num" dir="ltr" maxLength={40} inputMode="text" autoComplete="off" value={code} placeholder="امسحه بالقارئ أو اكتبه"
-              onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} />
-            <small className="muted">ضع المؤشر هنا وامسح باركود العلبة بالقارئ، فيُكتب وحده.</small></label>
-        )}
-        <label className="check"><input type="checkbox" checked={avail} onChange={(e) => setAvail(e.target.checked)} /> {idn.availLabel}</label>
+              ? <label className="field"><span>{dine ? 'سعر الطاولات' : idn.priceLabel} (ل.س)</span><input className="input num" inputMode="numeric" dir="ltr" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={idn.ph.price} /></label>
+              : <label className="field"><span>{dine ? 'سعر الطاولات' : idn.priceLabel} ($)</span><input className="input num" inputMode="decimal" dir="ltr" value={usd} onChange={(e) => setUsd(e.target.value)} placeholder="2.5" /></label>}
+            {dine && (
+              <label className="field"><span>السفري والكاونتر {cur === 'USD' ? '($)' : '(ل.س)'}</span>
+                {cur === 'SYP'
+                  ? <input className="input num" inputMode="numeric" dir="ltr" value={priceOut} onChange={(e) => setPriceOut(e.target.value)} placeholder="نفس سعر الطاولات" />
+                  : <input className="input num" inputMode="decimal" dir="ltr" value={usdOut} onChange={(e) => setUsdOut(e.target.value)} placeholder="نفس سعر الطاولات" />}
+              </label>
+            )}
+          </div>
+          {dine && <small className="muted">
+            {cur === 'USD' && rate && usdOutN != null && !Number.isNaN(usdOutN) && usdOutN > 0
+              ? <>يُباع للسفري والكاونتر بـ <b className="num">{fmtPrice(sypFromUsd(usdOutN, rate))}</b>. </>
+              : null}
+            سعر السفري اختياري: يُطبَّق على طلبات السفري والكاونتر ومنيو الزبون بلا رقم طاولة. اتركه فارغاً ليبقى السعر نفسه.
+          </small>}
+        </section>
+
+        <section className="if-sec" aria-labelledby="if-h3">
+          <h3 className="if-h" id="if-h3">{hasBarcode ? 'الباركود والحالة' : 'الحالة'}</h3>
+          {hasBarcode && (
+            <label className="field"><span>الباركود (اختياري)</span>
+              <input className="input num" dir="ltr" maxLength={40} inputMode="text" autoComplete="off" value={code} placeholder="امسحه بالقارئ أو اكتبه"
+                onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} />
+              <small className="muted">ضع المؤشر هنا وامسح باركود العلبة بالقارئ، فيُكتب وحده.</small></label>
+          )}
+          <label className="check"><input type="checkbox" checked={avail} onChange={(e) => setAvail(e.target.checked)} /> {idn.availLabel}</label>
+        </section>
         {err && <p className="form-error" role="alert">{err}</p>}
         <button className="btn btn-primary btn-block" type="submit" disabled={busy}>{busy ? 'جارٍ الحفظ…' : item ? 'حفظ التعديل' : idn.addAction}</button>
       </form>
@@ -382,7 +408,7 @@ export default function Catalog() {
   if (!data) return error ? <StateBox title="تعذّر التحميل"><p>{error}</p><button className="btn" type="button" onClick={load}>إعادة المحاولة</button></StateBox> : <Spinner />;
   const edit = data.can_edit;
   const term = q.trim().toLowerCase();
-  const shown = ordered.filter((it) => (fcat === 'all' || String(it.category_id) === fcat) && (!term || `${it.name} ${it.description || ''} ${it.barcode || ''}`.toLowerCase().includes(term)));
+  const shown = ordered.filter((it) => (fcat === 'all' || String(it.category_id) === fcat) && (!term || `${it.name} ${it.name_en || ''} ${it.description || ''} ${it.barcode || ''}`.toLowerCase().includes(term)));
   const nOut = data.items.filter((i) => !i.available).length;
 
   return (
@@ -434,6 +460,7 @@ export default function Catalog() {
                       <div className="item-text">
                         <header><b>{it.name}</b><span className={`badge ${BADGE[s]}`}>{s === 'custom' ? it.off_label : idn.status[s].label}</span></header>
                         <p className="muted small">{catName(it.category_id)}</p>
+                        {it.name_en && <p className="small muted item-en" dir="ltr" lang="en">{it.name_en}</p>}
                         {it.description && <p className="small item-desc">{it.description}</p>}
                       </div>
                     </div>

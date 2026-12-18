@@ -1137,3 +1137,22 @@ html { scrollbar-gutter: stable; }
 .apk-offer > svg { flex: none; color: var(--brand); }
 .apk-offer p { flex: 1; margin: 0; }
 .apk-offer .btn { flex: none; }
+
+/* ===== نموذج الصنف: أقسام مرتبة + اقتراح الاسم الإنكليزي ===== */
+.item-form { gap: 0; }
+.if-sec { display: grid; gap: 12px; padding-block: 14px; border-block-end: 1px solid var(--line); }
+.if-sec:first-of-type { padding-block-start: 0; }
+.if-sec:last-of-type { border-block-end: 0; }
+.item-form > .form-error { margin-block: 4px 10px; }
+.if-h { margin: 0; font: 800 13.5px/1.4 var(--head); color: var(--muted); letter-spacing: 0; }
+.if-sug { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-self: start; max-width: 100%; margin-block-start: 6px; padding: 7px 12px; min-height: 36px;
+  border: 1px dashed var(--brand); border-radius: var(--pill); background: var(--brand-soft); color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer;
+  transition: background .18s var(--ease), transform .18s var(--ease); }
+.if-sug svg { color: var(--brand); flex: none; }
+.if-sug bdi { font-weight: 800; }
+.if-sug small { color: var(--muted); font-size: 12px; }
+.if-sug:hover { background: var(--card-2); }
+.if-sug:active { transform: scale(.98); }
+.if-sug:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.if-sug-wait { display: inline-flex; align-items: center; gap: 6px; margin-block-start: 6px; }
+.item-en { margin: 0; }
