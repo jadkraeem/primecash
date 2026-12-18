@@ -87,9 +87,13 @@ export const TOOLS: Tool[] = [
   { id: 'support', group: 'admin', icon: Headset, label: () => 'خدمة العملاء', module: null, roles: BOSS, path: '/support' },
 ];
 
+/** أداة ليست من أقسام الدور لكن صاحب العمل منحها لهذا الحساب (صفحة «الصلاحيات»: الكاشير، والمدير لسعر الدولار) */
+export const granted = (b: Pick<Business, 'role' | 'perms'>, t: Tool) =>
+  (b.role === 'cashier' || b.role === 'manager') && !!t.perm && !!b.perms?.includes(t.perm);
+
 /** الأدوات المفتوحة لهذا الحساب ولدوره ولنوع نشاطه، وضمن ما اختارته الإدارة له (المساعدة والإعدادات دائماً) */
 export const toolsFor = (b: Business, p: BusinessProfile) =>
-  TOOLS.filter((t) => (!t.module || b.modules?.[t.module]) && (t.roles.includes(b.role) || (b.role === 'cashier' && !!t.perm && !!b.perms?.includes(t.perm))) && (!t.dineIn || p.dineIn) && (!t.kinds || t.kinds.includes(p.kind))
-    && (!b.tools || t.id === 'help' || t.id === 'settings' || b.tools.includes(t.id))
+  TOOLS.filter((t) => (!t.module || b.modules?.[t.module]) && (t.roles.includes(b.role) || granted(b, t)) && (!t.dineIn || p.dineIn) && (!t.kinds || t.kinds.includes(p.kind))
+    && (!b.tools || t.id === 'help' || t.id === 'settings' || b.tools.includes(t.id) || (!t.roles.includes(b.role) && granted(b, t)))
     // مشروع خاص: أدواته في تطبيقه، وهنا الفريق والإعدادات والمساعدة فقط
     && (!b.external || t.id === 'team' || t.id === 'settings' || t.id === 'help'));

@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useBusiness } from '../session/session';
 import { ROLE_LABEL } from '../session/types';
-import { TOOLS } from '../lib/tools';
+import { TOOLS, granted } from '../lib/tools';
 import { RANGES, rangeDates, type RangeKey } from '../lib/dates';
 import type { Conn } from '../lib/live';
 import { StateBox } from './states';
@@ -17,7 +17,7 @@ export function ToolGate({ id, children }: { id: string; children: ReactNode }) 
   const { business } = useBusiness();
   const t = TOOLS.find((x) => x.id === id);
   if (!t) return null;
-  if (!t.roles.includes(business.role) && !(business.role === 'cashier' && t.perm && business.perms?.includes(t.perm))) {
+  if (!t.roles.includes(business.role) && !granted(business, t)) {
     return (
       <StateBox icon="lock" title="هذه الأداة ليست ضمن صلاحياتك">
         <p>مخصّصة لـ: {t.roles.map((r) => ROLE_LABEL[r]).join('، ')}. إذا احتجتها فاطلب من صاحب العمل تغيير دورك.</p>
