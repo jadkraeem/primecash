@@ -61,7 +61,7 @@ export const TOOLS: Tool[] = [
   { id: 'recipes', group: 'stock', icon: Scale, label: () => 'المقادير والكلفة', module: 'inventory', roles: BOSS, perm: 'inventory', kinds: ['cafe', 'restaurant'], path: '/recipes' },
   { id: 'inventory', group: 'stock', icon: Package, label: () => 'المخزون والجرد', module: 'inventory', roles: STAFF, kinds: ['cafe', 'restaurant', 'shop', 'pharmacy', 'library', 'flowers', 'warehouse'], path: '/inventory' },
   { id: 'suppliers', group: 'stock', icon: Truck, label: () => 'الموردون والمشتريات', module: 'suppliers', roles: BOSS, perm: 'suppliers', path: '/suppliers' },
-  { id: 'fx', group: 'stock', icon: DollarSign, label: () => 'سعر الدولار', module: 'menu', roles: ['owner'], kinds: ['cafe', 'restaurant', 'shop', 'pharmacy', 'library', 'flowers'], path: '/fx' },
+  { id: 'fx', group: 'stock', icon: DollarSign, label: () => 'سعر الدولار', module: 'menu', roles: ['owner'], perm: 'fx', kinds: ['cafe', 'restaurant', 'shop', 'pharmacy', 'library', 'flowers'], path: '/fx' },
 
   // ---------- المحاسبة ----------
   { id: 'cash', group: 'money', icon: Wallet, label: () => 'الصندوق والورديات', module: 'accounting', roles: STAFF, path: '/cash' },

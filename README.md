@@ -272,7 +272,13 @@ Powered by jad_kraeem · PrimeView برايم فيو
 - المفاتيح: `price` (الخصم وتغيير السعر، محفوظ في `order_settings.cashier_price`)، `orders`، `tables`، `schedule`، `menu`، `inventory`، `suppliers`، `reports`، `expenses`، `credit`، `loyalty`، `wifi`، `print`، `audit`.
 - التخزين في `private.cashier_perms`، والقفل في القاعدة عبر `private.perm_ok(cafe, role, key)` داخل كل دالة معنية (pc_assert، inv_assert، loy_assert، wifi_assert، menu_assert_edit، report، dashboard، order_edit…).
 - `my_cafes` تعيد `perms` للكاشير، فتظهر له الأدوات المفتوحة (`Tool.perm` في lib/tools.ts) والأزرار (`can()` في lib/perms.ts).
-- لا تُفتح للكاشير أبداً: الفريق، الفروع، سعر الدولار، النسخ الاحتياطي، الإعدادات العامة، وصفحة الصلاحيات.
+- لا تُفتح للكاشير أبداً: الفريق، الفروع، النسخ الاحتياطي، الإعدادات العامة، وصفحة الصلاحيات.
+
+### صلاحيات لكاشير بعينه (pv_0098)
+- «لمن هذه الصلاحيات؟» في أعلى الصفحة: «كل الكاشيرية» أو كاشير بعينه؛ صلاحياته تضاف فوق صلاحيات الكل.
+- مفتاح جديد `fx` (سعر الدولار): يفتح صفحة «سعر الدولار» للكاشير (`private.fx_assert`). المدير لا يأخذه تلقائياً.
+- التخزين في `private.member_perms`؛ `perm_ok` و`can_price` يفحصان صلاحيات الحساب الحالي، و`my_cafes` يعيد المجموع (`private.my_perm_list`).
+- الدوال: `perms_get` (يعيد `members`) و`perms_member_save(cafe, user, perms)`.
 
 ## تطبيق أندرويد الشامل (APK)
 - تطبيق واحد للجميع: المالك والكاشير يدخلان بالبريد، والمطبخ والصالة بالرمز، والعمال من «دخول العمال: الدوام والنداءات» (شاشات برايم تيم داخل التطبيق نفسه، ويعودون إليها تلقائياً عند فتحه).

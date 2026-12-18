@@ -4,7 +4,7 @@
 // =========================================================
 import type { Business } from '../session/types';
 
-export type Perm = 'menu' | 'price' | 'orders' | 'expenses' | 'reports' | 'inventory' | 'suppliers' | 'credit' | 'loyalty' | 'tables' | 'schedule' | 'wifi' | 'print' | 'audit';
+export type Perm = 'menu' | 'price' | 'orders' | 'expenses' | 'reports' | 'inventory' | 'suppliers' | 'credit' | 'loyalty' | 'tables' | 'schedule' | 'wifi' | 'print' | 'audit' | 'fx';
 
 export interface PermInfo { key: Perm; label: string; hint: string; module: string | null; dineIn?: boolean }
 export const PERMS: Array<{ group: string; items: PermInfo[] }> = [
@@ -23,6 +23,7 @@ export const PERMS: Array<{ group: string; items: PermInfo[] }> = [
     { key: 'reports', label: 'التقارير والنظرة العامة', hint: 'المبيعات والأرباح وتقرير الأصناف وسجل الورديات.', module: 'accounting' },
     { key: 'expenses', label: 'تعديل المصاريف وحذفها', hint: 'حتى بعد إغلاق الوردية، دون طلب موافقة.', module: 'accounting' },
     { key: 'credit', label: 'إلغاء حركات الديون', hint: 'في دفتر العملاء والديون.', module: 'credit' },
+    { key: 'fx', label: 'سعر الدولار', hint: 'تغيير سعر الصرف وتسعير الأصناف بالدولار.', module: 'menu' },
   ] },
   { group: 'الزبائن والنظام', items: [
     { key: 'loyalty', label: 'إدارة بطاقات الولاء', hint: 'تعديل البطاقات والأختام والإعدادات.', module: 'loyalty' },
