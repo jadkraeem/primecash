@@ -23,9 +23,9 @@ export function RoundDialog({ items, rate, onClose, onDone }: { items: Item[]; r
   const [err, setErr] = useState('');
   const s = Number(step);
 
-  // نفس حساب القاعدة: الليرة لأقرب رقم، والدولار للأعلى
+  // نفس حساب القاعدة: كل الأسعار للأعلى
   const changes = useMemo(() => {
-    const near = (p: number) => (p > 0 ? Math.max(s, Math.round(p / s) * s) : p);
+    const near = (p: number) => (p > 0 ? Math.max(s, Math.ceil(p / s) * s) : p);
     return items.map((it) => {
       const p = it.usd != null && rate ? sypFromUsd(Number(it.usd), rate, s) : near(Number(it.price));
       const o = it.usd != null && it.usd_out != null && rate ? sypFromUsd(Number(it.usd_out), rate, s) : it.price_out == null ? null : near(Number(it.price_out));
@@ -48,7 +48,7 @@ export function RoundDialog({ items, rate, onClose, onDone }: { items: Item[]; r
   return (
     <Modal title="تقريب أسعار الأصناف" onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
-        <p className="muted small">يُقرَّب سعر الطاولة وسعر السفري لكل الأصناف. الأصناف بالليرة تُقرَّب لأقرب رقم، والمسعّرة بالدولار تُقرَّب للأعلى، ويبقى الإعداد محفوظاً عند تغيير سعر الصرف.</p>
+        <p className="muted small">يُقرَّب سعر الطاولة وسعر السفري لكل الأصناف. كل الأسعار تُقرَّب للأعلى، ويُطبَّق الإعداد نفسه على العروض وخصم الطلب وسعر السفري وأسعار الدولار عند تغيير سعر الصرف.</p>
         <Seg<Step> label="التقريب" value={step} onChange={setStep} options={[['5', 'لأقرب 5'], ['10', 'لأقرب 10']]} />
         <div className="bulk-preview">
           {changes.length ? <>

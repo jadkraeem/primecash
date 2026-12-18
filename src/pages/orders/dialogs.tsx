@@ -9,6 +9,7 @@ import { sb, errText } from '../../lib/supabase';
 import { PRIMEVIEW_SITE } from '../../lib/config';
 import { cashSteps, fmtNum, fmtPrice, parseDecimal, parseNumber } from '../../lib/format';
 import { qrCard, printCards } from '../../lib/qr';
+import { cutUp, useRoundStep } from '../../lib/round';
 import { flowOf, loyaltyOf } from '../../business/identity';
 import { CardScanner } from '../../ui/CardScanner';
 import { LuckWheel, type WheelResult } from '../../ui/LuckWheel';
@@ -133,7 +134,8 @@ export function PayDialog({ o, onClose, onPaid }: { o: Order; onClose: () => voi
   const [disc, setDisc] = useState(had ? { on: true, pct: String(Number(o.discount_pct)), reason: o.discount_reason || '' } : { on: false, pct: '', reason: '' });
   const pct = disc.on ? parseDecimal(disc.pct) : null;
   const pctOk = pct != null && !Number.isNaN(pct) && pct > 0 && pct <= 100;
-  const cut = pctOk ? Math.round((base * pct!) / 100) : 0;
+  const step = useRoundStep(business.id);
+  const cut = pctOk ? cutUp(base, pct!, step) : 0;   // الإجمالي بعد الخصم مقرَّب للأعلى (pv_0097)
   const total = base - cut;
   const quick = cashSteps(total);
   const g = parseNumber(got);
@@ -211,9 +213,10 @@ export function EditDialog({ o, canPrice = false, onClose, onDone }: { o: Order;
   const [why, setWhy] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const step = useRoundStep(business.id);
   useEffect(() => { sb.rpc('menu_admin', { p_cafe: business.id }).then(({ data, error }) => { if (error) setErr(errText(error)); else setMenu((data as { items: MenuItem[] }).items); }); }, [business.id]);
   const gross = lines.reduce((a, l) => a + l.price * l.qty, 0) + added.reduce((a, x) => a + x.price * x.qty, 0);
-  const cut = dOk && dPct! > 0 ? Math.round((gross * dPct!) / 100) : 0;
+  const cut = dOk && dPct! > 0 ? cutUp(gross, dPct!, step) : 0;   // مقرَّب للأعلى كما في القاعدة
   const total = gross - cut;
   const tiles = (menu || []).filter((it) => it.available && (!q.trim() || it.name.toLowerCase().includes(q.trim().toLowerCase())));
   async function save() {

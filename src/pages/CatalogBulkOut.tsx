@@ -37,7 +37,7 @@ export function BulkOutDialog({ cats, items, defCat, rate, onClose, onDone }: { 
       const u = Math.round((mode === 'pct' ? Number(it.usd) * (1 - n / 100) : Number(it.usd) - n / rate) * 100) / 100;
       return u > 0 ? sypFromUsd(u, rate) : null;
     }
-    const v = Math.round((mode === 'pct' ? it.price * (1 - n / 100) : it.price - n) / round) * round;
+    const v = Math.ceil(Number(((mode === 'pct' ? it.price * (1 - n / 100) : it.price - n) / round).toFixed(6))) * round;   // للأعلى كما في القاعدة
     return v > 0 ? v : null;
   };
   const preview = useMemo(() => scope.slice(0, 5), [scope]);
