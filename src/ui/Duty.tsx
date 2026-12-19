@@ -3,9 +3,11 @@
 // ونافذة «حسابي» (الاسم والتواصل وتغيير الرمز السري). القفل الحقيقي في القاعدة (member_role و has_module).
 // =========================================================
 import { useEffect, useState, type FormEvent } from 'react';
-import { Clock, KeyRound, LogIn, LogOut, Lock, RefreshCw, UserRound } from 'lucide-react';
+import { Clock, KeyRound, LogIn, LogOut, Lock, RefreshCw, UserRound, Wallet, WifiOff } from 'lucide-react';
 import { errText, sb } from '../lib/supabase';
-import { fmtTime, minutesText, scheduleText, type Duty } from '../lib/team';
+import { fmtDate, fmtPrice } from '../lib/format';
+import { beep } from '../lib/sound';
+import { fmtTime, minutesText, payDate, PERIOD_NAME, scheduleText, type Duty, type Pay } from '../lib/team';
 import { Modal } from './dialog';
 import { useToast } from './toast';
 
@@ -21,6 +23,16 @@ export function DutyBar({ cafe, duty, onChange }: { cafe: string; duty: Duty; on
   const [busy, setBusy] = useState(false);
   const [acc, setAcc] = useState(false);
   const shift = duty.shift && new Date(duty.shift.s).getTime() - Date.now() < 18 * 3600e3 ? duty.shift : null;
+  // يُغلق الحساب عند نهاية الدوام (لمن اختاره المالك): تنبيه قبل خمس دقائق، ثم تحديث لحظة النهاية
+  const endAt = duty.close && duty.shift && !duty.override_until ? new Date(duty.shift.e).getTime() + (duty.grace || 0) * 60000 : 0;
+  useEffect(() => {
+    if (!endAt) return;
+    const left = endAt - Date.now(), cap = (n: number) => Math.max(0, Math.min(n, 2 ** 31 - 1));
+    const a = setTimeout(() => { const m = Math.ceil((endAt - Date.now()) / 60000); if (m > 0) { beep(2); toast(`يُغلق حسابك بعد ${m === 1 ? 'دقيقة' : m === 2 ? 'دقيقتين' : `${m} دقائق`} لانتهاء دوامك. أكمل عملك الآن.`, true); } }, cap(left - 300000));
+    const b = setTimeout(onChange, cap(left + 1500));
+    return () => { clearTimeout(a); clearTimeout(b); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [endAt]);
   async function toggle() {
     setBusy(true);
     try {
@@ -44,7 +56,7 @@ export function DutyBar({ cafe, duty, onChange }: { cafe: string; duty: Duty; on
         </button>
         <button className="icon-btn" type="button" onClick={() => setAcc(true)} aria-label="حسابي"><UserRound size={18} /></button>
       </div>
-      {acc && <AccountModal onClose={() => setAcc(false)} />}
+      {acc && <AccountModal cafe={cafe} onClose={() => setAcc(false)} />}
     </>
   );
 }
@@ -54,7 +66,8 @@ export function OffDuty({ cafe, name, duty, onChange, onOut }: { cafe: string; n
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [acc, setAcc] = useState(false);
-  const soon = duty.shift && new Date(duty.shift.s).getTime() - Date.now() <= 3600e3;
+  const net = !duty.suspended && duty.door === 'network';
+  const soon = !net && duty.shift && new Date(duty.shift.s).getTime() - Date.now() <= 3600e3;
   async function start() {
     setBusy(true);
     try { await clock(cafe, true); toast('بدأ دوامك. يومك موفق'); onChange(); }
@@ -62,11 +75,12 @@ export function OffDuty({ cafe, name, duty, onChange, onOut }: { cafe: string; n
   }
   return (
     <div className="off-duty card">
-      <span className="off-duty-icon" aria-hidden><Lock size={26} /></span>
-      <h2>{duty.suspended ? 'حسابك موقوف' : 'خارج وقت دوامك'}</h2>
+      <span className="off-duty-icon" aria-hidden>{net ? <WifiOff size={26} /> : <Lock size={26} />}</span>
+      <h2>{duty.suspended ? 'حسابك موقوف' : net ? 'اتصل بشبكة المحل' : 'خارج وقت دوامك'}</h2>
       <p className="muted">{name}</p>
       {duty.suspended
         ? <p>أوقفت الإدارة دخولك إلى أدوات هذا العمل. تواصل معها إن كان هذا خطأ.</p>
+        : net ? <p>يعمل حسابك من شبكة الواي فاي في المحل فقط. أوقف بيانات الجوال والـVPN، ثم اضغط «تحديث».</p>
         : <>
             <p>تُفتح أدواتك قبل موعد دوامك بنصف ساعة، أو حين تسمح لك الإدارة.</p>
             {duty.shift && <p><b>دوامك القادم: {new Intl.DateTimeFormat('ar-SY-u-nu-latn', { timeZone: 'Asia/Damascus', weekday: 'long' }).format(new Date(duty.shift.s))} {fmtTime(duty.shift.s)} – {fmtTime(duty.shift.e)}</b></p>}
@@ -78,15 +92,17 @@ export function OffDuty({ cafe, name, duty, onChange, onOut }: { cafe: string; n
         <button className="btn btn-ghost" type="button" onClick={() => setAcc(true)}><UserRound size={16} /> حسابي</button>
         <button className="btn btn-ghost" type="button" onClick={onOut}><LogOut size={16} /> خروج</button>
       </div>
-      {acc && <AccountModal onClose={() => setAcc(false)} />}
+      {acc && <AccountModal cafe={cafe} onClose={() => setAcc(false)} />}
     </div>
   );
 }
 
 /** حسابي: بيانات الدخول وتغيير الرمز السري */
-export function AccountModal({ onClose }: { onClose: () => void }) {
+export function AccountModal({ cafe, onClose }: { cafe: string; onClose: () => void }) {
   const toast = useToast();
   const [me, setMe] = useState<{ name: string; phone: string | null; email: string | null } | null | undefined>(undefined);
+  const [pay, setPay] = useState<Pay | null>(null);
+  useEffect(() => { sb.rpc('team_my_rules', { p_cafe: cafe }).then(({ data }) => setPay((data as { pay: Pay | null } | null)?.pay ?? null)); }, [cafe]);
   const [f, setF] = useState({ old: '', pin: '', pin2: '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -108,6 +124,20 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
   );
   return (
     <Modal title="حسابي" onClose={onClose}>
+      {pay && (
+        <section className="my-pay">
+          <h3 className="small"><Wallet size={15} aria-hidden /> راتبي</h3>
+          <dl className="door-info">
+            <div><dt>الراتب</dt><dd><span className="num">{fmtPrice(pay.salary)}</span> {PERIOD_NAME[pay.pay_period]}</dd></div>
+            {pay.bonus > 0 && <div><dt>مكافآت</dt><dd className="num">{fmtPrice(pay.bonus)}</dd></div>}
+            {pay.deduction > 0 && <div><dt>خصومات</dt><dd className="num">{fmtPrice(pay.deduction)}</dd></div>}
+            {pay.advance > 0 && <div><dt>سلف</dt><dd className="num">{fmtPrice(pay.advance)}</dd></div>}
+            {pay.paid_salary > 0 && <div><dt>المدفوع</dt><dd className="num">{fmtPrice(pay.paid_salary)}</dd></div>}
+            <div className="is-total"><dt>الباقي لك</dt><dd className="num">{fmtPrice(pay.left)}</dd></div>
+            <div><dt>موعد القبض</dt><dd>{fmtDate(payDate(pay))}</dd></div>
+          </dl>
+        </section>
+      )}
       {me === undefined ? <p className="muted">جارٍ التحميل…</p> : me === null ? (
         <p className="muted">هذا الحساب قديم (دخول برمز المشروع). اطلب من الإدارة دعوة جديدة لتدخل برقمك أو بريدك ورمز سري تختاره.</p>
       ) : (

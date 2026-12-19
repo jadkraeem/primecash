@@ -1159,3 +1159,32 @@ html { scrollbar-gutter: stable; }
 .if-sug:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .if-sug-wait { display: inline-flex; align-items: center; gap: 6px; margin-block-start: 6px; }
 .item-en { margin: 0; }
+
+/* ---------- الفريق ← الدخول والإشعارات: قائمة جانبية وبيانات العمال ---------- */
+.door-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; align-items: start; margin-top: 14px; }
+.door-nav { display: grid; gap: 4px; padding: 8px; position: sticky; top: 76px; }
+.door-nav button { display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; text-align: start; cursor: pointer; transition: background .2s var(--ease), color .2s var(--ease); }
+.door-nav button:hover { background: var(--bg-2); }
+.door-nav button.is-on { background: var(--brand-soft); color: var(--brand); }
+.door-nav svg { flex-shrink: 0; }
+.door-set { display: grid; gap: 8px; max-width: 720px; justify-items: stretch; }
+.door-set > .switch-row { width: 100%; max-width: none; }
+.door-set p { margin: 4px 0 0; }
+.is-dim { opacity: .55; }
+.door-num { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--bg-2); font-size: 14px; }
+.door-num .input { width: auto; min-width: 124px; min-height: 40px; }
+.door-info { margin: 0; }
+.door-info > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 14px; }
+.door-info > div + div { border-top: 1px dashed var(--line); }
+.door-info dt { color: var(--muted); flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; }
+.door-info dd { margin: 0; text-align: end; overflow-wrap: anywhere; font-weight: 600; }
+.door-info dd.small, .door-info dd .small { font-weight: 400; }
+.door-info .is-total dd { color: var(--ok); }
+.pin-show { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 99px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.my-pay { margin-bottom: 14px; padding: 10px 14px; border-radius: var(--r-sm); background: var(--bg-2); }
+.my-pay h3 { margin: 0; display: flex; align-items: center; gap: 6px; } .my-pay h3 svg { color: var(--brand); }
+@media (max-width: 820px) {
+  .door-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .door-nav { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 6px; }
+  .door-nav button { min-height: 40px; padding: 0 9px; gap: 7px; font-size: 13px; }
+}

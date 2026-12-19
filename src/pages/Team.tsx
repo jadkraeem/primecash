@@ -17,6 +17,7 @@ import { Modal, useDialogs } from '../ui/dialog';
 import { PageHead, Seg } from '../ui/kit';
 import { Spinner, StateBox } from '../ui/states';
 import { useToast } from '../ui/toast';
+import { TeamDoor } from './TeamDoor';
 import { TeamShifts } from './TeamShifts';
 import { syncExternal } from '../lib/external';
 
@@ -189,7 +190,7 @@ function InviteModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
   }
   if (out) {
     const url = inviteUrl(out.code);
-    const msg = `أهلاً ${out.name}، هذه دعوتك للعمل في «${business.name}» (${TEAM_ROLE[out.role]}).\nرمز الدعوة: ${out.code}\n\n1) افتح الرابط وثبّت تطبيق العمال: ${url}\n2) اكتب اسمك ورقم جوالك أو بريدك، واختر رمزاً سرياً تدخل به بعد ذلك.\n3) فعّل الإشعارات لتصلك أعمالك والتطبيق مغلق.\n\nالرمز لمرة واحدة وصالح 48 ساعة.\n${INSTALL_STEPS}`;
+    const msg = `أهلاً ${out.name}، هذه دعوتك للعمل في «${business.name}» (${TEAM_ROLE[out.role]}).\nرمز الدعوة: ${out.code}\n\n1) افتح الرابط وثبّت تطبيق العمال: ${url}\n2) اكتب اسمك ورقم جوالك أو بريدك، واختر رمزاً سرياً تدخل به بعد ذلك (تراه الإدارة).\n3) فعّل الإشعارات لتصلك أعمالك والتطبيق مغلق.\n\nالرمز لمرة واحدة وصالح 48 ساعة.\n${INSTALL_STEPS}`;
     return (
       <Modal title="دعوة الموظف جاهزة" onClose={onClose}>
         <div className="form">
@@ -381,7 +382,7 @@ export default function Team() {
   const dialogs = useDialogs();
   const [data, setData] = useState<{ people: Person[]; invites: Invite[] } | null>(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<'people' | 'shifts' | 'attendance'>('people');
+  const [tab, setTab] = useState<'people' | 'shifts' | 'attendance' | 'door'>('people');
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<Status>('all');
   const [modal, setModal] = useState<null | { k: 'invite' } | { k: 'edit'; p: Person } | { k: 'override'; p: Person }>(null);
@@ -409,8 +410,8 @@ export default function Team() {
       <PageHead title="الفريق" sub="ادعُ موظفيك إلى تطبيق العمال، وحدد لكل منهم دوره وأدواته وأوقات دوامه. الدعوة لمرة واحدة وتصلح 48 ساعة.">
         <button className="btn btn-primary" type="button" onClick={() => setModal({ k: 'invite' })}><UserPlus size={16} /> دعوة موظف</button>
       </PageHead>
-      <Seg label="القسم" value={tab} onChange={setTab} options={[['people', `الفريق (${data.people.length})`], ['shifts', 'الورديات'], ['attendance', 'الحضور والانصراف']]} />
-      {tab === 'attendance' ? <Attendance /> : tab === 'shifts' ? <TeamShifts people={data.people} onSaved={load} /> : (
+      <Seg label="القسم" value={tab} onChange={setTab} options={[['people', `الفريق (${data.people.length})`], ['shifts', 'الورديات'], ['attendance', 'الحضور والانصراف'], ...(business.role === 'owner' ? [['door', 'الدخول والإشعارات'] as ['door', string]] : [])]} />
+      {tab === 'door' ? <TeamDoor /> : tab === 'attendance' ? <Attendance /> : tab === 'shifts' ? <TeamShifts people={data.people} onSaved={load} /> : (
         <>
           <div className="row row-start team-filter">
             <label className="input-icon"><Search size={16} aria-hidden /><input className="input" type="search" placeholder="ابحث بالاسم أو الرقم أو العمل" value={q} onChange={(e) => setQ(e.target.value)} aria-label="بحث في الفريق" /></label>

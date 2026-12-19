@@ -236,6 +236,9 @@ public class LivePushService extends Service {
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build();
-        try { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(id, n); } catch (SecurityException ignored) { }
+        // التذكير المتكرر بالشيء نفسه يستبدل إشعاره السابق ويصدر صوتاً من جديد، فلا تتراكم الإشعارات
+        String tag = m.optString("tag", "");
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        try { if (tag.isEmpty()) nm.notify(id, n); else nm.notify(tag, 1, n); } catch (SecurityException ignored) { }
     }
 }

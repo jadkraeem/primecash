@@ -45,6 +45,28 @@ export interface Duty {
   schedule: Schedule;
   clocked_in: string | null;
   shift: { s: string; e: string } | null;
+  /** سبب القفل: خارج شبكة المحل، أو خارج الدوام. close = يُغلق عند نهاية الدوام (+ grace دقيقة) */
+  door?: 'network' | 'off' | null; close?: boolean; grace?: number;
+}
+
+// ---------- الراتب كما يراه الموظف (team_my_rules) ----------
+export const PERIOD_NAME = { daily: 'يومياً', weekly: 'أسبوعياً', monthly: 'شهرياً' };
+export interface Pay {
+  pay_period: keyof typeof PERIOD_NAME; pay_day: number; salary: number; period_start: string; today: string;
+  paid_salary: number; advance: number; bonus: number; deduction: number; left: number;
+}
+const shiftDay = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+function dueIn(p: Pay, start: string) {
+  if (p.pay_period === 'daily') return start;
+  if (p.pay_period === 'weekly') return shiftDay(start, Math.min(Math.max(p.pay_day, 1), 7) - 1);
+  const [y, m] = start.split('-').map(Number);
+  return `${start.slice(0, 7)}-${String(Math.min(Math.max(p.pay_day, 1), new Date(Date.UTC(y, m, 0)).getUTCDate())).padStart(2, '0')}`;
+}
+/** موعد القبض القادم: موعد هذه الفترة ما دام له مبلغ باقٍ، وإلا موعد الفترة التالية */
+export function payDate(p: Pay) {
+  if (p.left > 0) return dueIn(p, p.period_start);
+  const [y, m] = p.period_start.split('-').map(Number);
+  return dueIn(p, p.pay_period === 'daily' ? shiftDay(p.period_start, 1) : p.pay_period === 'weekly' ? shiftDay(p.period_start, 7) : new Date(Date.UTC(y, m, 1, 12)).toISOString().slice(0, 10));
 }
 
 const tFmt = new Intl.DateTimeFormat('ar-SY-u-nu-latn', { timeZone: 'Asia/Damascus', hour: 'numeric', minute: '2-digit' });
