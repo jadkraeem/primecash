@@ -1,0 +1,17 @@
+{
+  "id": "/primecash/staff/",
+  "name": "برايم تيم — فريق العمل",
+  "short_name": "برايم تيم",
+  "description": "تطبيق موظفي مشاريع برايم فيو: الدخول برمز الدعوة، والدوام، والأدوات، والإشعارات",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6efe3",
+  "theme_color": "#b45309",
+  "icons": [
+    { "src": "../icons/staff-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../icons/staff-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
